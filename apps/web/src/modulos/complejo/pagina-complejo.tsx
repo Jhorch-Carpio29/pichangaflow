@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { esquemaEmpresaPublica } from "@pichangaflow/shared";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarCheck, Store } from "lucide-react";
@@ -64,7 +65,15 @@ export function PaginaComplejo() {
   return (
     <div style={colores} className="flex min-h-dvh flex-col">
       <header className="bg-marca text-white">
-        <div className="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 py-14 sm:px-6">
+        <nav aria-label="Cuenta" className="mx-auto flex w-full max-w-4xl justify-end gap-2 px-4 pt-4 sm:px-6">
+          <Link href="/ingresar" className="rounded-control px-3 py-2 text-sm font-medium text-white hover:bg-white/15">
+            Ingresar
+          </Link>
+          <Link href="/registrarse" className="rounded-control bg-white px-3 py-2 text-sm font-semibold text-marca-fuerte hover:bg-white/90">
+            Crear cuenta
+          </Link>
+        </nav>
+        <div className="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 pt-6 pb-14 sm:px-6">
           <span className="grid size-14 shrink-0 place-items-center rounded-tarjeta bg-white/15">
             <Store className="size-7" aria-hidden="true" />
           </span>

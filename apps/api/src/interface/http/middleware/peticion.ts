@@ -1,11 +1,17 @@
-import { extraerSubdominio, SUBDOMINIO_ADMIN } from "@pichangaflow/shared";
+import { extraerSubdominio, SUBDOMINIO_ADMIN, type Rol } from "@pichangaflow/shared";
 import { getCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
-import { exigirAdminGlobal } from "../../../application/casos-de-uso/acceso/sesion";
+import { exigirRol, obtenerSesion } from "../../../application/casos-de-uso/acceso/sesion";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { EntornoApp, OpcionesApp } from "../contexto";
 
 export const COOKIE_SESION = "pf_sesion";
+
+/** Arma la dirección de cualquier subdominio a partir del host de la petición. */
+function crearDireccionDe(host: string, seguro: boolean) {
+  const dominioBase = extraerSubdominio(host) ? host.slice(host.indexOf(".") + 1) : host;
+  return (subdominio: string) => `${seguro ? "https" : "http"}://${subdominio}.${dominioBase}`;
+}
 
 /** Abre las dependencias, reconoce el subdominio y las cierra al terminar. */
 export function prepararPeticion<Env extends object>({ abrirDependencias, confiaHostReenviado }: OpcionesApp<Env>) {
@@ -18,6 +24,7 @@ export function prepararPeticion<Env extends object>({ abrirDependencias, confia
     c.set("subdominio", extraerSubdominio(host));
     c.set("ip", c.req.header("cf-connecting-ip") ?? "local");
     c.set("cookieSegura", !confiaHost);
+    c.set("direccionDe", crearDireccionDe(host, !confiaHost));
 
     try {
       await next();
@@ -38,9 +45,14 @@ export function soloDireccionAdmin<Env extends object>() {
   });
 }
 
-export function exigirSesionAdmin<Env extends object>() {
+/** Exige una sesión válida en esta dirección y, si se indican, uno de los roles permitidos. */
+export function exigirSesion<Env extends object>(roles?: readonly Rol[]) {
   return createMiddleware<EntornoApp<Env>>(async (c, next) => {
-    c.set("usuario", await exigirAdminGlobal(getCookie(c, COOKIE_SESION), c.get("deps")));
+    const sesion = await obtenerSesion(getCookie(c, COOKIE_SESION), c.get("subdominio"), c.get("deps"));
+
+    if (roles) exigirRol(sesion, roles);
+
+    c.set("sesion", sesion);
     await next();
   });
 }

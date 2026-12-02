@@ -1,6 +1,6 @@
-import type { Dependencias } from "../../application/dependencias";
+import type { SesionActual } from "../../application/casos-de-uso/acceso/sesion";
+import type { Dependencias, DireccionDe } from "../../application/dependencias";
 import type { VerificadorBaseDatos } from "../../application/puertos/verificador-base-datos";
-import type { Usuario } from "../../domain/acceso/reglas";
 
 /** Lo que el punto de entrada entrega a la capa HTTP. */
 export type OpcionesApp<Env extends object> = {
@@ -11,11 +11,12 @@ export type OpcionesApp<Env extends object> = {
 
 type VariablesApp = {
   deps: Dependencias;
-  usuario: Usuario;
+  sesion: SesionActual;
   subdominio: string | null;
   ip: string;
   /** En local no hay HTTPS, por eso la cookie no puede ser `Secure`. */
   cookieSegura: boolean;
+  direccionDe: DireccionDe;
 };
 
 export type EntornoApp<Env extends object> = { Bindings: Env; Variables: VariablesApp };

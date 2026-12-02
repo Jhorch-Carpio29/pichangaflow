@@ -1,20 +1,22 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { esquemaIngreso } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { INICIO_DE_ROL } from "@/config/menus";
 import { useIngresar } from "./api";
 
 /** Solo acepta rutas internas, para no redirigir a sitios externos. */
-function destinoSeguro() {
+function destinoPedido() {
   const volver = new URLSearchParams(window.location.search).get("volver");
-  return volver?.startsWith("/") && !volver.startsWith("//") ? volver : "/";
+  return volver?.startsWith("/") && !volver.startsWith("//") ? volver : null;
 }
 
-export function FormularioIngreso() {
+export function FormularioIngreso({ conRegistro = false }: { conRegistro?: boolean }) {
   const router = useRouter();
   const ingresar = useIngresar();
   const [errorValidacion, setErrorValidacion] = useState<string>();
@@ -31,7 +33,7 @@ export function FormularioIngreso() {
     }
 
     setErrorValidacion(undefined);
-    ingresar.mutate(resultado.data, { onSuccess: () => router.replace(destinoSeguro()) });
+    ingresar.mutate(resultado.data, { onSuccess: ({ rol }) => router.replace(destinoPedido() ?? INICIO_DE_ROL[rol]) });
   }
 
   const error = errorValidacion ?? ingresar.error?.message;
@@ -41,9 +43,22 @@ export function FormularioIngreso() {
       {error && <Aviso tono="error" titulo={error} />}
       <Campo etiqueta="Correo" name="correo" type="email" autoComplete="username" required />
       <Campo etiqueta="Contraseña" name="clave" type="password" autoComplete="current-password" required />
+      <div className="text-right">
+        <Link href="/recuperar" className="text-sm font-medium text-marca-fuerte hover:underline">
+          ¿Olvidaste tu contraseña?
+        </Link>
+      </div>
       <Boton type="submit" tamano="lg" className="w-full" cargando={ingresar.isPending}>
         Ingresar
       </Boton>
+      {conRegistro && (
+        <p className="text-center text-sm text-texto-suave">
+          ¿No tienes cuenta?{" "}
+          <Link href="/registrarse" className="font-medium text-marca-fuerte hover:underline">
+            Créala gratis
+          </Link>
+        </p>
+      )}
     </form>
   );
 }

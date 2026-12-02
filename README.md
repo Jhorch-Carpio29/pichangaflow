@@ -29,7 +29,8 @@ Necesitas Node.js 24 o superior.
 |---|---|
 | `localhost:3000` | Portada |
 | `admin.localhost:3000` | Panel del Admin Global |
-| `<subdominio>.localhost:3000` | Página de cada empresa |
+| `<subdominio>.localhost:3000` | Página de cada empresa y acceso de su personal y clientes |
+| `<subdominio>.localhost:3000/panel` | Panel del Admin de empresa, Cajero y Garitero |
 
 ## Comandos
 

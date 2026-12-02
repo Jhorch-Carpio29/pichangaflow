@@ -1,0 +1,146 @@
+"use client";
+
+import { useState, type ComponentProps } from "react";
+import { Send, UserPlus, Users } from "lucide-react";
+import type { Persona, RolPersonal } from "@pichangaflow/shared";
+import { Aviso } from "@/components/ui/aviso";
+import { Boton } from "@/components/ui/boton";
+import { CerrarDialogo, Dialogo } from "@/components/ui/dialogo";
+import { Esqueleto } from "@/components/ui/esqueleto";
+import { EstadoVacio } from "@/components/ui/estado-vacio";
+import { Etiqueta } from "@/components/ui/etiqueta";
+import { Celda, Fila, FilaTitulos, Tabla, Titulo } from "@/components/ui/tabla";
+import { Tarjeta } from "@/components/ui/tarjeta";
+import { useAccionPersonal, usePersonal } from "./api";
+import { FormularioPersonal } from "./formulario-personal";
+
+const NOMBRE_ROL: Record<RolPersonal, string> = { admin_empresa: "Admin de empresa", cajero: "Cajero", garitero: "Garitero" };
+
+function estadoDe(persona: Persona): { nombre: string; tono: ComponentProps<typeof Etiqueta>["tono"] } {
+  if (!persona.activa) return { nombre: "Desactivada", tono: "neutro" };
+  if (!persona.cuentaActivada) return { nombre: "Invitación pendiente", tono: "info" };
+  return { nombre: "Activa", tono: "exito" };
+}
+
+function AccionesPersona({ persona }: { persona: Persona }) {
+  const accion = useAccionPersonal(persona.id);
+
+  if (persona.rol === "admin_empresa") return null;
+
+  return (
+    <div className="flex items-center justify-end gap-1">
+      {!persona.cuentaActivada && persona.activa && (
+        <Boton variante="fantasma" tamano="sm" cargando={accion.isPending} onClick={() => accion.mutate("reenviar")}>
+          {!accion.isPending && <Send />}
+          Reenviar
+        </Boton>
+      )}
+      {persona.activa ? (
+        <Dialogo
+          titulo={`Desactivar a ${persona.nombre}`}
+          descripcion="Su sesión se cerrará al instante y no podrá ingresar hasta que la reactives."
+          disparador={
+            <Boton variante="secundario" tamano="sm">
+              Desactivar
+            </Boton>
+          }
+        >
+          <div className="flex justify-end gap-2">
+            <CerrarDialogo asChild>
+              <Boton variante="secundario">Cancelar</Boton>
+            </CerrarDialogo>
+            <CerrarDialogo asChild>
+              <Boton variante="peligro" onClick={() => accion.mutate("desactivar")}>
+                Desactivar
+              </Boton>
+            </CerrarDialogo>
+          </div>
+        </Dialogo>
+      ) : (
+        <Boton variante="secundario" tamano="sm" cargando={accion.isPending} onClick={() => accion.mutate("reactivar")}>
+          Reactivar
+        </Boton>
+      )}
+      {accion.error && <Aviso tono="error" titulo={accion.error.message} className="fixed right-4 bottom-4 z-50 max-w-sm bg-superficie text-left whitespace-normal shadow-elevada" />}
+    </div>
+  );
+}
+
+export function ListaPersonal() {
+  const { data: personal, error } = usePersonal();
+  const [invitando, setInvitando] = useState(0);
+  const [enviado, setEnviado] = useState(false);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-texto-suave">Invita a tu cajero y a tu garitero. Cada uno verá solo lo que necesita.</p>
+        <Dialogo
+          key={invitando}
+          titulo="Invitar personal"
+          descripcion="Le enviaremos un enlace para crear su contraseña. Vence en 7 días."
+          disparador={
+            <Boton>
+              <UserPlus />
+              Invitar personal
+            </Boton>
+          }
+        >
+          <FormularioPersonal
+            alTerminar={() => {
+              setEnviado(true);
+              setInvitando((valor) => valor + 1);
+            }}
+          />
+        </Dialogo>
+      </div>
+
+      {enviado && <Aviso tono="exito" titulo="Invitación enviada" />}
+      {error && <Aviso tono="error" titulo={error.message} />}
+
+      <Tarjeta className="min-w-0">
+        {!personal && !error && (
+          <div className="space-y-3 p-5">
+            <Esqueleto className="h-5 w-full" />
+            <Esqueleto className="h-5 w-2/3" />
+          </div>
+        )}
+        {personal?.length === 0 && <EstadoVacio icono={Users} titulo="Aún no hay personal" descripcion="Invita a tu primer cajero o garitero." />}
+        {personal && personal.length > 0 && (
+          <Tabla etiqueta="Personal del complejo">
+            <thead>
+              <FilaTitulos>
+                <Titulo>Nombre</Titulo>
+                <Titulo>DNI</Titulo>
+                <Titulo>Rol</Titulo>
+                <Titulo>Estado</Titulo>
+                <Titulo className="text-right">Acciones</Titulo>
+              </FilaTitulos>
+            </thead>
+            <tbody>
+              {personal.map((persona) => {
+                const estado = estadoDe(persona);
+                return (
+                  <Fila key={persona.id}>
+                    <Celda>
+                      <p className="font-medium">{persona.nombre}</p>
+                      <p className="text-xs text-texto-suave">{persona.correo}</p>
+                    </Celda>
+                    <Celda>{persona.dni ?? "—"}</Celda>
+                    <Celda>{NOMBRE_ROL[persona.rol]}</Celda>
+                    <Celda>
+                      <Etiqueta tono={estado.tono}>{estado.nombre}</Etiqueta>
+                    </Celda>
+                    <Celda className="text-right">
+                      <AccionesPersona persona={persona} />
+                    </Celda>
+                  </Fila>
+                );
+              })}
+            </tbody>
+          </Tabla>
+        )}
+      </Tarjeta>
+    </div>
+  );
+}

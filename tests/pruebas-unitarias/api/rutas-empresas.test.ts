@@ -43,7 +43,7 @@ describe("acceso por HTTP", () => {
     expect(cookie).toContain("SameSite=Lax");
   });
 
-  it("no permite ingresar desde otra dirección", async () => {
+  it("no permite ingresar en un complejo que no existe", async () => {
     const { app } = crearEntorno();
 
     const respuesta = await app.request("/api/acceso/ingresar", {
@@ -52,7 +52,7 @@ describe("acceso por HTTP", () => {
       body: JSON.stringify({ correo: ADMIN.correo, clave: "clave-correcta" }),
     });
 
-    expect(respuesta.status).toBe(401);
+    expect(respuesta.status).toBe(404);
   });
 
   it("responde 401 con credenciales erradas y 422 con datos inválidos", async () => {

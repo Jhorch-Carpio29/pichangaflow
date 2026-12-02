@@ -60,10 +60,10 @@ describe("empresas con PostgreSQL real", () => {
   });
 
   it("ingresa con la contraseña real y crea una sesión", async () => {
-    const { token } = await iniciarSesion({ correo: "admin@prueba.pe", clave: "clave-de-prueba", ip: "local" }, deps);
-    const usuario = await deps.sesiones.buscarUsuarioVigente(await deps.tokens.huella(token), new Date());
+    const { token } = await iniciarSesion({ correo: "admin@prueba.pe", clave: "clave-de-prueba", ip: "local", subdominio: "admin" }, deps);
+    const sesion = await deps.sesiones.buscarVigente(await deps.tokens.huella(token), new Date());
 
-    expect(usuario?.correo).toBe("admin@prueba.pe");
+    expect(sesion).toMatchObject({ ambito: "admin", usuario: { correo: "admin@prueba.pe" } });
   });
 
   it("cuenta y limpia los intentos fallidos", async () => {

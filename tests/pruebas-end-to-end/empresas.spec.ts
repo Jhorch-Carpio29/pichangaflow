@@ -26,7 +26,7 @@ async function sinErroresDeAccesibilidad(page: Page) {
 
 /** Simula un back con sesión abierta. */
 async function conSesion(page: Page, empresas: object[] = [EMPRESA]) {
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe" } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe", rol: "admin_global", correoConfirmado: true } }));
   await page.route("**/api/planes", (ruta) => ruta.fulfill({ json: [PLAN] }));
   await page.route("**/api/empresas?*", (ruta) => ruta.fulfill({ json: empresas }));
 }
@@ -53,12 +53,12 @@ test.describe("ingreso del Admin Global", () => {
     let conectado = false;
     await page.route("**/api/acceso/sesion", (ruta) =>
       conectado
-        ? ruta.fulfill({ json: { nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe" } })
+        ? ruta.fulfill({ json: { nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe", rol: "admin_global", correoConfirmado: true } })
         : ruta.fulfill({ status: 401, json: { codigo: "no_autenticado", mensaje: "Ingresa." } }),
     );
     await page.route("**/api/acceso/ingresar", (ruta) => {
       conectado = true;
-      return ruta.fulfill({ json: { nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe" } });
+      return ruta.fulfill({ json: { nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe", rol: "admin_global", correoConfirmado: true } });
     });
     await page.route("**/api/empresas?*", (ruta) => ruta.fulfill({ json: [EMPRESA] }));
 

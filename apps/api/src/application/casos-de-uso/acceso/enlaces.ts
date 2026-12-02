@@ -1,0 +1,84 @@
+import type { TipoEnlace } from "@pichangaflow/shared";
+import { LARGO_MINIMO_CLAVE, VIGENCIA_ENLACE_MS } from "../../../domain/acceso/reglas";
+import { ErrorDeNegocio } from "../../../domain/errores";
+import type { Dependencias } from "../../dependencias";
+
+type DatosEnlace = {
+  usuarioId: string;
+  correo: string;
+  tipo: TipoEnlace;
+  empresaId: string | null;
+  /** Dirección donde se abrirá el enlace. */
+  direccion: string;
+  asunto: string;
+  texto: string;
+};
+
+type Deps = Pick<Dependencias, "enlaces" | "tokens" | "correo">;
+
+const ENLACE_INVALIDO = "Este enlace ya se usó o venció. Pide uno nuevo.";
+
+/** Crea un enlace de un solo uso y lo envía por correo. Invalida los anteriores del mismo tipo. */
+export async function emitirEnlace(datos: DatosEnlace, deps: Deps, ahora = new Date()): Promise<void> {
+  const token = deps.tokens.nuevo();
+
+  await deps.enlaces.crear({
+    hashToken: await deps.tokens.huella(token),
+    usuarioId: datos.usuarioId,
+    tipo: datos.tipo,
+    empresaId: datos.empresaId,
+    venceEn: new Date(ahora.getTime() + VIGENCIA_ENLACE_MS[datos.tipo]),
+  });
+
+  await deps.correo.enviar({
+    para: datos.correo,
+    asunto: datos.asunto,
+    texto: datos.texto,
+    enlace: `${datos.direccion}/enlace?token=${token}`,
+  });
+}
+
+async function buscarVigente(token: string, deps: Pick<Dependencias, "enlaces" | "tokens">, ahora: Date) {
+  const hashToken = await deps.tokens.huella(token);
+  const enlace = await deps.enlaces.buscar(hashToken);
+
+  if (!enlace || enlace.usadoEn || enlace.venceEn <= ahora) throw new ErrorDeNegocio("enlace_invalido", ENLACE_INVALIDO);
+
+  return { hashToken, enlace };
+}
+
+/** Dice qué pide el enlace, sin usarlo, para mostrar el formulario correcto. */
+export async function consultarEnlace(token: string, deps: Pick<Dependencias, "enlaces" | "tokens" | "usuarios">, ahora = new Date()) {
+  const { enlace } = await buscarVigente(token, deps, ahora);
+  const usuario = await deps.usuarios.buscarPorId(enlace.usuarioId);
+
+  if (!usuario) throw new ErrorDeNegocio("enlace_invalido", ENLACE_INVALIDO);
+
+  return { tipo: enlace.tipo, correo: usuario.correo };
+}
+
+/** Usa el enlace: acepta la invitación, confirma el correo o cambia la contraseña. */
+export async function usarEnlace(
+  { token, clave }: { token: string; clave?: string },
+  deps: Pick<Dependencias, "enlaces" | "tokens" | "usuarios" | "hash" | "sesiones">,
+  ahora = new Date(),
+): Promise<TipoEnlace> {
+  const { hashToken, enlace } = await buscarVigente(token, deps, ahora);
+  const pideClave = enlace.tipo !== "confirmacion";
+
+  if (pideClave && (!clave || clave.length < LARGO_MINIMO_CLAVE)) {
+    throw new ErrorDeNegocio("datos_invalidos", `La contraseña debe tener al menos ${LARGO_MINIMO_CLAVE} caracteres.`);
+  }
+
+  // Marcar el uso primero evita que dos pestañas usen el mismo enlace a la vez.
+  if (!(await deps.enlaces.marcarUsado(hashToken, ahora))) throw new ErrorDeNegocio("enlace_invalido", ENLACE_INVALIDO);
+
+  if (pideClave && clave) await deps.usuarios.cambiarClave(enlace.usuarioId, await deps.hash.generar(clave));
+
+  // Invitar o recuperar por correo también demuestra que el correo es suyo.
+  await deps.usuarios.confirmarCorreo(enlace.usuarioId);
+
+  if (enlace.tipo === "recuperacion") await deps.sesiones.eliminarDeUsuario(enlace.usuarioId);
+
+  return enlace.tipo;
+}

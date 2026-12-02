@@ -39,8 +39,8 @@ async function crearAdmin() {
   try {
     const hashClave = await new HashPbkdf2().generar(clave);
     const creados = await sql`
-      insert into usuario (correo, hash_clave, nombre, es_admin_global)
-      values (${correo}, ${hashClave}, ${nombre}, true)
+      insert into usuario (correo, hash_clave, nombre, es_admin_global, correo_confirmado)
+      values (${correo}, ${hashClave}, ${nombre}, true, true)
       on conflict (correo) do nothing
       returning id
     `;

@@ -1,17 +1,11 @@
 import { Suspense, type ReactNode } from "react";
 import { Esqueleto } from "@/components/ui/esqueleto";
-import { PanelProtegido } from "@/modulos/acceso/panel-protegido";
+import { PanelPorRol } from "@/modulos/acceso/panel-por-rol";
 
-export default function LayoutPanel({ children }: { children: ReactNode }) {
+export default function LayoutPanelGlobal({ children }: { children: ReactNode }) {
   return (
-    <Suspense
-      fallback={
-        <div className="grid min-h-dvh place-items-center">
-          <Esqueleto className="h-10 w-48" />
-        </div>
-      }
-    >
-      <PanelProtegido>{children}</PanelProtegido>
+    <Suspense fallback={<Esqueleto className="m-auto mt-40 h-10 w-48" />}>
+      <PanelPorRol roles={["admin_global"]}>{children}</PanelPorRol>
     </Suspense>
   );
 }

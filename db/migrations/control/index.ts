@@ -81,4 +81,41 @@ export const MIGRACIONES_CONTROL: readonly Migracion[] = [
         for each row execute function impedir_cambios_auditoria();
     `,
   },
+  {
+    version: 2,
+    nombre: "roles_y_enlaces",
+    sql: `
+      alter table usuario alter column hash_clave drop not null;
+      alter table usuario add column dni text;
+      alter table usuario add column celular text;
+      alter table usuario add column correo_confirmado boolean not null default false;
+      alter table usuario add column acepto_datos_en timestamptz;
+      update usuario set correo_confirmado = true where es_admin_global;
+
+      alter table sesion add column ambito text not null default 'admin';
+      alter table sesion alter column ambito drop default;
+      create index sesion_usuario on sesion (usuario_id);
+
+      create table membresia (
+        usuario_id uuid not null references usuario (id) on delete cascade,
+        empresa_id uuid not null references empresa (id) on delete cascade,
+        rol text not null check (rol in ('admin_empresa', 'cajero', 'garitero')),
+        activa boolean not null default true,
+        creado_en timestamptz not null default now(),
+        primary key (usuario_id, empresa_id)
+      );
+      create index membresia_empresa on membresia (empresa_id);
+
+      create table token_acceso (
+        hash_token text primary key,
+        usuario_id uuid not null references usuario (id) on delete cascade,
+        tipo text not null check (tipo in ('invitacion', 'confirmacion', 'recuperacion')),
+        empresa_id uuid references empresa (id) on delete cascade,
+        vence_en timestamptz not null,
+        usado_en timestamptz,
+        creado_en timestamptz not null default now()
+      );
+      create index token_acceso_usuario on token_acceso (usuario_id, tipo);
+    `,
+  },
 ];

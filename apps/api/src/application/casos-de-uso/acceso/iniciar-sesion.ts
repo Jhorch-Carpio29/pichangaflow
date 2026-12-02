@@ -1,12 +1,19 @@
-import { DURACION_SESION_MS, estaBloqueado, VENTANA_BLOQUEO_MS } from "../../../domain/acceso/reglas";
+import { duracionSesion, estaBloqueado, VENTANA_BLOQUEO_MS } from "../../../domain/acceso/reglas";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
+import { resolverRol } from "./sesion";
 
-type DatosIngreso = { correo: string; clave: string; ip: string };
+type DatosIngreso = { correo: string; clave: string; ip: string; subdominio: string | null };
 
-type Deps = Pick<Dependencias, "usuarios" | "sesiones" | "intentos" | "hash" | "tokens" | "auditoria">;
+type Deps = Pick<Dependencias, "usuarios" | "sesiones" | "intentos" | "hash" | "tokens" | "auditoria" | "empresas" | "membresias">;
 
-export async function iniciarSesion({ correo, clave, ip }: DatosIngreso, deps: Deps, ahora = new Date()) {
+const CREDENCIALES_INVALIDAS = "El correo o la contraseña no son correctos.";
+
+export async function iniciarSesion({ correo, clave, ip, subdominio }: DatosIngreso, deps: Deps, ahora = new Date()) {
+  if (!subdominio) {
+    throw new ErrorDeNegocio("no_autenticado", "Ingresa desde la página de tu complejo.");
+  }
+
   const desde = new Date(ahora.getTime() - VENTANA_BLOQUEO_MS);
 
   if (estaBloqueado(await deps.intentos.contar({ correo, ip, desde }))) {
@@ -14,21 +21,27 @@ export async function iniciarSesion({ correo, clave, ip }: DatosIngreso, deps: D
   }
 
   const usuario = await deps.usuarios.buscarPorCorreo(correo);
-  // Sin usuario también se calcula un hash, para que el tiempo de respuesta no revele si el correo existe.
-  const claveCorrecta = usuario ? await deps.hash.verificar(clave, usuario.hashClave) : (await deps.hash.generar(clave), false);
+  // Sin contraseña guardada también se calcula un hash, para que el tiempo no revele si la cuenta existe.
+  const claveCorrecta = usuario?.hashClave ? await deps.hash.verificar(clave, usuario.hashClave) : (await deps.hash.generar(clave), false);
+  const rol = usuario && claveCorrecta ? (await resolverRol(usuario, subdominio, deps)).rol : null;
 
-  if (!usuario || !claveCorrecta || !usuario.esAdminGlobal) {
+  if (!usuario || !rol) {
     await deps.intentos.registrar({ correo, ip });
-    throw new ErrorDeNegocio("credenciales_invalidas", "El correo o la contraseña no son correctos.");
+    throw new ErrorDeNegocio("credenciales_invalidas", CREDENCIALES_INVALIDAS);
   }
 
   await deps.intentos.limpiar(correo);
 
   const token = deps.tokens.nuevo();
-  const venceEn = new Date(ahora.getTime() + DURACION_SESION_MS);
+  const venceEn = new Date(ahora.getTime() + duracionSesion(rol));
 
-  await deps.sesiones.crear({ hashToken: await deps.tokens.huella(token), usuarioId: usuario.id, venceEn });
-  await deps.auditoria.registrar({ usuarioId: usuario.id, accion: "ingreso", ip });
+  await deps.sesiones.crear({ hashToken: await deps.tokens.huella(token), usuarioId: usuario.id, venceEn, ambito: subdominio });
 
-  return { token, venceEn, usuario: { nombre: usuario.nombre, correo: usuario.correo } };
+  if (rol === "admin_global") await deps.auditoria.registrar({ usuarioId: usuario.id, accion: "ingreso", ip });
+
+  return {
+    token,
+    venceEn,
+    usuario: { nombre: usuario.nombre, correo: usuario.correo, rol, correoConfirmado: usuario.correoConfirmado },
+  };
 }

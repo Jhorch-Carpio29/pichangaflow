@@ -1,13 +1,55 @@
-import type { Usuario } from "../../domain/acceso/reglas";
+import type { Persona, RolPersonal, TipoEnlace } from "@pichangaflow/shared";
+import type { Membresia, Usuario } from "../../domain/acceso/reglas";
+
+export type NuevoUsuario = {
+  correo: string;
+  nombre: string;
+  hashClave: string | null;
+  dni?: string;
+  correoConfirmado: boolean;
+  aceptoDatosEn?: Date;
+};
 
 export interface RepositorioUsuarios {
   buscarPorCorreo(correo: string): Promise<Usuario | null>;
+  buscarPorId(id: string): Promise<Usuario | null>;
+  crear(usuario: NuevoUsuario): Promise<Usuario>;
+  cambiarClave(id: string, hashClave: string): Promise<void>;
+  confirmarCorreo(id: string): Promise<void>;
 }
 
+export type SesionGuardada = { usuario: Usuario; ambito: string };
+
 export interface RepositorioSesiones {
-  crear(sesion: { hashToken: string; usuarioId: string; venceEn: Date }): Promise<void>;
-  buscarUsuarioVigente(hashToken: string, ahora: Date): Promise<Usuario | null>;
+  crear(sesion: { hashToken: string; usuarioId: string; venceEn: Date; ambito: string }): Promise<void>;
+  buscarVigente(hashToken: string, ahora: Date): Promise<SesionGuardada | null>;
   eliminar(hashToken: string): Promise<void>;
+  /** Cierra todas las sesiones del usuario, o solo las de una dirección. */
+  eliminarDeUsuario(usuarioId: string, ambito?: string): Promise<void>;
+}
+
+export interface RepositorioMembresias {
+  buscar(usuarioId: string, empresaId: string): Promise<Membresia | null>;
+  listarPersonal(empresaId: string): Promise<Persona[]>;
+  /** Crea la membresía o la reemplaza con el rol indicado y activa. */
+  guardar(datos: { usuarioId: string; empresaId: string; rol: RolPersonal }): Promise<void>;
+  cambiarActiva(usuarioId: string, empresaId: string, activa: boolean): Promise<void>;
+}
+
+export type EnlaceGuardado = {
+  usuarioId: string;
+  tipo: TipoEnlace;
+  empresaId: string | null;
+  venceEn: Date;
+  usadoEn: Date | null;
+};
+
+export interface RepositorioEnlaces {
+  /** Guarda el enlace nuevo e invalida los pendientes del mismo usuario y tipo. */
+  crear(enlace: { hashToken: string; usuarioId: string; tipo: TipoEnlace; empresaId: string | null; venceEn: Date }): Promise<void>;
+  buscar(hashToken: string): Promise<EnlaceGuardado | null>;
+  /** Marca el enlace como usado solo si nadie lo usó antes. */
+  marcarUsado(hashToken: string, ahora: Date): Promise<boolean>;
 }
 
 export interface RegistroIntentos {
@@ -25,4 +67,10 @@ export interface HashContrasenas {
 export interface GeneradorTokens {
   nuevo(): string;
   huella(token: string): Promise<string>;
+}
+
+export type Correo = { para: string; asunto: string; texto: string; enlace?: string };
+
+export interface EnviadorCorreos {
+  enviar(correo: Correo): Promise<void>;
 }

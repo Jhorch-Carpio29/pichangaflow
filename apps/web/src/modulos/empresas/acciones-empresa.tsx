@@ -1,12 +1,13 @@
 "use client";
 
-import { ExternalLink, Pencil } from "lucide-react";
-import { Aviso } from "@/components/ui/aviso";
+import { ExternalLink, Pencil, UserPlus } from "lucide-react";
 import type { EmpresaResumen } from "@pichangaflow/shared";
+import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { CerrarDialogo, Dialogo } from "@/components/ui/dialogo";
 import { useAccionEmpresa } from "./api";
 import { FormularioEditarEmpresa } from "./formulario-empresa";
+import { FormularioInvitarAdmin } from "./formulario-invitar-admin";
 
 /** La dirección de la empresa, a partir de la dirección actual del panel. */
 function direccionDe(subdominio: string) {
@@ -36,6 +37,20 @@ export function AccionesEmpresa({ empresa }: { empresa: EmpresaResumen }) {
       >
         <FormularioEditarEmpresa empresa={empresa} />
       </Dialogo>
+
+      {empresa.estado === "activa" && (
+        <Dialogo
+          titulo={`Admin de ${empresa.nombre}`}
+          descripcion="Le enviaremos un enlace para crear su contraseña. Si ya tiene cuenta, solo le avisaremos."
+          disparador={
+            <Boton variante="fantasma" tamano="icono" aria-label={`Invitar al admin de ${empresa.nombre}`} title="Invitar admin">
+              <UserPlus />
+            </Boton>
+          }
+        >
+          <FormularioInvitarAdmin empresaId={empresa.id} />
+        </Dialogo>
+      )}
 
       {empresa.estado === "activa" && (
         <Dialogo

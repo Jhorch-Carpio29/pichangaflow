@@ -1,11 +1,12 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { esquemaCrearEmpresa, esquemaEditarEmpresa, esquemaEmpresa, esquemaPlan } from "@pichangaflow/shared";
+import { esquemaCrearEmpresa, esquemaEditarEmpresa, esquemaEmpresa, esquemaInvitarAdmin, esquemaPlan } from "@pichangaflow/shared";
 import { crearEmpresa, reintentarAlta } from "../../../application/casos-de-uso/empresas/alta-empresa";
 import { obtenerEmpresa } from "../../../application/casos-de-uso/empresas/consultar-empresas";
 import { editarEmpresa, reactivarEmpresa, suspenderEmpresa } from "../../../application/casos-de-uso/empresas/gestionar-empresa";
+import { invitarAdminEmpresa } from "../../../application/casos-de-uso/personal/gestionar-personal";
 import type { Empresa } from "../../../domain/empresa/empresa";
 import type { EntornoApp } from "../contexto";
-import { exigirSesionAdmin, soloDireccionAdmin } from "../middleware/peticion";
+import { exigirSesion, soloDireccionAdmin } from "../middleware/peticion";
 
 const empresaJson = { "application/json": { schema: esquemaEmpresa } };
 const parametroId = z.object({ id: z.uuid() });
@@ -63,12 +64,20 @@ const rutaAccion = (accion: string, summary: string) =>
     responses: { 200: { description: "Empresa actualizada", content: empresaJson } },
   });
 
+const rutaInvitarAdmin = createRoute({
+  method: "post",
+  path: "/api/empresas/{id}/invitar-admin",
+  summary: "Invita o reinvita al Admin de empresa",
+  request: { params: parametroId, body: { content: { "application/json": { schema: esquemaInvitarAdmin } } } },
+  responses: { 204: { description: "Invitación enviada" } },
+});
+
 export function registrarRutasEmpresas<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
   for (const ruta of ["/api/empresas", "/api/empresas/*", "/api/planes"]) {
-    app.use(ruta, soloDireccionAdmin<Env>(), exigirSesionAdmin<Env>());
+    app.use(ruta, soloDireccionAdmin<Env>(), exigirSesion<Env>(["admin_global"]));
   }
 
-  const actor = (c: { get(clave: "usuario"): { id: string }; get(clave: "ip"): string }) => ({ usuarioId: c.get("usuario").id, ip: c.get("ip") });
+  const actor = (c: { get(clave: "sesion"): { usuario: { id: string } }; get(clave: "ip"): string }) => ({ usuarioId: c.get("sesion").usuario.id, ip: c.get("ip") });
 
   app.openapi(rutaListar, async (c) => {
     const empresas = await c.get("deps").empresas.listar(c.req.valid("query").buscar);
@@ -100,6 +109,11 @@ export function registrarRutasEmpresas<Env extends object>(app: OpenAPIHono<Ento
   app.openapi(rutaAccion("suspender", "Suspende una empresa"), async (c) => {
     const empresa = await suspenderEmpresa(c.req.valid("param").id, actor(c), c.get("deps"));
     return c.json(presentar(empresa), 200);
+  });
+
+  app.openapi(rutaInvitarAdmin, async (c) => {
+    await invitarAdminEmpresa(c.req.valid("param").id, c.req.valid("json"), actor(c), c.get("direccionDe"), c.get("deps"));
+    return c.body(null, 204);
   });
 
   app.openapi(rutaAccion("reactivar", "Reactiva una empresa"), async (c) => {

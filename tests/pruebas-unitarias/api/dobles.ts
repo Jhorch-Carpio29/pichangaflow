@@ -1,6 +1,7 @@
 import type { EstadoEmpresa } from "@pichangaflow/shared";
 import type { Dependencias } from "../../../apps/api/src/application/dependencias";
-import type { Usuario } from "../../../apps/api/src/domain/acceso/reglas";
+import type { Correo, EnlaceGuardado } from "../../../apps/api/src/application/puertos/acceso";
+import type { Membresia, Usuario } from "../../../apps/api/src/domain/acceso/reglas";
 import type { Empresa } from "../../../apps/api/src/domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
 
@@ -12,35 +13,97 @@ export const ADMIN: Usuario = {
   nombre: "Admin Ejemplo",
   hashClave: "hash:clave-correcta",
   esAdminGlobal: true,
+  correoConfirmado: true,
+  dni: null,
 };
+
+/** Usuario común, sin rol de plataforma. */
+export function usuarioDePrueba(correo: string, datos: Partial<Usuario> = {}): Usuario {
+  return { ...ADMIN, id: crypto.randomUUID(), correo, nombre: correo.split("@")[0] ?? correo, esAdminGlobal: false, ...datos };
+}
 
 type Opciones = { usuarios?: Usuario[]; falloBase?: boolean };
 
 /** Dependencias en memoria para probar reglas y rutas sin red ni base de datos. */
-export function crearDobles({ usuarios = [ADMIN], falloBase = false }: Opciones = {}) {
+export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }: Opciones = {}) {
+  const usuarios = [...iniciales];
   const empresas = new Map<string, Empresa>();
-  const sesiones = new Map<string, { usuario: Usuario; venceEn: Date }>();
+  const sesiones = new Map<string, { usuarioId: string; venceEn: Date; ambito: string }>();
+  const membresias = new Map<string, Membresia>();
+  const enlaces = new Map<string, EnlaceGuardado>();
   const intentos: { correo: string; ip: string }[] = [];
   const auditoria: { accion: string }[] = [];
-  const estado = { falloBase, basesPreparadas: [] as string[], cerrada: false };
+  const correos: Correo[] = [];
+  const estado = { falloBase, basesPreparadas: [] as string[], cerrada: false, siguienteToken: 1 };
 
-  const guardar = (empresa: Empresa) => {
+  const clave = (usuarioId: string, empresaId: string) => `${usuarioId}|${empresaId}`;
+  const buscarUsuario = (id: string) => usuarios.find((usuario) => usuario.id === id) ?? null;
+  const guardarEmpresa = (empresa: Empresa) => {
     empresas.set(empresa.id, empresa);
     return empresa;
   };
 
   const deps: Dependencias = {
-    usuarios: { buscarPorCorreo: async (correo) => usuarios.find((usuario) => usuario.correo === correo) ?? null },
-    sesiones: {
-      crear: async ({ hashToken, usuarioId, venceEn }) => {
-        const usuario = usuarios.find(({ id }) => id === usuarioId);
-        if (usuario) sesiones.set(hashToken, { usuario, venceEn });
+    usuarios: {
+      buscarPorCorreo: async (correo) => usuarios.find((usuario) => usuario.correo === correo) ?? null,
+      buscarPorId: async (id) => buscarUsuario(id),
+      crear: async ({ correo, nombre, hashClave, dni, correoConfirmado }) => {
+        const usuario = usuarioDePrueba(correo, { nombre, hashClave, dni: dni ?? null, correoConfirmado });
+        usuarios.push(usuario);
+        return usuario;
       },
-      buscarUsuarioVigente: async (hashToken, ahora) => {
+      cambiarClave: async (id, hashClave) => {
+        const usuario = buscarUsuario(id);
+        if (usuario) usuario.hashClave = hashClave;
+      },
+      confirmarCorreo: async (id) => {
+        const usuario = buscarUsuario(id);
+        if (usuario) usuario.correoConfirmado = true;
+      },
+    },
+    sesiones: {
+      crear: async ({ hashToken, ...datos }) => void sesiones.set(hashToken, datos),
+      buscarVigente: async (hashToken, ahora) => {
         const sesion = sesiones.get(hashToken);
-        return sesion && sesion.venceEn > ahora ? sesion.usuario : null;
+        const usuario = sesion ? buscarUsuario(sesion.usuarioId) : null;
+        return sesion && usuario && sesion.venceEn > ahora ? { usuario, ambito: sesion.ambito } : null;
       },
       eliminar: async (hashToken) => void sesiones.delete(hashToken),
+      eliminarDeUsuario: async (usuarioId, ambito) => {
+        for (const [hash, sesion] of sesiones) {
+          if (sesion.usuarioId === usuarioId && (!ambito || sesion.ambito === ambito)) sesiones.delete(hash);
+        }
+      },
+    },
+    membresias: {
+      buscar: async (usuarioId, empresaId) => membresias.get(clave(usuarioId, empresaId)) ?? null,
+      listarPersonal: async (empresaId) =>
+        [...membresias.entries()]
+          .filter(([llave]) => llave.endsWith(`|${empresaId}`))
+          .map(([llave, { rol, activa }]) => {
+            const usuario = buscarUsuario(llave.split("|")[0] ?? "") as Usuario;
+            return { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo, dni: usuario.dni, rol, activa, cuentaActivada: usuario.hashClave !== null };
+          }),
+      guardar: async ({ usuarioId, empresaId, rol }) => void membresias.set(clave(usuarioId, empresaId), { rol, activa: true }),
+      cambiarActiva: async (usuarioId, empresaId, activa) => {
+        const membresia = membresias.get(clave(usuarioId, empresaId));
+        if (membresia) membresia.activa = activa;
+      },
+    },
+    enlaces: {
+      crear: async ({ hashToken, ...datos }) => {
+        for (const [hash, enlace] of enlaces) {
+          if (enlace.usuarioId === datos.usuarioId && enlace.tipo === datos.tipo && !enlace.usadoEn) enlaces.delete(hash);
+        }
+        enlaces.set(hashToken, { ...datos, usadoEn: null });
+      },
+      buscar: async (hashToken) => enlaces.get(hashToken) ?? null,
+      marcarUsado: async (hashToken, ahora) => {
+        const enlace = enlaces.get(hashToken);
+        if (!enlace || enlace.usadoEn) return false;
+        enlace.usadoEn = ahora;
+        return true;
+      },
     },
     intentos: {
       contar: async ({ correo, ip }) => intentos.filter((intento) => intento.correo === correo || intento.ip === ip).length,
@@ -50,10 +113,14 @@ export function crearDobles({ usuarios = [ADMIN], falloBase = false }: Opciones 
       },
     },
     hash: {
-      generar: async (clave) => `hash:${clave}`,
-      verificar: async (clave, hash) => hash === `hash:${clave}`,
+      generar: async (texto) => `hash:${texto}`,
+      verificar: async (texto, hash) => hash === `hash:${texto}`,
     },
-    tokens: { nuevo: () => "token-de-prueba", huella: async (token) => `huella:${token}` },
+    tokens: {
+      nuevo: () => `token-${estado.siguienteToken++}`,
+      huella: async (token) => `huella:${token}`,
+    },
+    correo: { enviar: async (correo) => void correos.push(correo) },
     empresas: {
       listar: async (buscar) =>
         [...empresas.values()].filter((empresa) => !buscar || `${empresa.nombre} ${empresa.ruc} ${empresa.subdominio}`.includes(buscar)),
@@ -67,16 +134,10 @@ export function crearDobles({ usuarios = [ADMIN], falloBase = false }: Opciones 
         if (lista.some((empresa) => empresa.ruc === datos.ruc)) {
           throw new ErrorDeNegocio("ruc_duplicado", "Ya existe una empresa con ese RUC.");
         }
-        return guardar({
-          ...datos,
-          id: crypto.randomUUID(),
-          estado: "preparando",
-          plan: "Básico",
-          creadoEn: new Date("2026-11-05T15:00:00.000Z"),
-        });
+        return guardarEmpresa({ ...datos, id: crypto.randomUUID(), estado: "preparando", plan: "Básico", creadoEn: new Date("2026-11-05T15:00:00.000Z") });
       },
-      actualizar: async (id, cambios) => guardar({ ...(empresas.get(id) as Empresa), ...cambios } as Empresa),
-      cambiarEstado: async (id, nuevo: EstadoEmpresa) => guardar({ ...(empresas.get(id) as Empresa), estado: nuevo }),
+      actualizar: async (id, cambios) => guardarEmpresa({ ...(empresas.get(id) as Empresa), ...cambios } as Empresa),
+      cambiarEstado: async (id, nuevo: EstadoEmpresa) => guardarEmpresa({ ...(empresas.get(id) as Empresa), estado: nuevo }),
     },
     planes: { listar: async () => [{ id: PLAN_ID, nombre: "Básico" }] },
     aprovisionador: {
@@ -91,7 +152,16 @@ export function crearDobles({ usuarios = [ADMIN], falloBase = false }: Opciones 
     },
   };
 
-  return { deps, intentos, auditoria, estado, empresas };
+  /** Crea una empresa activa lista para usar. */
+  async function empresaActiva(subdominio = "canchas-lima") {
+    const empresa = await deps.empresas.crear({ ...DATOS_EMPRESA, subdominio, ruc: `20${Math.floor(Math.random() * 1e9).toString().padStart(9, "0")}`, nombreBase: `pf_${subdominio}`, colorMarca: null });
+    return deps.empresas.cambiarEstado(empresa.id, "activa");
+  }
+
+  /** El último enlace enviado por correo, para simular que la persona lo abre. */
+  const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
+
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken };
 }
 
 export const DATOS_EMPRESA = {
@@ -102,3 +172,5 @@ export const DATOS_EMPRESA = {
 };
 
 export const ACTOR = { usuarioId: ADMIN.id, ip: "local" };
+
+export const direccionDe = (subdominio: string) => `http://${subdominio}.localhost:3000`;

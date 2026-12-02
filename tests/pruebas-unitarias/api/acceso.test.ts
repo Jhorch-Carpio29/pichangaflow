@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { iniciarSesion } from "../../../apps/api/src/application/casos-de-uso/acceso/iniciar-sesion";
-import { cerrarSesion, exigirAdminGlobal } from "../../../apps/api/src/application/casos-de-uso/acceso/sesion";
+import { cerrarSesion, cerrarTodasLasSesiones, obtenerSesion } from "../../../apps/api/src/application/casos-de-uso/acceso/sesion";
 import { ADMIN, crearDobles } from "./dobles";
 
-const correctos = { correo: ADMIN.correo, clave: "clave-correcta", ip: "1.1.1.1" };
+const correctos = { correo: ADMIN.correo, clave: "clave-correcta", ip: "1.1.1.1", subdominio: "admin" };
 
-describe("iniciar sesión", () => {
-  it("entrega un token con los datos correctos y deja auditoría", async () => {
+describe("ingreso del Admin Global", () => {
+  it("entrega un token con su rol y deja auditoría", async () => {
     const { deps, auditoria } = crearDobles();
 
     const resultado = await iniciarSesion(correctos, deps);
 
-    expect(resultado.token).toBe("token-de-prueba");
-    expect(resultado.usuario).toEqual({ nombre: ADMIN.nombre, correo: ADMIN.correo });
+    expect(resultado.usuario).toEqual({ nombre: ADMIN.nombre, correo: ADMIN.correo, rol: "admin_global", correoConfirmado: true });
     expect(auditoria).toEqual([{ accion: "ingreso" }]);
   });
 
@@ -23,19 +22,22 @@ describe("iniciar sesión", () => {
     await expect(iniciarSesion({ ...correctos, correo: "nadie@ejemplo.pe" }, deps)).rejects.toMatchObject({ codigo: "credenciales_invalidas" });
   });
 
-  it("rechaza a quien no es Admin Global", async () => {
-    const usuario = { ...ADMIN, esAdminGlobal: false };
-    const { deps } = crearDobles({ usuarios: [usuario] });
+  it("rechaza a quien no es Admin Global en la dirección admin", async () => {
+    const { deps } = crearDobles({ usuarios: [{ ...ADMIN, esAdminGlobal: false }] });
 
     await expect(iniciarSesion(correctos, deps)).rejects.toMatchObject({ codigo: "credenciales_invalidas" });
+  });
+
+  it("no permite ingresar desde la dirección principal", async () => {
+    const { deps } = crearDobles();
+
+    await expect(iniciarSesion({ ...correctos, subdominio: null }, deps)).rejects.toMatchObject({ codigo: "no_autenticado" });
   });
 
   it("bloquea tras 5 intentos fallidos, aunque la clave sea correcta", async () => {
     const { deps } = crearDobles();
 
-    for (let i = 0; i < 5; i += 1) {
-      await iniciarSesion({ ...correctos, clave: "mala" }, deps).catch(() => {});
-    }
+    for (let i = 0; i < 5; i += 1) await iniciarSesion({ ...correctos, clave: "mala" }, deps).catch(() => {});
 
     await expect(iniciarSesion(correctos, deps)).rejects.toMatchObject({ codigo: "acceso_bloqueado" });
   });
@@ -48,27 +50,41 @@ describe("iniciar sesión", () => {
 
     expect(intentos).toEqual([]);
   });
+
+  it("rechaza una cuenta que aún no acepta su invitación", async () => {
+    const { deps } = crearDobles({ usuarios: [{ ...ADMIN, hashClave: null }] });
+
+    await expect(iniciarSesion(correctos, deps)).rejects.toMatchObject({ codigo: "credenciales_invalidas" });
+  });
 });
 
 describe("sesión", () => {
-  it("reconoce una sesión vigente", async () => {
+  it("reconoce una sesión vigente en su dirección", async () => {
     const { deps } = crearDobles();
     const { token } = await iniciarSesion(correctos, deps);
 
-    await expect(exigirAdminGlobal(token, deps)).resolves.toMatchObject({ correo: ADMIN.correo });
+    await expect(obtenerSesion(token, "admin", deps)).resolves.toMatchObject({ rol: "admin_global" });
   });
 
-  it("rechaza una sesión vencida", async () => {
+  it("no sirve en otra dirección", async () => {
+    const { deps, empresaActiva } = crearDobles();
+    await empresaActiva();
+    const { token } = await iniciarSesion(correctos, deps);
+
+    await expect(obtenerSesion(token, "canchas-lima", deps)).rejects.toMatchObject({ codigo: "no_autenticado" });
+  });
+
+  it("rechaza una sesión vencida a las 12 horas", async () => {
     const { deps } = crearDobles();
     const { token } = await iniciarSesion(correctos, deps, new Date("2026-11-05T00:00:00Z"));
 
-    await expect(exigirAdminGlobal(token, deps, new Date("2026-11-05T13:00:00Z"))).rejects.toMatchObject({ codigo: "no_autenticado" });
+    await expect(obtenerSesion(token, "admin", deps, new Date("2026-11-05T13:00:00Z"))).rejects.toMatchObject({ codigo: "no_autenticado" });
   });
 
   it("rechaza la falta de token", async () => {
     const { deps } = crearDobles();
 
-    await expect(exigirAdminGlobal(undefined, deps)).rejects.toMatchObject({ codigo: "no_autenticado" });
+    await expect(obtenerSesion(undefined, "admin", deps)).rejects.toMatchObject({ codigo: "no_autenticado" });
   });
 
   it("deja de funcionar al cerrar sesión", async () => {
@@ -77,6 +93,17 @@ describe("sesión", () => {
 
     await cerrarSesion(token, deps);
 
-    await expect(exigirAdminGlobal(token, deps)).rejects.toMatchObject({ codigo: "no_autenticado" });
+    await expect(obtenerSesion(token, "admin", deps)).rejects.toMatchObject({ codigo: "no_autenticado" });
+  });
+
+  it("cierra todas las sesiones del usuario", async () => {
+    const { deps } = crearDobles();
+    const primera = await iniciarSesion(correctos, deps);
+    const segunda = await iniciarSesion(correctos, deps);
+
+    await cerrarTodasLasSesiones(ADMIN.id, deps);
+
+    await expect(obtenerSesion(primera.token, "admin", deps)).rejects.toMatchObject({ codigo: "no_autenticado" });
+    await expect(obtenerSesion(segunda.token, "admin", deps)).rejects.toMatchObject({ codigo: "no_autenticado" });
   });
 });

@@ -3,9 +3,12 @@ import { bigint, boolean, integer, jsonb, pgTable, text, timestamp, uuid } from 
 export const usuario = pgTable("usuario", {
   id: uuid("id").primaryKey().defaultRandom(),
   correo: text("correo").notNull().unique(),
-  hashClave: text("hash_clave").notNull(),
+  hashClave: text("hash_clave"),
   nombre: text("nombre").notNull(),
   esAdminGlobal: boolean("es_admin_global").notNull().default(false),
+  dni: text("dni"),
+  correoConfirmado: boolean("correo_confirmado").notNull().default(false),
+  aceptoDatosEn: timestamp("acepto_datos_en", { withTimezone: true }),
 });
 
 export const sesion = pgTable("sesion", {
@@ -14,6 +17,24 @@ export const sesion = pgTable("sesion", {
     .notNull()
     .references(() => usuario.id),
   venceEn: timestamp("vence_en", { withTimezone: true }).notNull(),
+  ambito: text("ambito").notNull(),
+});
+
+export const membresia = pgTable("membresia", {
+  usuarioId: uuid("usuario_id").notNull(),
+  empresaId: uuid("empresa_id").notNull(),
+  rol: text("rol", { enum: ["admin_empresa", "cajero", "garitero"] }).notNull(),
+  activa: boolean("activa").notNull().default(true),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const tokenAcceso = pgTable("token_acceso", {
+  hashToken: text("hash_token").primaryKey(),
+  usuarioId: uuid("usuario_id").notNull(),
+  tipo: text("tipo", { enum: ["invitacion", "confirmacion", "recuperacion"] }).notNull(),
+  empresaId: uuid("empresa_id"),
+  venceEn: timestamp("vence_en", { withTimezone: true }).notNull(),
+  usadoEn: timestamp("usado_en", { withTimezone: true }),
 });
 
 export const intentoIngreso = pgTable("intento_ingreso", {

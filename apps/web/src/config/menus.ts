@@ -156,7 +156,7 @@ export const MENUS: Record<Rol, MenuRol> = {
       {
         titulo: "Reservar",
         opciones: [
-          { nombre: "Complejos", icono: MapPin, destino: "/complejos" },
+          { nombre: "Inicio del complejo", icono: MapPin, destino: "/" },
           { nombre: "Mis reservas", icono: CalendarCheck, destino: "/cuenta/reservas" },
         ],
       },
@@ -188,3 +188,23 @@ export function destinoActivo(menu: MenuRol, ruta: string): OpcionMenu | undefin
     .filter(coincide)
     .sort((a, b) => b.destino.length - a.destino.length)[0];
 }
+
+type RolSesion = "admin_global" | "admin_empresa" | "cajero" | "garitero" | "cliente";
+
+/** Qué menú usa cada rol que devuelve el back. */
+export const MENU_DE_ROL: Record<RolSesion, Rol> = {
+  admin_global: "admin-global",
+  admin_empresa: "admin-empresa",
+  cajero: "cajero",
+  garitero: "garitero",
+  cliente: "cliente",
+};
+
+/** Pantalla donde empieza cada rol después de ingresar. */
+export const INICIO_DE_ROL: Record<RolSesion, string> = {
+  admin_global: "/",
+  admin_empresa: "/panel",
+  cajero: "/panel/agenda",
+  garitero: "/panel/reservas-de-hoy",
+  cliente: "/cuenta/reservas",
+};

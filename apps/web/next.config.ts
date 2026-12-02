@@ -11,6 +11,7 @@ const cabecerasDeSeguridad = [
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
+  allowedDevOrigins: ["*.localhost"],
   devIndicators: { position: "bottom-right" },
   partialPrefetching: true,
   transpilePackages: ["@pichangaflow/shared"],

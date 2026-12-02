@@ -56,16 +56,16 @@ export const MENUS: Record<Rol, MenuRol> = {
       {
         titulo: "Plataforma",
         opciones: [
-          { nombre: "Panel global", icono: LayoutDashboard, destino: "/global" },
-          { nombre: "Empresas", icono: Building2, destino: "/global/empresas" },
-          { nombre: "Planes y suscripciones", icono: CreditCard, destino: "/global/planes" },
+          { nombre: "Panel global", icono: LayoutDashboard, destino: "/" },
+          { nombre: "Empresas", icono: Building2, destino: "/empresas" },
+          { nombre: "Planes y suscripciones", icono: CreditCard, destino: "/planes" },
         ],
       },
       {
         titulo: "Control",
         opciones: [
-          { nombre: "Auditoría global", icono: ShieldCheck, destino: "/global/auditoria" },
-          { nombre: "Base de conocimiento", icono: BookOpen, destino: "/global/conocimiento" },
+          { nombre: "Auditoría global", icono: ShieldCheck, destino: "/auditoria" },
+          { nombre: "Base de conocimiento", icono: BookOpen, destino: "/conocimiento" },
         ],
       },
     ],
@@ -178,3 +178,13 @@ export const MENUS: Record<Rol, MenuRol> = {
     ],
   },
 };
+
+/** Devuelve la opción que corresponde a una ruta: la más específica entre las que coinciden. */
+export function destinoActivo(menu: MenuRol, ruta: string): OpcionMenu | undefined {
+  const coincide = ({ destino }: OpcionMenu) => ruta === destino || (destino !== "/" && ruta.startsWith(`${destino}/`));
+
+  return menu.grupos
+    .flatMap((grupo) => grupo.opciones)
+    .filter(coincide)
+    .sort((a, b) => b.destino.length - a.destino.length)[0];
+}

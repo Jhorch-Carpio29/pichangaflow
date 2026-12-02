@@ -1,0 +1,54 @@
+import { bigint, boolean, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+
+export const usuario = pgTable("usuario", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  correo: text("correo").notNull().unique(),
+  hashClave: text("hash_clave").notNull(),
+  nombre: text("nombre").notNull(),
+  esAdminGlobal: boolean("es_admin_global").notNull().default(false),
+});
+
+export const sesion = pgTable("sesion", {
+  hashToken: text("hash_token").primaryKey(),
+  usuarioId: uuid("usuario_id")
+    .notNull()
+    .references(() => usuario.id),
+  venceEn: timestamp("vence_en", { withTimezone: true }).notNull(),
+});
+
+export const intentoIngreso = pgTable("intento_ingreso", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  correo: text("correo").notNull(),
+  ip: text("ip").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const plan = pgTable("plan", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nombre: text("nombre").notNull(),
+  maxCanchas: integer("max_canchas").notNull(),
+  maxPersonal: integer("max_personal").notNull(),
+});
+
+export const empresa = pgTable("empresa", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nombre: text("nombre").notNull(),
+  ruc: text("ruc").notNull(),
+  subdominio: text("subdominio").notNull(),
+  estado: text("estado", { enum: ["preparando", "activa", "suspendida", "con_error"] }).notNull(),
+  planId: uuid("plan_id")
+    .notNull()
+    .references(() => plan.id),
+  nombreBase: text("nombre_base").notNull(),
+  colorMarca: text("color_marca"),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const auditoriaGlobal = pgTable("auditoria_global", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  usuarioId: uuid("usuario_id").references(() => usuario.id),
+  accion: text("accion").notNull(),
+  antes: jsonb("antes"),
+  despues: jsonb("despues"),
+  ip: text("ip"),
+});

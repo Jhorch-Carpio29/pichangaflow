@@ -20,8 +20,16 @@ Necesitas Node.js 24 o superior.
 
 1. Instala las dependencias: `npm install`
 2. Copia `apps/api/.dev.vars.example` como `apps/api/.dev.vars` y pega la cadena de conexión de `pf_control`.
-3. Levanta el front y el back: `npm run dev`
-4. Abre `http://localhost:3000/estado`: los tres servicios deben estar operativos.
+3. Crea las tablas: `npm run migrar`
+4. Crea el Admin Global: `npm run crear-admin`
+5. Levanta el front y el back: `npm run dev`
+6. Abre `http://localhost:3000/estado`: los tres servicios deben estar operativos.
+
+| Dirección local | Qué es |
+|---|---|
+| `localhost:3000` | Portada |
+| `admin.localhost:3000` | Panel del Admin Global |
+| `<subdominio>.localhost:3000` | Página de cada empresa |
 
 ## Comandos
 
@@ -33,3 +41,5 @@ Necesitas Node.js 24 o superior.
 | `npm run test:integracion` | Pruebas de integración; necesita `TEST_DATABASE_URL` |
 | `npm run test:e2e` | Pruebas end-to-end y de accesibilidad |
 | `npm run build` | Compila el front |
+| `npm run migrar` | Aplica las migraciones pendientes en todas las bases |
+| `npm run crear-admin` | Crea un Admin Global |

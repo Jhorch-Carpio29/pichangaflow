@@ -31,7 +31,7 @@ Qué se usa, para qué y cuánto cuesta. Los precios y cuotas son referencias de
 |---|---|---|
 | Hono | 4.x | API REST sobre Workers |
 | Zod + `@hono/zod-openapi` | Zod 4 | Validación de entradas y documento OpenAPI 3.1 |
-| Drizzle ORM + Drizzle Kit | — | Consultas tipadas y migraciones SQL |
+| Drizzle ORM | — | Consultas tipadas. Las migraciones son SQL versionado en `db/migrations/`, porque el alta corre en un Worker sin archivos |
 | postgres.js | 3.x | Conexión a Neon a través de Hyperdrive |
 | `@upstash/redis` | — | Redis por HTTP (compatible con Workers) |
 | Web Crypto (PBKDF2) | — | Hash de contraseñas sin librerías externas (RNF-SEG-02) |

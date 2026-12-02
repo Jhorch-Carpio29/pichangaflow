@@ -13,7 +13,9 @@
     "verificar": "npm run lint && npm run tipos && npm run capas",
     "test:unit": "vitest run --project unitarias --coverage",
     "test:integracion": "vitest run --project integracion",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "migrar": "npm run migrar -w @pichangaflow/api",
+    "crear-admin": "npm run crear-admin -w @pichangaflow/api"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

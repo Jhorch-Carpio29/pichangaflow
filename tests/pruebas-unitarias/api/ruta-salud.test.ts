@@ -1,8 +1,14 @@
 import { esquemaEstadoSistema } from "@pichangaflow/shared";
 import { describe, expect, it } from "vitest";
 import { crearApp } from "../../../apps/api/src/interface/http/app";
+import { crearDobles } from "./dobles";
 
-const appCon = (disponible: boolean) => crearApp({ verificadorPara: () => ({ estaDisponible: async () => disponible }) });
+const opciones = {
+  abrirDependencias: () => crearDobles().deps,
+  confiaHostReenviado: () => false,
+};
+
+const appCon = (disponible: boolean) => crearApp({ ...opciones, verificadorPara: () => ({ estaDisponible: async () => disponible }) });
 
 describe("GET /api/salud", () => {
   it("responde 200 y cumple el contrato con la base disponible", async () => {
@@ -41,11 +47,12 @@ describe("otras rutas", () => {
     const respuesta = await appCon(true).request("/api/no-existe");
 
     expect(respuesta.status).toBe(404);
-    expect(await respuesta.json()).toEqual({ mensaje: "No encontramos lo que buscas." });
+    expect(await respuesta.json()).toEqual({ codigo: "no_encontrado", mensaje: "No encontramos lo que buscas." });
   });
 
   it("oculta el detalle de un error inesperado", async () => {
     const app = crearApp({
+      ...opciones,
       verificadorPara: () => {
         throw new Error("detalle-interno");
       },

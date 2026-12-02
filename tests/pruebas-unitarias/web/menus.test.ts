@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MENUS, ROLES, type Rol } from "../../../apps/web/src/config/menus";
+import { destinoActivo, MENUS, ROLES, type Rol } from "../../../apps/web/src/config/menus";
 
 const nombresDe = (rol: Rol) => MENUS[rol].grupos.flatMap((grupo) => grupo.opciones.map((opcion) => opcion.nombre));
 
@@ -20,5 +20,17 @@ describe("menús por rol", () => {
     expect(nombresDe("cajero")).not.toContain("Productos");
     expect(nombresDe("admin-empresa")).toContain("Productos");
     expect(nombresDe("admin-empresa")).not.toContain("Tienda");
+  });
+});
+
+describe("opción activa", () => {
+  it("elige la opción más específica", () => {
+    expect(destinoActivo(MENUS["admin-global"], "/empresas/nueva")?.nombre).toBe("Empresas");
+    expect(destinoActivo(MENUS["admin-global"], "/")?.nombre).toBe("Panel global");
+    expect(destinoActivo(MENUS["admin-empresa"], "/panel/eventos/solicitudes")?.nombre).toBe("Solicitudes");
+  });
+
+  it("no marca nada si la ruta no está en el menú", () => {
+    expect(destinoActivo(MENUS["admin-global"], "/otra")).toBeUndefined();
   });
 });

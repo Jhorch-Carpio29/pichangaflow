@@ -26,6 +26,8 @@ Redis y KV son solo caché: si se borran, todo se reconstruye desde Neon.
 | Membresía | Qué rol tiene un usuario en una empresa | Usuario, empresa, rol (Admin de empresa, Cajero o Garitero), estado |
 | Plan | Lo que incluye cada suscripción | Nombre, precio mensual, máximo de canchas y de personal, módulos |
 | Pago de suscripción | Cobro mensual a la empresa | Empresa, periodo, monto, fecha, registrado por |
+| Sesión | Ingreso activo de un usuario | Hash del token, usuario, vencimiento |
+| Intento de ingreso | Intentos fallidos, para bloquear ataques | Correo, IP, fecha |
 | Token de acceso | Enlaces de un solo uso: confirmar correo, invitación, recuperar contraseña | Usuario, tipo, hash del token, vence, usado |
 | Versión de migración | Qué migración tiene aplicada cada base de empresa | Empresa, versión, fecha |
 | Auditoría global | Acciones del Admin Global y accesos | Usuario, acción, antes y después, IP, fecha |

@@ -4,6 +4,8 @@ export type Entorno = {
   DATABASE_URL?: string;
   /** Conexión de producción. */
   HYPERDRIVE?: { connectionString: string };
+  /** Solo en local: permite leer el host que reenvía el front. */
+  CONFIAR_HOST_REENVIADO?: string;
 };
 
 /** Prefiere Hyperdrive y avisa, sin mostrar valores, si no hay ninguna conexión. */

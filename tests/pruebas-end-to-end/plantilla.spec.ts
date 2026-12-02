@@ -27,6 +27,8 @@ test("las páginas no registran errores en la consola", async ({ page }) => {
 
 test.describe("páginas públicas", () => {
   test("inicio accesible y sin desplazamiento horizontal", async ({ page }) => {
+    // Sin animación de entrada, para medir el contraste final.
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
     await sinErroresDeAccesibilidad(page);

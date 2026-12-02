@@ -1,0 +1,109 @@
+import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { esquemaCrearEmpresa, esquemaEditarEmpresa, esquemaEmpresa, esquemaPlan } from "@pichangaflow/shared";
+import { crearEmpresa, reintentarAlta } from "../../../application/casos-de-uso/empresas/alta-empresa";
+import { obtenerEmpresa } from "../../../application/casos-de-uso/empresas/consultar-empresas";
+import { editarEmpresa, reactivarEmpresa, suspenderEmpresa } from "../../../application/casos-de-uso/empresas/gestionar-empresa";
+import type { Empresa } from "../../../domain/empresa/empresa";
+import type { EntornoApp } from "../contexto";
+import { exigirSesionAdmin, soloDireccionAdmin } from "../middleware/peticion";
+
+const empresaJson = { "application/json": { schema: esquemaEmpresa } };
+const parametroId = z.object({ id: z.uuid() });
+
+/** Quita lo interno de la empresa antes de enviarla. */
+function presentar({ id, nombre, ruc, subdominio, estado, planId, plan, colorMarca, creadoEn }: Empresa) {
+  return { id, nombre, ruc, subdominio, estado, planId, plan, colorMarca, creadoEn: creadoEn.toISOString() };
+}
+
+const rutaListar = createRoute({
+  method: "get",
+  path: "/api/empresas",
+  summary: "Lista y busca empresas",
+  request: { query: z.object({ buscar: z.string().max(80).optional() }) },
+  responses: { 200: { description: "Empresas", content: { "application/json": { schema: z.array(esquemaEmpresa) } } } },
+});
+
+const rutaPlanes = createRoute({
+  method: "get",
+  path: "/api/planes",
+  summary: "Lista los planes",
+  responses: { 200: { description: "Planes", content: { "application/json": { schema: z.array(esquemaPlan) } } } },
+});
+
+const rutaCrear = createRoute({
+  method: "post",
+  path: "/api/empresas",
+  summary: "Crea una empresa y prepara su base",
+  request: { body: { content: { "application/json": { schema: esquemaCrearEmpresa } } } },
+  responses: { 201: { description: "Empresa creada", content: empresaJson } },
+});
+
+const rutaObtener = createRoute({
+  method: "get",
+  path: "/api/empresas/{id}",
+  summary: "Devuelve una empresa",
+  request: { params: parametroId },
+  responses: { 200: { description: "Empresa", content: empresaJson } },
+});
+
+const rutaEditar = createRoute({
+  method: "patch",
+  path: "/api/empresas/{id}",
+  summary: "Edita una empresa",
+  request: { params: parametroId, body: { content: { "application/json": { schema: esquemaEditarEmpresa } } } },
+  responses: { 200: { description: "Empresa actualizada", content: empresaJson } },
+});
+
+const rutaAccion = (accion: string, summary: string) =>
+  createRoute({
+    method: "post",
+    path: `/api/empresas/{id}/${accion}`,
+    summary,
+    request: { params: parametroId },
+    responses: { 200: { description: "Empresa actualizada", content: empresaJson } },
+  });
+
+export function registrarRutasEmpresas<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
+  for (const ruta of ["/api/empresas", "/api/empresas/*", "/api/planes"]) {
+    app.use(ruta, soloDireccionAdmin<Env>(), exigirSesionAdmin<Env>());
+  }
+
+  const actor = (c: { get(clave: "usuario"): { id: string }; get(clave: "ip"): string }) => ({ usuarioId: c.get("usuario").id, ip: c.get("ip") });
+
+  app.openapi(rutaListar, async (c) => {
+    const empresas = await c.get("deps").empresas.listar(c.req.valid("query").buscar);
+    return c.json(empresas.map(presentar), 200);
+  });
+
+  app.openapi(rutaPlanes, async (c) => c.json(await c.get("deps").planes.listar(), 200));
+
+  app.openapi(rutaCrear, async (c) => {
+    const empresa = await crearEmpresa(c.req.valid("json"), actor(c), c.get("deps"));
+    return c.json(presentar(empresa), 201);
+  });
+
+  app.openapi(rutaObtener, async (c) => {
+    const empresa = await obtenerEmpresa(c.req.valid("param").id, c.get("deps"));
+    return c.json(presentar(empresa), 200);
+  });
+
+  app.openapi(rutaEditar, async (c) => {
+    const empresa = await editarEmpresa(c.req.valid("param").id, c.req.valid("json"), actor(c), c.get("deps"));
+    return c.json(presentar(empresa), 200);
+  });
+
+  app.openapi(rutaAccion("reintentar", "Reintenta un alta con error"), async (c) => {
+    const empresa = await reintentarAlta(c.req.valid("param").id, actor(c), c.get("deps"));
+    return c.json(presentar(empresa), 200);
+  });
+
+  app.openapi(rutaAccion("suspender", "Suspende una empresa"), async (c) => {
+    const empresa = await suspenderEmpresa(c.req.valid("param").id, actor(c), c.get("deps"));
+    return c.json(presentar(empresa), 200);
+  });
+
+  app.openapi(rutaAccion("reactivar", "Reactiva una empresa"), async (c) => {
+    const empresa = await reactivarEmpresa(c.req.valid("param").id, actor(c), c.get("deps"));
+    return c.json(presentar(empresa), 200);
+  });
+}

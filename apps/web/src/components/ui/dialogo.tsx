@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { Dialog } from "radix-ui";
 
+export const CerrarDialogo = Dialog.Close;
+
 type DialogoProps = {
   disparador: ReactNode;
   titulo: string;

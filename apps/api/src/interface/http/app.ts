@@ -1,29 +1,63 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
+import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { secureHeaders } from "hono/secure-headers";
-import type { VerificadorBaseDatos } from "../../application/puertos/verificador-base-datos";
+import { ErrorDeNegocio, type CodigoError } from "../../domain/errores";
+import type { EntornoApp, OpcionesApp } from "./contexto";
+import { prepararPeticion } from "./middleware/peticion";
+import { registrarRutasAcceso } from "./rutas/acceso";
+import { registrarRutaEmpresaActual } from "./rutas/empresa-actual";
+import { registrarRutasEmpresas } from "./rutas/empresas";
 import { registrarRutaSalud } from "./rutas/salud";
 
-type Dependencias<Env extends object> = {
-  verificadorPara: (entorno: Env) => VerificadorBaseDatos;
+const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
+  acceso_bloqueado: 429,
+  credenciales_invalidas: 401,
+  datos_invalidos: 422,
+  empresa_no_encontrada: 404,
+  empresa_suspendida: 403,
+  no_autenticado: 401,
+  plan_no_encontrado: 422,
+  ruc_duplicado: 409,
+  subdominio_duplicado: 409,
+  transicion_invalida: 409,
 };
 
-export function crearApp<Env extends object>({ verificadorPara }: Dependencias<Env>) {
-  const app = new OpenAPIHono<{ Bindings: Env }>();
+export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
+  const app = new OpenAPIHono<EntornoApp<Env>>({
+    defaultHook: (resultado, c) => {
+      if (resultado.success) return;
+
+      const mensaje = resultado.error.issues[0]?.message ?? "Revisa los datos ingresados.";
+      return c.json({ codigo: "datos_invalidos", mensaje }, 422);
+    },
+  });
 
   app.use(secureHeaders());
 
-  registrarRutaSalud(app, verificadorPara);
+  registrarRutaSalud(app, opciones.verificadorPara);
+
+  for (const ruta of ["/api/acceso/*", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual"]) {
+    app.use(ruta, prepararPeticion(opciones));
+  }
+
+  registrarRutasAcceso(app);
+  registrarRutasEmpresas(app);
+  registrarRutaEmpresaActual(app);
 
   app.doc31("/api/openapi.json", {
     openapi: "3.1.0",
-    info: { title: "API de PichangaFlow", version: "0.1.0" },
+    info: { title: "API de PichangaFlow", version: "0.2.0" },
   });
 
-  app.notFound((c) => c.json({ mensaje: "No encontramos lo que buscas." }, 404));
+  app.notFound((c) => c.json({ codigo: "no_encontrado", mensaje: "No encontramos lo que buscas." }, 404));
 
   app.onError((error, c) => {
+    if (error instanceof ErrorDeNegocio) {
+      return c.json({ codigo: error.codigo, mensaje: error.message }, ESTADO_HTTP[error.codigo]);
+    }
+
     console.error(error);
-    return c.json({ mensaje: "Ocurrió un problema. Vuelve a intentarlo en unos segundos." }, 500);
+    return c.json({ codigo: "error_interno", mensaje: "Ocurrió un problema. Vuelve a intentarlo en unos segundos." }, 500);
   });
 
   return app;

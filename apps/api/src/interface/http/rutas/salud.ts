@@ -2,6 +2,7 @@ import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
 import { esquemaEstadoSistema } from "@pichangaflow/shared";
 import { consultarSalud } from "../../../application/casos-de-uso/consultar-salud";
 import type { VerificadorBaseDatos } from "../../../application/puertos/verificador-base-datos";
+import type { EntornoApp } from "../contexto";
 
 const contenido = { "application/json": { schema: esquemaEstadoSistema } };
 
@@ -16,7 +17,7 @@ const rutaSalud = createRoute({
 });
 
 export function registrarRutaSalud<Env extends object>(
-  app: OpenAPIHono<{ Bindings: Env }>,
+  app: OpenAPIHono<EntornoApp<Env>>,
   verificadorPara: (entorno: Env) => VerificadorBaseDatos,
 ) {
   app.openapi(rutaSalud, async (c) => {

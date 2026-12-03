@@ -20,4 +20,172 @@ export const MIGRACIONES_EMPRESA: readonly Migracion[] = [
         with check (empresa_id = current_setting('app.empresa_id', true)::uuid);
     `,
   },
+  {
+    version: 2,
+    nombre: "configuracion_del_complejo",
+    sql: `
+      -- La empresa de cada fila sale de la conexión, así nadie puede escribir en otra.
+      create function empresa_de_la_conexion() returns uuid language sql stable as $$
+        select current_setting('app.empresa_id', true)::uuid
+      $$;
+
+      alter table complejo
+        add column descripcion text,
+        add column direccion text,
+        add column latitud numeric(9, 6),
+        add column longitud numeric(9, 6),
+        add column telefono text,
+        add column whatsapp text,
+        add column horario_atencion text,
+        add column servicios text[] not null default '{}',
+        add column duracion_turno integer not null default 60 check (duracion_turno in (60, 90));
+
+      create table foto_complejo (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        clave text not null,
+        orden integer not null
+      );
+
+      create table cancha (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        nombre text not null,
+        deporte text not null,
+        superficie text not null,
+        techada boolean not null default false,
+        capacidad integer not null check (capacidad between 2 and 60),
+        estado text not null default 'activa' check (estado in ('activa', 'mantenimiento', 'inactiva')),
+        plano_x numeric(5, 2) not null default 10 check (plano_x between 0 and 100),
+        plano_y numeric(5, 2) not null default 10 check (plano_y between 0 and 100),
+        plano_giro integer not null default 0 check (plano_giro in (0, 90, 180, 270)),
+        precio_feriado integer check (precio_feriado > 0),
+        creado_en timestamptz not null default now()
+      );
+      create unique index cancha_nombre_unico on cancha (empresa_id, lower(nombre));
+
+      create table foto_cancha (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        cancha_id uuid not null references cancha (id) on delete cascade,
+        clave text not null,
+        orden integer not null
+      );
+
+      create table horario_operacion (
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        dia_semana integer not null check (dia_semana between 1 and 7),
+        abre boolean not null default true,
+        apertura time not null,
+        cierre time not null,
+        primary key (empresa_id, dia_semana)
+      );
+
+      create table tarifa (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        cancha_id uuid not null references cancha (id) on delete cascade,
+        dias integer[] not null check (cardinality(dias) > 0 and dias <@ array[1, 2, 3, 4, 5, 6, 7]),
+        desde time not null,
+        hasta time not null,
+        precio integer not null check (precio > 0)
+      );
+      create index tarifa_cancha on tarifa (cancha_id);
+
+      create table dia_especial (
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        fecha date not null,
+        tipo text not null check (tipo in ('feriado_cerrado', 'cierre_propio')),
+        motivo text,
+        primary key (empresa_id, fecha)
+      );
+
+      create table bloqueo (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        cancha_id uuid references cancha (id) on delete cascade,
+        rango tstzrange not null check (not isempty(rango)),
+        motivo text not null,
+        creado_por uuid not null,
+        creado_en timestamptz not null default now()
+      );
+      create index bloqueo_rango on bloqueo using gist (rango);
+
+      create table politica (
+        empresa_id uuid primary key default empresa_de_la_conexion(),
+        separacion_min integer not null default 5 check (separacion_min between 2 and 30),
+        aviso_pago_min integer not null default 30 check (aviso_pago_min between 5 and 240),
+        anticipacion_min_horas integer not null default 0 check (anticipacion_min_horas between 0 and 72),
+        anticipacion_max_dias integer not null default 30 check (anticipacion_max_dias between 1 and 180),
+        cancelacion_horas integer not null default 24 check (cancelacion_horas between 0 and 168),
+        adelanto_evento_pct integer not null default 50 check (adelanto_evento_pct between 0 and 100),
+        plazo_adelanto_dias integer not null default 3 check (plazo_adelanto_dias between 1 and 30)
+      );
+
+      create table medio_pago (
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        tipo text not null check (tipo in ('yape', 'plin', 'culqi')),
+        qr_clave text,
+        numero text,
+        titular text,
+        activo boolean not null default false,
+        primary key (empresa_id, tipo)
+      );
+
+      create table auditoria (
+        id bigint generated always as identity primary key,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        usuario_id uuid not null,
+        accion text not null,
+        antes jsonb,
+        despues jsonb,
+        creado_en timestamptz not null default now()
+      );
+
+      create function impedir_cambios_auditoria() returns trigger language plpgsql as $$
+      begin
+        raise exception 'La auditoría es de solo inserción';
+      end;
+      $$;
+
+      create trigger auditoria_solo_insercion
+        before update or delete on auditoria
+        for each row execute function impedir_cambios_auditoria();
+
+      -- Misma barrera en cada tabla nueva: solo se ven y escriben filas de la empresa de la conexión.
+      do $$
+      declare
+        tabla text;
+      begin
+        foreach tabla in array array['foto_complejo', 'cancha', 'foto_cancha', 'horario_operacion', 'tarifa', 'dia_especial', 'bloqueo', 'politica', 'medio_pago', 'auditoria']
+        loop
+          execute format('alter table %I enable row level security', tabla);
+          execute format('alter table %I force row level security', tabla);
+          execute format(
+            'create policy aislamiento_empresa on %I using (empresa_id = empresa_de_la_conexion()) with check (empresa_id = empresa_de_la_conexion())',
+            tabla
+          );
+        end loop;
+      end;
+      $$;
+
+      -- El dueño de la base en Neon se salta la RLS (BYPASSRLS). Por eso el back trabaja con
+      -- este rol, que no puede saltarla: así la RLS de verdad separa a las empresas.
+      do $$
+      begin
+        if not exists (select 1 from pg_roles where rolname = 'pf_empresa') then
+          create role pf_empresa nologin;
+        end if;
+      end;
+      $$;
+
+      grant pf_empresa to current_user;
+      grant usage on schema public to pf_empresa;
+      grant select, insert, update, delete on all tables in schema public to pf_empresa;
+      grant usage on all sequences in schema public to pf_empresa;
+      revoke all on migracion_aplicada from pf_empresa;
+      alter default privileges in schema public grant select, insert, update, delete on tables to pf_empresa;
+      alter default privileges in schema public grant usage on sequences to pf_empresa;
+    `,
+  },
 ];

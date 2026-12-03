@@ -105,14 +105,12 @@ describe("empresas con PostgreSQL real", () => {
   it("RLS impide leer filas de otra empresa dentro de una base", async () => {
     const [empresa] = await deps.empresas.listar("alfa");
     const sqlEmpresa = abrirConexion(cadenaParaBase(cadena, empresa?.nombreBase ?? ""));
-    const rol = `rol_prueba_${sufijo}`;
 
     try {
-      await sqlEmpresa.unsafe(`create role ${rol}; grant select on complejo to ${rol}`);
-
+      // Mismo rol que usa el back: no se salta la RLS, aunque el dueño de la base sí pueda.
       const contar = (empresaId: string) =>
         sqlEmpresa.begin(async (transaccion) => {
-          await transaccion.unsafe(`set local role ${rol}`);
+          await transaccion`set local role pf_empresa`;
           await transaccion`select set_config('app.empresa_id', ${empresaId}, true)`;
           return (await transaccion`select id from complejo`).length;
         });
@@ -120,7 +118,6 @@ describe("empresas con PostgreSQL real", () => {
       expect(await contar(empresa?.id ?? "")).toBe(1);
       expect(await contar("00000000-0000-4000-8000-000000000000")).toBe(0);
     } finally {
-      await sqlEmpresa.unsafe(`revoke all on complejo from ${rol}; drop role ${rol}`);
       await sqlEmpresa.end({ timeout: 5 });
     }
   });

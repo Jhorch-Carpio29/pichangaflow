@@ -1,0 +1,130 @@
+import { bigint, boolean, customType, date, integer, jsonb, numeric, pgTable, primaryKey, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
+
+/**
+ * Tablas de la base de cada empresa (`pf_<subdominio>`). La columna `empresa_id` se llena sola
+ * con la empresa de la conexión, por eso no se escribe al insertar.
+ */
+
+/** Rango de fecha y hora de PostgreSQL, guardado como texto `[inicio,fin)`. */
+const rangoHorario = customType<{ data: string }>({
+  dataType: () => "tstzrange",
+});
+
+export const complejo = pgTable("complejo", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  empresaId: uuid("empresa_id").notNull(),
+  nombre: text("nombre").notNull(),
+  descripcion: text("descripcion"),
+  direccion: text("direccion"),
+  latitud: numeric("latitud", { mode: "number" }),
+  longitud: numeric("longitud", { mode: "number" }),
+  telefono: text("telefono"),
+  whatsapp: text("whatsapp"),
+  horarioAtencion: text("horario_atencion"),
+  servicios: text("servicios").array().notNull(),
+  duracionTurno: integer("duracion_turno").notNull(),
+});
+
+export const fotoComplejo = pgTable("foto_complejo", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  clave: text("clave").notNull(),
+  orden: integer("orden").notNull(),
+});
+
+export const cancha = pgTable("cancha", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nombre: text("nombre").notNull(),
+  deporte: text("deporte").notNull(),
+  superficie: text("superficie").notNull(),
+  techada: boolean("techada").notNull(),
+  capacidad: integer("capacidad").notNull(),
+  estado: text("estado", {
+    enum: ["activa", "mantenimiento", "inactiva"],
+  }).notNull(),
+  planoX: numeric("plano_x", { mode: "number" }).notNull(),
+  planoY: numeric("plano_y", { mode: "number" }).notNull(),
+  planoGiro: integer("plano_giro").notNull(),
+  precioFeriado: integer("precio_feriado"),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const fotoCancha = pgTable("foto_cancha", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  canchaId: uuid("cancha_id").notNull(),
+  clave: text("clave").notNull(),
+  orden: integer("orden").notNull(),
+});
+
+export const horarioOperacion = pgTable(
+  "horario_operacion",
+  {
+    empresaId: uuid("empresa_id").notNull(),
+    diaSemana: integer("dia_semana").notNull(),
+    abre: boolean("abre").notNull(),
+    apertura: time("apertura").notNull(),
+    cierre: time("cierre").notNull(),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.empresaId, tabla.diaSemana] })],
+);
+
+export const tarifa = pgTable("tarifa", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  canchaId: uuid("cancha_id").notNull(),
+  dias: integer("dias").array().notNull(),
+  desde: time("desde").notNull(),
+  hasta: time("hasta").notNull(),
+  precio: integer("precio").notNull(),
+});
+
+export const diaEspecial = pgTable(
+  "dia_especial",
+  {
+    empresaId: uuid("empresa_id").notNull(),
+    fecha: date("fecha").notNull(),
+    tipo: text("tipo", {
+      enum: ["feriado_cerrado", "cierre_propio"],
+    }).notNull(),
+    motivo: text("motivo"),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.empresaId, tabla.fecha] })],
+);
+
+export const bloqueo = pgTable("bloqueo", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  canchaId: uuid("cancha_id"),
+  rango: rangoHorario("rango").notNull(),
+  motivo: text("motivo").notNull(),
+  creadoPor: uuid("creado_por").notNull(),
+});
+
+export const politica = pgTable("politica", {
+  empresaId: uuid("empresa_id").primaryKey(),
+  separacionMin: integer("separacion_min").notNull(),
+  avisoPagoMin: integer("aviso_pago_min").notNull(),
+  anticipacionMinHoras: integer("anticipacion_min_horas").notNull(),
+  anticipacionMaxDias: integer("anticipacion_max_dias").notNull(),
+  cancelacionHoras: integer("cancelacion_horas").notNull(),
+  adelantoEventoPct: integer("adelanto_evento_pct").notNull(),
+  plazoAdelantoDias: integer("plazo_adelanto_dias").notNull(),
+});
+
+export const medioPago = pgTable(
+  "medio_pago",
+  {
+    empresaId: uuid("empresa_id").notNull(),
+    tipo: text("tipo", { enum: ["yape", "plin", "culqi"] }).notNull(),
+    qrClave: text("qr_clave"),
+    numero: text("numero"),
+    titular: text("titular"),
+    activo: boolean("activo").notNull(),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.empresaId, tabla.tipo] })],
+);
+
+export const auditoria = pgTable("auditoria", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  usuarioId: uuid("usuario_id").notNull(),
+  accion: text("accion").notNull(),
+  antes: jsonb("antes"),
+  despues: jsonb("despues"),
+});

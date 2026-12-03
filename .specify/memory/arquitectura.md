@@ -113,7 +113,7 @@ apps/api/src/
 |---|---|
 | Borde | SSL Full (strict) + HSTS · WAF · límite por IP · Bot Fight · Turnstile · Access para el panel global |
 | Back | Sesión en cookie segura · rol y empresa validados en cada ruta · entradas validadas con Zod · límites por usuario en Redis |
-| Datos | Una base por empresa + RLS · capturas en R2 privado con enlace firmado · auditoría de solo inserción |
+| Datos | Una base por empresa + RLS · logos y fotos en R2 servidos por el back en `/api/archivos/*` · capturas en R2 privado con enlace firmado · auditoría de solo inserción |
 | Secretos | Cloudflare Secrets en producción y `.dev.vars` local, fuera de git |
 
 ## 10 · Entornos

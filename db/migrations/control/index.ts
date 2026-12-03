@@ -118,4 +118,18 @@ export const MIGRACIONES_CONTROL: readonly Migracion[] = [
       create index token_acceso_usuario on token_acceso (usuario_id, tipo);
     `,
   },
+  {
+    version: 3,
+    nombre: "marca_y_feriados",
+    sql: `
+      alter table empresa add column logo_clave text;
+
+      -- Feriados del Perú: iguales para todas las empresas, se cargan una vez al año.
+      create table feriado_nacional (
+        fecha date primary key,
+        nombre text not null,
+        cargado_en timestamptz not null default now()
+      );
+    `,
+  },
 ];

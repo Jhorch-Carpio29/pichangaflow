@@ -7,10 +7,10 @@ import { Tarjeta } from "@/components/ui/tarjeta";
 import { ConMarcaDelComplejo } from "./marca-del-complejo";
 
 export function PaginaComplejo() {
-  return <ConMarcaDelComplejo>{(empresa) => <PortadaDelComplejo nombre={empresa.nombre} />}</ConMarcaDelComplejo>;
+  return <ConMarcaDelComplejo>{(empresa) => <PortadaDelComplejo nombre={empresa.nombre} logoUrl={empresa.logoUrl} />}</ConMarcaDelComplejo>;
 }
 
-function PortadaDelComplejo({ nombre }: { nombre: string }) {
+function PortadaDelComplejo({ nombre, logoUrl }: { nombre: string; logoUrl: string | null }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="bg-marca text-white">
@@ -23,7 +23,7 @@ function PortadaDelComplejo({ nombre }: { nombre: string }) {
           </Link>
         </nav>
         <div className="mx-auto flex w-full max-w-4xl items-center gap-3 px-4 pt-6 pb-14 sm:px-6">
-          <LogoEmpresa nombre={nombre} claro tamano="lg" />
+          <LogoEmpresa nombre={nombre} logoUrl={logoUrl} claro tamano="lg" />
           <div className="min-w-0">
             <h1 className="truncate text-3xl font-semibold">{nombre}</h1>
             <p className="mt-1">Complejo deportivo</p>

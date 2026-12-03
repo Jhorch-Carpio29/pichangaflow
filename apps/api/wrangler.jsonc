@@ -8,6 +8,12 @@
   "placement": { "mode": "smart" },
   "observability": { "enabled": true },
 
+  // Imágenes (logos, fotos y QR) y la copia pública de cada complejo. En local, `wrangler dev` los simula.
+  "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "pichangaflow-archivos" }],
+  "kv_namespaces": [{ "binding": "CONFIG", "id": "pichangaflow-config-local" }],
+  // Carga diaria de feriados del Perú, 06:00 de Lima (11:00 UTC).
+  "triggers": { "crons": ["0 11 * * *"] },
+
   "env": {
     // Se publica con `npm run desplegar -w @pichangaflow/api` (wrangler deploy --env production).
     // Secretos que se cargan aparte: DATABASE_URL, RESEND_API_KEY y TURNSTILE_SECRET_KEY.
@@ -24,6 +30,10 @@
           "id": "914bc1a636564b1bab4764aecc8555c5"
         }
       ],
+      "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "pichangaflow-archivos" }],
+      // Espacio KV "pichangaflow-config" y bucket R2 "pichangaflow-archivos" (infra/README.md, paso 11).
+      "kv_namespaces": [{ "binding": "CONFIG", "id": "d2b8204b37694d23afaaeafb979c6672" }],
+      "triggers": { "crons": ["0 11 * * *"] },
       "vars": {
         "CORREO_REMITENTE": "PichangaFlow <no-responder@pichangaflow.online>"
       }

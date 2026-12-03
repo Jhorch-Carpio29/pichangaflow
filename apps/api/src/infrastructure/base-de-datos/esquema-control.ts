@@ -1,4 +1,4 @@
-import { bigint, boolean, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const usuario = pgTable("usuario", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -62,6 +62,7 @@ export const empresa = pgTable("empresa", {
     .references(() => plan.id),
   nombreBase: text("nombre_base").notNull(),
   colorMarca: text("color_marca"),
+  logoClave: text("logo_clave"),
   creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -72,4 +73,9 @@ export const auditoriaGlobal = pgTable("auditoria_global", {
   antes: jsonb("antes"),
   despues: jsonb("despues"),
   ip: text("ip"),
+});
+
+export const feriadoNacional = pgTable("feriado_nacional", {
+  fecha: date("fecha").primaryKey(),
+  nombre: text("nombre").notNull(),
 });

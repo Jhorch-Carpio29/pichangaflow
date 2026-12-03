@@ -16,8 +16,10 @@ export class ErrorApi extends Error {
 }
 
 type OpcionesPedido<Esquema extends z.ZodType> = {
-  metodo?: "GET" | "POST" | "PATCH";
+  metodo?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   cuerpo?: unknown;
+  /** Un archivo (por ejemplo, una imagen) que se envía tal cual, sin convertir a JSON. */
+  archivo?: Blob;
   esquema?: Esquema;
   cabeceras?: Record<string, string>;
 };
@@ -25,7 +27,7 @@ type OpcionesPedido<Esquema extends z.ZodType> = {
 /** Hace una petición al back y valida la respuesta. */
 export async function pedirApi<Esquema extends z.ZodType>(
   ruta: string,
-  { metodo = "GET", cuerpo, esquema, cabeceras = {} }: OpcionesPedido<Esquema> = {},
+  { metodo = "GET", cuerpo, archivo, esquema, cabeceras = {} }: OpcionesPedido<Esquema> = {},
 ): Promise<z.infer<Esquema>> {
   let respuesta: Response;
 
@@ -33,8 +35,8 @@ export async function pedirApi<Esquema extends z.ZodType>(
     respuesta = await fetch(ruta, {
       method: metodo,
       cache: "no-store",
-      headers: cuerpo === undefined ? cabeceras : { "content-type": "application/json", ...cabeceras },
-      body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+      headers: archivo ? { "content-type": archivo.type, ...cabeceras } : cuerpo === undefined ? cabeceras : { "content-type": "application/json", ...cabeceras },
+      body: archivo ?? (cuerpo === undefined ? undefined : JSON.stringify(cuerpo)),
     });
   } catch {
     throw new ErrorApi("sin_conexion", MENSAJE_SIN_CONEXION, 0);

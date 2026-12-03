@@ -15,7 +15,31 @@ export function contrasteConBlanco(color: string): number {
   return 1.05 / (luminosidad + 0.05);
 }
 
-const esquemaNombre = z.string().trim().min(3, "Escribe al menos 3 caracteres.").max(80, "Usa como máximo 80 caracteres.");
+function aHex(canal: number) {
+  return Math.round(Math.max(0, Math.min(255, canal))).toString(16).padStart(2, "0");
+}
+
+/**
+ * Oscurece un color `#rrggbb` lo justo para que el texto blanco se lea (contraste 4.5:1).
+ * Si ya se lee, lo devuelve igual.
+ */
+export function ajustarContraste(color: string): { color: string; ajustado: boolean } {
+  const normal = color.toLowerCase();
+  if (contrasteConBlanco(normal) >= CONTRASTE_MINIMO) return { color: normal, ajustado: false };
+
+  const canales = [1, 3, 5].map((inicio) => Number.parseInt(normal.slice(inicio, inicio + 2), 16));
+
+  for (let factor = 0.97; factor > 0; factor -= 0.03) {
+    const candidato = `#${canales.map((canal) => aHex(canal * factor)).join("")}`;
+    if (contrasteConBlanco(candidato) >= CONTRASTE_MINIMO) return { color: candidato, ajustado: true };
+  }
+
+  return { color: "#000000", ajustado: true };
+}
+
+export const esquemaColorLibre = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Elige un color válido.");
+
+export const esquemaNombre = z.string().trim().min(3, "Escribe al menos 3 caracteres.").max(80, "Usa como máximo 80 caracteres.");
 
 const esquemaRuc = z.string().regex(/^\d{11}$/, "El RUC debe tener 11 dígitos.");
 
@@ -59,6 +83,8 @@ export const esquemaEmpresaPublica = z.object({
   nombre: z.string(),
   subdominio: z.string(),
   colorMarca: z.string().nullable(),
+  /** Dirección del logo en `/api/archivos/…`, o `null` para usar las iniciales. */
+  logoUrl: z.string().nullable().default(null),
 });
 
 export type CrearEmpresa = z.infer<typeof esquemaCrearEmpresa>;

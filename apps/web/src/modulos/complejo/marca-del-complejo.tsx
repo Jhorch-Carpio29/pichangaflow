@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { esquemaEmpresaPublica, type EmpresaPublica } from "@pichangaflow/shared";
 import { useQuery } from "@tanstack/react-query";
 import { PantallaMensaje } from "@/components/marca/pantalla-mensaje";
@@ -17,9 +17,42 @@ export function useEmpresaActual() {
   });
 }
 
+/**
+ * Tonos de la marca a partir de un solo color: el fuerte, el suave y los del menú lateral.
+ * El color ya llega con contraste suficiente para texto blanco.
+ */
+function tonosDeMarca(color: string): Record<string, string> {
+  return {
+    "--marca": color,
+    "--marca-fuerte": `color-mix(in oklab, ${color} 82%, black)`,
+    "--marca-suave": `color-mix(in oklab, ${color} 14%, white)`,
+    "--lateral": color,
+    "--lateral-fondo": `color-mix(in oklab, ${color} 68%, black)`,
+    "--lateral-acento": `color-mix(in oklab, ${color} 22%, white)`,
+  };
+}
+
 /** El color de la empresa reemplaza al de PichangaFlow dentro de sus pantallas. */
 export function estiloDeMarca(colorMarca: string | null): CSSProperties | undefined {
-  return colorMarca ? ({ "--marca": colorMarca, "--marca-fuerte": colorMarca } as CSSProperties) : undefined;
+  return colorMarca ? (tonosDeMarca(colorMarca) as CSSProperties) : undefined;
+}
+
+/**
+ * Aplica el color en todo el documento, también en menús y diálogos que se abren
+ * fuera del panel. Al salir, vuelven los colores de PichangaFlow.
+ */
+export function useMarcaEnDocumento(colorMarca: string | null | undefined) {
+  useEffect(() => {
+    if (!colorMarca) return;
+
+    const raiz = document.documentElement;
+    const tonos = Object.entries(tonosDeMarca(colorMarca));
+    for (const [variable, valor] of tonos) raiz.style.setProperty(variable, valor);
+
+    return () => {
+      for (const [variable] of tonos) raiz.style.removeProperty(variable);
+    };
+  }, [colorMarca]);
 }
 
 function direccionPrincipal() {

@@ -22,7 +22,7 @@ Redis y KV son solo caché: si se borran, todo se reconstruye desde Neon.
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
 | Usuario | Toda persona con cuenta: Admin Global, personal y clientes | Correo único, hash de contraseña, nombre, DNI, celular, correo verificado, estado, si es Admin Global |
-| Empresa | Un complejo deportivo cliente del SaaS | Nombre, RUC, subdominio único, estado (activa o suspendida), plan, nombre de su base, logo y colores |
+| Empresa | Un complejo deportivo cliente del SaaS | Nombre, RUC, subdominio único, estado (activa o suspendida), plan, nombre de su base, clave del logo en R2 y color de marca |
 | Membresía | Qué rol tiene un usuario en una empresa | Usuario, empresa, rol (Admin de empresa, Cajero o Garitero), estado |
 | Plan | Lo que incluye cada suscripción | Nombre, precio mensual, máximo de canchas y de personal, módulos |
 | Pago de suscripción | Cobro mensual a la empresa | Empresa, periodo, monto, fecha, registrado por |
@@ -32,6 +32,7 @@ Redis y KV son solo caché: si se borran, todo se reconstruye desde Neon.
 | Versión de migración | Qué migración tiene aplicada cada base de empresa | Empresa, versión, fecha |
 | Auditoría global | Acciones del Admin Global y accesos | Usuario, acción, antes y después, IP, fecha |
 | Conocimiento global | Preguntas frecuentes de la plataforma para el chatbot | Pregunta, respuesta |
+| Feriado nacional | Feriados del Perú, comunes a todas las empresas (se cargan solos desde Nager.Date) | Fecha, nombre |
 
 Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El personal es Usuario con Membresía en su empresa.
 
@@ -41,12 +42,17 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
-| Complejo | Perfil público y políticas (una fila) | Dirección y coordenadas, fotos, WhatsApp, servicios, tiempo de separación, plazo de aviso, plazo de cancelación, adelanto de eventos, datos del QR de pago |
-| Cancha | Cada cancha | Nombre, deporte, superficie, techada, capacidad, posición en el plano, estado |
-| Horario de operación | Cuándo abre cada día | Día de la semana, apertura, cierre, duración del turno |
-| Tarifa | Precio por franja | Cancha, días, hora desde y hasta, precio en céntimos, si es de feriado |
-| Feriado | Días con tarifa especial o cierre | Fecha, nombre, origen (nacional o propio) |
-| Bloqueo | Horario no reservable | Cancha, rango de fecha y hora, motivo |
+| Complejo | Perfil público (una fila) | Descripción, dirección y coordenadas, teléfono, WhatsApp, horario de atención, servicios, duración del turno |
+| Foto del complejo | Fotos del perfil público | Clave en R2, orden |
+| Cancha | Cada cancha | Nombre, deporte, superficie, techada, capacidad, posición y giro en el plano, estado, precio de feriado |
+| Foto de cancha | Fotos de cada cancha | Cancha, clave en R2, orden |
+| Horario de operación | Cuándo abre cada día | Día de la semana, si abre, apertura, cierre |
+| Tarifa | Precio por franja | Cancha, días, hora desde y hasta, precio en céntimos |
+| Día especial | Decisión de la empresa sobre un día | Fecha, tipo (feriado cerrado o cierre propio), motivo |
+| Bloqueo | Horario no reservable | Cancha (o todo el complejo), rango de fecha y hora, motivo |
+| Política | Reglas de la empresa (una fila) | Tiempo de separación, aviso de pago, anticipación mínima y máxima, plazo de cancelación, adelanto y plazo de eventos |
+| Medio de pago | Yape, Plin o Culqi | Tipo, clave del QR en R2, número, titular, activo |
+| Auditoría | Cambios hechos en la empresa | Usuario, acción, antes y después, fecha (solo inserción) |
 
 **Reservas y pagos**
 

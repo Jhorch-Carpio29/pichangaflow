@@ -1,7 +1,7 @@
 import type { EditarEmpresa, EstadoEmpresa, PlanResumen } from "@pichangaflow/shared";
 import { asc, desc, eq, ilike, or } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import type { Auditoria, EventoAuditoria, NuevaEmpresa, RepositorioEmpresas, RepositorioPlanes } from "../../application/puertos/empresas";
+import type { Auditoria, CambiosMarca, EventoAuditoria, NuevaEmpresa, RepositorioEmpresas, RepositorioPlanes } from "../../application/puertos/empresas";
 import type { Empresa } from "../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../domain/errores";
 import { auditoriaGlobal, empresa, plan } from "./esquema-control";
@@ -20,6 +20,7 @@ const CAMPOS_EMPRESA = {
   plan: plan.nombre,
   nombreBase: empresa.nombreBase,
   colorMarca: empresa.colorMarca,
+  logoClave: empresa.logoClave,
   creadoEn: empresa.creadoEn,
 };
 
@@ -92,6 +93,11 @@ export class EmpresasPostgres implements RepositorioEmpresas {
 
   async cambiarEstado(id: string, estado: EstadoEmpresa): Promise<Empresa> {
     await this.db.update(empresa).set({ estado }).where(eq(empresa.id, id));
+    return this.recargar(id);
+  }
+
+  async actualizarMarca(id: string, cambios: CambiosMarca): Promise<Empresa> {
+    if (Object.keys(cambios).length > 0) await this.db.update(empresa).set(cambios).where(eq(empresa.id, id));
     return this.recargar(id);
   }
 }

@@ -18,7 +18,15 @@ export interface RepositorioEmpresas {
   crear(empresa: NuevaEmpresa): Promise<Empresa>;
   actualizar(id: string, cambios: EditarEmpresa): Promise<Empresa>;
   cambiarEstado(id: string, estado: EstadoEmpresa): Promise<Empresa>;
+  /** Cambios que hace el Admin de empresa en su marca. */
+  actualizarMarca(id: string, cambios: CambiosMarca): Promise<Empresa>;
 }
+
+export type CambiosMarca = {
+  nombre?: string;
+  colorMarca?: string | null;
+  logoClave?: string | null;
+};
 
 export interface RepositorioPlanes {
   listar(): Promise<PlanResumen[]>;

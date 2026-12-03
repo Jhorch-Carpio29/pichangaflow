@@ -193,6 +193,7 @@ El escaneo de QR en la puerta existe **solo para conciertos**. Las reservas de c
 | RF-RES-04 | Separar un turno: queda en HOLD solo para ese cliente durante el tiempo de separación. Si otro lo está separando, se muestra un mensaje claro. | CL | Debe |
 | RF-RES-05 | Cancelar o reprogramar desde "Mis reservas" dentro del plazo de la política. | CL | Debe |
 | RF-RES-06 | Mostrar en "Mis reservas" el estado y los botones "Agregar a Google Calendar", "Compartir por WhatsApp" y "Cómo llegar". | CL | Debe |
+| RF-RES-12 | Permitir ver la página del complejo, su mapa, la disponibilidad y los precios sin cuenta. Al separar un turno, pedir ingresar o crear la cuenta y volver al mismo turno elegido. | CL | Debe |
 | RF-RES-07 | Reservar varios turnos seguidos en la misma cancha (por ejemplo, 2 horas). | CL | Debería |
 | RF-RES-08 | Mostrar el pronóstico del clima para la fecha y hora en canchas no techadas (RF-EXT-04). | CL | Debería |
 | RF-RES-09 | Reservar el mismo turno cada semana durante varias semanas. | CL | Podría |

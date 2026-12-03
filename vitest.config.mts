@@ -25,6 +25,9 @@ export default defineConfig({
           name: "integracion",
           environment: "node",
           include: ["tests/pruebas-de-integracion/**/*.test.ts"],
+          // Con una base remota (Neon) cada consulta tarda más que en local.
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
         },
       },
     ],

@@ -83,7 +83,15 @@ describe("Turnstile", () => {
 });
 
 describe("configuración", () => {
-  const BASE = { DATABASE_URL: "postgres://directa/pf_control" };
+  const BASE = {
+    DATABASE_URL: "postgres://directa/pf_control",
+    ARCHIVOS: { put: async () => null, get: async () => null, delete: async () => {} },
+    CONFIG: { get: async () => null, put: async () => {}, delete: async () => {} },
+  };
+
+  it("exige el bucket de archivos y el espacio KV también en local", () => {
+    expect(() => leerConfiguracion({ DATABASE_URL: BASE.DATABASE_URL, CONFIAR_HOST_REENVIADO: "si" })).toThrow("Falta configurar: ARCHIVOS, CONFIG");
+  });
 
   it("en local basta la conexión directa", () => {
     expect(leerConfiguracion({ ...BASE, CONFIAR_HOST_REENVIADO: "si" })).toMatchObject({ esLocal: true, resend: null, secretoTurnstile: null });

@@ -128,9 +128,25 @@ Si Zero Trust pide un medio de pago para el plan gratis, deja este paso para la 
 - **UptimeRobot** › New monitor › HTTP(s) › `https://pichangaflow.online/api/salud` › cada 5 minutos, con alerta a tu correo.
 - **Cloudflare › Analytics & Logs › Web Analytics** › agregar `pichangaflow.online`.
 
+## 11 · Imágenes y copia pública (feature 005)
+
+- **Storage & databases › Workers KV › Create instance** › `pichangaflow-config`. Copia el **Namespace ID** en `env.production.kv_namespaces` de `apps/api/wrangler.jsonc`.
+- **Storage & databases › R2 Object Storage** › activar la suscripción (base $0; pide un medio de pago y solo cobra lo que pase del límite gratis del mes) › **Create bucket** › `pichangaflow-archivos`, ubicación Automatic, clase Standard. **Sin** acceso público ni dominio propio: el back sirve las imágenes en `/api/archivos/*`.
+- **Alertas de gasto** (paso 12).
+
+## 12 · Alertas de uso de R2
+
+**Notifications › Add › Usage Based Billing**, una alerta por cada producto, a la mitad del límite gratis:
+
+| Producto | Avisar al pasar |
+|---|---|
+| R2 Storage | 5 GB |
+| R2 Class A Operations | 500 000 |
+| R2 Class B Operations | 5 000 000 |
+
 ## Publicar
 
-Con los pasos 1 a 8 listos, unir un pull request a `main` publica todo: GitHub Actions corre las pruebas, aplica las migraciones, publica el back y el front, y hace una prueba de humo.
+Con los pasos 1 a 8 y 11 listos, unir un pull request a `main` publica todo: GitHub Actions corre las pruebas, aplica las migraciones, publica el back y el front, y hace una prueba de humo.
 
 Para publicar a mano desde tu equipo, después de `npx wrangler login`:
 

@@ -76,6 +76,14 @@ export type Correo = {
   enlace?: string;
   /** Lo que dice el botón del enlace, por ejemplo "Crear mi contraseña". */
   textoBoton?: string;
+  /** Si llega, el correo lleva el nombre, el color y el logo del complejo. */
+  marca?: MarcaCorreo;
+};
+
+export type MarcaCorreo = {
+  nombre: string;
+  color: string | null;
+  logoUrl: string | null;
 };
 
 export interface EnviadorCorreos {

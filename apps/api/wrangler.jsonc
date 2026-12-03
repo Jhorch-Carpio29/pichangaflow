@@ -31,8 +31,8 @@
         }
       ],
       "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "pichangaflow-archivos" }],
-      // Espacio KV "pichangaflow-config" (infra/README.md, paso 11).
-      "kv_namespaces": [{ "binding": "CONFIG", "id": "PENDIENTE_ID_KV" }],
+      // Espacio KV "pichangaflow-config" y bucket R2 "pichangaflow-archivos" (infra/README.md, paso 11).
+      "kv_namespaces": [{ "binding": "CONFIG", "id": "d2b8204b37694d23afaaeafb979c6672" }],
       "triggers": { "crons": ["0 11 * * *"] },
       "vars": {
         "CORREO_REMITENTE": "PichangaFlow <no-responder@pichangaflow.online>"

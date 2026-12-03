@@ -20,8 +20,8 @@
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
-          // Pega aquí el id de la configuración de Hyperdrive de pf_control (infra/README.md, paso 4).
-          "id": "PENDIENTE_ID_DE_HYPERDRIVE"
+          // Configuración "pf-control" de Hyperdrive (infra/README.md, paso 4).
+          "id": "914bc1a636564b1bab4764aecc8555c5"
         }
       ],
       "vars": {

@@ -13,6 +13,7 @@ import { registrarRutaSalud } from "./rutas/salud";
 const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
   acceso_bloqueado: 429,
   accion_no_permitida: 409,
+  correo_no_enviado: 502,
   credenciales_invalidas: 401,
   datos_invalidos: 422,
   empresa_no_encontrada: 404,
@@ -26,6 +27,7 @@ const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
   sin_permiso: 403,
   subdominio_duplicado: 409,
   transicion_invalida: 409,
+  verificacion_fallida: 403,
 };
 
 export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {

@@ -1,10 +1,12 @@
 import { abrirConexion, cadenaParaBase } from "../src/infrastructure/base-de-datos/conexion";
+import { cargarEntornoLocal } from "./entorno-local";
 import { migrarBaseControl, migrarBaseEmpresa } from "../src/infrastructure/base-de-datos/migrador";
 
 /** Aplica las migraciones pendientes en la base de control y en cada empresa (RNF-MT-03). */
 async function migrar() {
+  cargarEntornoLocal();
   const cadena = process.env.DATABASE_URL;
-  if (!cadena) throw new Error("Falta DATABASE_URL en apps/api/.dev.vars");
+  if (!cadena) throw new Error("Falta DATABASE_URL en apps/api/.dev.vars o en el entorno");
 
   const control = abrirConexion(cadena);
 

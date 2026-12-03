@@ -1,3 +1,140 @@
 # infra
 
-Guías y scripts de configuración de Cloudflare (DNS, WAF, balanceador, despliegue), Neon y Redis.
+Pasos manuales para publicar PichangaFlow en `pichangaflow.online`. Se hacen una sola vez, en este orden. Ninguna clave se pega en el repositorio ni en el chat.
+
+| # | Dónde | Qué |
+|---|---|---|
+| 1 | Cloudflare › DNS | Registros comodín |
+| 2 | Cloudflare › SSL/TLS | HTTPS obligatorio y HSTS |
+| 3 | Cloudflare › Security | Límite de peticiones a la API |
+| 4 | Cloudflare › Hyperdrive | Pool de la base de control |
+| 5 | Resend | Dominio verificado y clave |
+| 6 | Cloudflare › Turnstile | Widget anti-bots |
+| 7 | Terminal | Secretos de los Workers |
+| 8 | GitHub | Secretos y variables del despliegue |
+| 9 | Cloudflare Zero Trust | Segunda puerta del panel global |
+| 10 | UptimeRobot y Web Analytics | Monitoreo |
+
+## 1 · Registros DNS
+
+Cloudflare › `pichangaflow.online` › **DNS** › **Records** › **Add record**. Crea dos registros:
+
+| Type | Name | IPv6 address | Proxy status |
+|---|---|---|---|
+| AAAA | `@` | `100::` | Proxied (nube naranja) |
+| AAAA | `*` | `100::` | Proxied (nube naranja) |
+
+`100::` es una dirección vacía: el tráfico lo responden los Workers mediante sus rutas. El registro `*` hace que cada empresa nueva funcione sin tocar el DNS.
+
+## 2 · SSL/TLS
+
+- **SSL/TLS › Overview**: modo **Full (strict)**.
+- **SSL/TLS › Edge Certificates**:
+  - **Always Use HTTPS**: activado.
+  - **Minimum TLS Version**: TLS 1.2.
+  - **Automatic HTTPS Rewrites**: activado.
+  - **HTTP Strict Transport Security (HSTS)**: activar con `Max Age` de 6 meses e **Include subdomains**. No marques **Preload** todavía.
+
+## 3 · Límite de peticiones
+
+**Security › WAF › Rate limiting rules › Create rule**:
+
+| Campo | Valor |
+|---|---|
+| Rule name | `Límite de la API` |
+| If incoming requests match | `URI Path` · `starts with` · `/api/` |
+| Characteristics | IP |
+| Period | 10 seconds |
+| Requests | 17 (≈ 100 por minuto, RNF-SEG-05) |
+| Action | Block, 10 seconds |
+
+**Bot Fight Mode** queda apagado por ahora: bloquea la prueba de humo que GitHub Actions hace tras cada publicación. Los formularios ya están protegidos con Turnstile.
+
+## 4 · Hyperdrive para la base de control
+
+1. En Neon, pulsa **Connect**, elige la base `pf_control` y **desactiva Connection pooling**. Hyperdrive necesita la conexión directa.
+2. Cloudflare › **Storage & databases › Hyperdrive › Create configuration**:
+   - **Name**: `pf-control`.
+   - Pega la cadena de conexión de Neon.
+   - **Caching**: desactivado. La frescura de los datos la controla el sistema.
+3. Copia el **ID** de la configuración. No es secreto: pégalo en `apps/api/wrangler.jsonc`, en lugar de `PENDIENTE_ID_DE_HYPERDRIVE`, o envíaselo a quien programa.
+
+## 5 · Resend
+
+1. **Domains › Add domain**: `pichangaflow.online`.
+2. Resend muestra registros DNS (MX y TXT para un subdominio de envío, y DKIM). Usa la conexión automática con Cloudflare si la ofrece. Si no, crea cada registro en Cloudflare › DNS como **DNS only** (nube gris).
+3. Pulsa **Verify** y espera el estado **Verified**.
+4. **API Keys › Create API key**:
+   - **Name**: `pichangaflow-produccion`.
+   - **Permission**: Sending access.
+   - **Domain**: `pichangaflow.online`.
+5. Copia la clave, que se muestra una sola vez. Se usa en el paso 7.
+
+## 6 · Turnstile
+
+Cloudflare › **Turnstile › Add widget**:
+
+- **Widget name**: `PichangaFlow`.
+- **Hostname**: `pichangaflow.online`. Cubre también los subdominios.
+- **Widget mode**: Managed.
+
+Guarda la **Site Key**, que es pública, y la **Secret Key**, que es secreta.
+
+## 7 · Secretos de los Workers
+
+En una terminal, en la raíz del proyecto:
+
+```bash
+npx wrangler login
+```
+
+Luego carga cada secreto. El comando pide el valor y no lo muestra:
+
+```bash
+cd apps/api
+npx wrangler secret put DATABASE_URL --env production
+npx wrangler secret put RESEND_API_KEY --env production
+npx wrangler secret put TURNSTILE_SECRET_KEY --env production
+```
+
+`DATABASE_URL` es la conexión **directa** de Neon a `pf_control`, la misma del paso 4. Sirve para crear y migrar las bases de empresa.
+
+## 8 · GitHub
+
+**Cloudflare › My Profile › API Tokens › Create Token › Edit Cloudflare Workers**. Limita **Zone Resources** a `pichangaflow.online` y agrega el permiso **Account · Hyperdrive · Read**.
+
+Luego, en GitHub › el repositorio › **Settings › Secrets and variables › Actions**:
+
+| Tipo | Nombre | Valor |
+|---|---|---|
+| Secret | `CLOUDFLARE_API_TOKEN` | El token recién creado |
+| Secret | `CLOUDFLARE_ACCOUNT_ID` | El identificador de la cuenta (aparece en la dirección del panel de Cloudflare) |
+| Secret | `DATABASE_URL` | La conexión directa de Neon a `pf_control` |
+| Variable | `TURNSTILE_SITE_KEY` | La Site Key del paso 6 |
+| Variable | `PUBLICAR` | `si`. Activa la publicación automática al unir a `main` |
+
+## 9 · Cloudflare Access para el panel global
+
+**Zero Trust › Access › Applications › Add an application › Self-hosted**:
+
+- **Domain**: `admin.pichangaflow.online`.
+- **Policy**: Allow · Include · Emails · tu correo.
+- **Login method**: One-time PIN.
+
+Si Zero Trust pide un medio de pago para el plan gratis, deja este paso para la demo: el panel ya tiene su propio ingreso.
+
+## 10 · Monitoreo
+
+- **UptimeRobot** › New monitor › HTTP(s) › `https://pichangaflow.online/api/salud` › cada 5 minutos, con alerta a tu correo.
+- **Cloudflare › Analytics & Logs › Web Analytics** › agregar `pichangaflow.online`.
+
+## Publicar
+
+Con los pasos 1 a 8 listos, unir un pull request a `main` publica todo: GitHub Actions corre las pruebas, aplica las migraciones, publica el back y el front, y hace una prueba de humo.
+
+Para publicar a mano desde tu equipo, después de `npx wrangler login`:
+
+```bash
+npm run desplegar -w @pichangaflow/api
+npm run desplegar -w @pichangaflow/web
+```

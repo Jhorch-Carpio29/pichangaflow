@@ -1,9 +1,32 @@
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Back de PichangaFlow. Sin "--env" es la configuración local de `wrangler dev`.
   "name": "pichangaflow-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
   "placement": { "mode": "smart" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+
+  "env": {
+    // Se publica con `npm run desplegar -w @pichangaflow/api` (wrangler deploy --env production).
+    // Secretos que se cargan aparte: DATABASE_URL, RESEND_API_KEY y TURNSTILE_SECRET_KEY.
+    "production": {
+      "name": "pichangaflow-api",
+      "routes": [
+        { "pattern": "pichangaflow.online/api/*", "zone_name": "pichangaflow.online" },
+        { "pattern": "*.pichangaflow.online/api/*", "zone_name": "pichangaflow.online" }
+      ],
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          // Configuración "pf-control" de Hyperdrive (infra/README.md, paso 4).
+          "id": "914bc1a636564b1bab4764aecc8555c5"
+        }
+      ],
+      "vars": {
+        "CORREO_REMITENTE": "PichangaFlow <no-responder@pichangaflow.online>"
+      }
+    }
+  }
 }

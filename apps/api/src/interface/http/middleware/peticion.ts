@@ -2,10 +2,14 @@ import { extraerSubdominio, SUBDOMINIO_ADMIN, type Rol } from "@pichangaflow/sha
 import { getCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { exigirRol, obtenerSesion } from "../../../application/casos-de-uso/acceso/sesion";
+import { exigirHumano } from "../../../application/casos-de-uso/acceso/verificar-humano";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { EntornoApp, OpcionesApp } from "../contexto";
 
 export const COOKIE_SESION = "pf_sesion";
+
+/** Cabecera con el token del widget de Turnstile. */
+const CABECERA_TURNSTILE = "cf-turnstile-response";
 
 /** Arma la dirección de cualquier subdominio a partir del host de la petición. */
 function crearDireccionDe(host: string, seguro: boolean) {
@@ -53,6 +57,14 @@ export function exigirSesion<Env extends object>(roles?: readonly Rol[]) {
     if (roles) exigirRol(sesion, roles);
 
     c.set("sesion", sesion);
+    await next();
+  });
+}
+
+/** Exige pasar la verificación anti-bots antes de un formulario público. */
+export function exigirVerificacionHumana<Env extends object>() {
+  return createMiddleware<EntornoApp<Env>>(async (c, next) => {
+    await exigirHumano(c.req.header(CABECERA_TURNSTILE), c.get("ip"), c.get("deps"));
     await next();
   });
 }

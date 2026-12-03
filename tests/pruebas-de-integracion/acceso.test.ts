@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abrirDependencias } from "../../apps/api/src/infrastructure/abrir-dependencias";
+import { configuracionLocal } from "../../apps/api/src/infrastructure/config/entorno";
 import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/src/infrastructure/base-de-datos/conexion";
 import { migrarBaseControl } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
 
@@ -29,7 +30,7 @@ describe("acceso con PostgreSQL real", () => {
     `;
     empresaId = empresa?.id ?? "";
 
-    deps = abrirDependencias(cadena);
+    deps = abrirDependencias(configuracionLocal(cadena));
   });
 
   afterAll(async () => {

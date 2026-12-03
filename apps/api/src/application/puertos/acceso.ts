@@ -74,3 +74,8 @@ export type Correo = { para: string; asunto: string; texto: string; enlace?: str
 export interface EnviadorCorreos {
   enviar(correo: Correo): Promise<void>;
 }
+
+/** Verificación anti-bots de los formularios públicos (Turnstile). */
+export interface VerificadorHumano {
+  esHumano(token: string | undefined, ip: string): Promise<boolean>;
+}

@@ -7,9 +7,11 @@ import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { useRecuperar } from "./api";
+import { AVISO_VERIFICACION, useVerificacionHumana } from "./verificacion-humana";
 
 export function FormularioRecuperar() {
   const recuperar = useRecuperar();
+  const humano = useVerificacionHumana();
   const [error, setError] = useState<string>();
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
@@ -22,8 +24,10 @@ export function FormularioRecuperar() {
       return;
     }
 
+    if (!humano.listo) return setError(AVISO_VERIFICACION);
+
     setError(undefined);
-    recuperar.mutate(resultado.data.correo);
+    recuperar.mutate({ datos: resultado.data, verificacion: humano.token }, { onSettled: humano.reiniciar });
   }
 
   if (recuperar.isSuccess) {
@@ -38,6 +42,7 @@ export function FormularioRecuperar() {
     <form onSubmit={enviar} noValidate className="space-y-4">
       {(error ?? recuperar.error?.message) && <Aviso tono="error" titulo={error ?? recuperar.error?.message ?? ""} />}
       <Campo etiqueta="Correo" name="correo" type="email" autoComplete="email" required />
+      {humano.widget}
       <Boton type="submit" tamano="lg" className="w-full" cargando={recuperar.isPending}>
         Enviar enlace
       </Boton>

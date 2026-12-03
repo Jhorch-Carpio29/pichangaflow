@@ -9,11 +9,13 @@ const cabecerasDeSeguridad = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
 ];
 
+/*
+ * Sin `cacheComponents`: en Cloudflare Workers todavía cuelga las páginas (aviso de OpenNext 1.20).
+ * Se podrá activar cuando OpenNext lo soporte por completo.
+ */
 const nextConfig: NextConfig = {
-  cacheComponents: true,
   allowedDevOrigins: ["*.localhost"],
   devIndicators: { position: "bottom-right" },
-  partialPrefetching: true,
   transpilePackages: ["@pichangaflow/shared"],
   turbopack: {
     rules: {

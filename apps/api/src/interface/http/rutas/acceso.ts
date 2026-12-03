@@ -7,7 +7,7 @@ import { iniciarSesion } from "../../../application/casos-de-uso/acceso/iniciar-
 import { cerrarSesion, cerrarTodasLasSesiones } from "../../../application/casos-de-uso/acceso/sesion";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { EntornoApp } from "../contexto";
-import { COOKIE_SESION, exigirSesion } from "../middleware/peticion";
+import { COOKIE_SESION, exigirSesion, exigirVerificacionHumana } from "../middleware/peticion";
 
 const json = <T extends z.ZodType>(schema: T) => ({ "application/json": { schema } });
 const cuerpo = <T extends z.ZodType>(schema: T) => ({ body: { content: json(schema) } });
@@ -70,6 +70,7 @@ const rutaRegistrar = createRoute({
 
 export function registrarRutasAcceso<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
   for (const ruta of ["/api/acceso/sesion", "/api/acceso/salir-de-todo"]) app.use(ruta, exigirSesion<Env>());
+  for (const ruta of ["/api/acceso/ingresar", "/api/acceso/recuperar", "/api/cuentas"]) app.use(ruta, exigirVerificacionHumana<Env>());
 
   app.openapi(rutaIngresar, async (c) => {
     const { correo, clave } = c.req.valid("json");

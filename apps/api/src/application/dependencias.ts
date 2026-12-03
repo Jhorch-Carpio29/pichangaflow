@@ -7,6 +7,7 @@ import type {
   RepositorioMembresias,
   RepositorioSesiones,
   RepositorioUsuarios,
+  VerificadorHumano,
 } from "./puertos/acceso";
 import type { AprovisionadorBases, Auditoria, RepositorioEmpresas, RepositorioPlanes } from "./puertos/empresas";
 
@@ -20,6 +21,7 @@ export type Dependencias = {
   hash: HashContrasenas;
   tokens: GeneradorTokens;
   correo: EnviadorCorreos;
+  humano: VerificadorHumano;
   empresas: RepositorioEmpresas;
   planes: RepositorioPlanes;
   aprovisionador: AprovisionadorBases;

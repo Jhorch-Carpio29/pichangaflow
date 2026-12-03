@@ -1,0 +1,15 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Front de PichangaFlow, adaptado por OpenNext. En local se usa `next dev`.
+  // Las rutas /api/* más específicas pertenecen al back (apps/api/wrangler.jsonc).
+  "name": "pichangaflow-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "routes": [
+    { "pattern": "pichangaflow.online/*", "zone_name": "pichangaflow.online" },
+    { "pattern": "*.pichangaflow.online/*", "zone_name": "pichangaflow.online" }
+  ],
+  "observability": { "enabled": true }
+}

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearEmpresa, reintentarAlta } from "../../apps/api/src/application/casos-de-uso/empresas/alta-empresa";
 import { iniciarSesion } from "../../apps/api/src/application/casos-de-uso/acceso/iniciar-sesion";
 import { abrirDependencias } from "../../apps/api/src/infrastructure/abrir-dependencias";
+import { configuracionLocal } from "../../apps/api/src/infrastructure/config/entorno";
 import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/src/infrastructure/base-de-datos/conexion";
 import { migrarBaseControl, migrarBaseEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
 import { HashPbkdf2 } from "../../apps/api/src/infrastructure/seguridad/hash-pbkdf2";
@@ -43,7 +44,7 @@ describe("empresas con PostgreSQL real", () => {
     `;
     usuarioId = usuario?.id ?? "";
 
-    deps = abrirDependencias(cadena);
+    deps = abrirDependencias(configuracionLocal(cadena));
   });
 
   afterAll(async () => {

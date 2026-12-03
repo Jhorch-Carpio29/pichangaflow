@@ -19,17 +19,21 @@ type OpcionesPedido<Esquema extends z.ZodType> = {
   metodo?: "GET" | "POST" | "PATCH";
   cuerpo?: unknown;
   esquema?: Esquema;
+  cabeceras?: Record<string, string>;
 };
 
 /** Hace una petición al back y valida la respuesta. */
-export async function pedirApi<Esquema extends z.ZodType>(ruta: string, { metodo = "GET", cuerpo, esquema }: OpcionesPedido<Esquema> = {}): Promise<z.infer<Esquema>> {
+export async function pedirApi<Esquema extends z.ZodType>(
+  ruta: string,
+  { metodo = "GET", cuerpo, esquema, cabeceras = {} }: OpcionesPedido<Esquema> = {},
+): Promise<z.infer<Esquema>> {
   let respuesta: Response;
 
   try {
     respuesta = await fetch(ruta, {
       method: metodo,
       cache: "no-store",
-      headers: cuerpo === undefined ? undefined : { "content-type": "application/json" },
+      headers: cuerpo === undefined ? cabeceras : { "content-type": "application/json", ...cabeceras },
       body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
     });
   } catch {

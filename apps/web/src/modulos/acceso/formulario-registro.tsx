@@ -8,11 +8,13 @@ import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { Casilla } from "@/components/ui/casilla";
 import { useRegistrar } from "./api";
+import { AVISO_VERIFICACION, useVerificacionHumana } from "./verificacion-humana";
 
 type Errores = Record<string, string | undefined>;
 
 export function FormularioRegistro() {
   const registrar = useRegistrar();
+  const humano = useVerificacionHumana();
   const [errores, setErrores] = useState<Errores>({});
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
@@ -31,8 +33,10 @@ export function FormularioRegistro() {
       return;
     }
 
+    if (!humano.listo) return setErrores({ general: AVISO_VERIFICACION });
+
     setErrores({});
-    registrar.mutate(resultado.data);
+    registrar.mutate({ datos: resultado.data, verificacion: humano.token }, { onSettled: humano.reiniciar });
   }
 
   if (registrar.isSuccess) {
@@ -48,13 +52,14 @@ export function FormularioRegistro() {
 
   return (
     <form onSubmit={enviar} noValidate className="space-y-4">
-      {registrar.error && <Aviso tono="error" titulo={registrar.error.message} />}
+      {(errores.general ?? registrar.error?.message) && <Aviso tono="error" titulo={errores.general ?? registrar.error?.message ?? ""} />}
       <Campo etiqueta="Nombre completo" name="nombre" autoComplete="name" error={errores.nombre} required />
       <Campo etiqueta="Correo" name="correo" type="email" autoComplete="email" error={errores.correo} required />
       <Campo etiqueta="Contraseña" name="clave" type="password" autoComplete="new-password" ayuda="Mínimo 8 caracteres." error={errores.clave} required />
       <Casilla name="aceptaDatos" value="si" error={errores.aceptaDatos}>
         Acepto los términos de uso y el tratamiento de mis datos personales según la Ley 29733. Solo se usan para gestionar mis reservas.
       </Casilla>
+      {humano.widget}
       <Boton type="submit" tamano="lg" className="w-full" cargando={registrar.isPending}>
         Crear cuenta
       </Boton>

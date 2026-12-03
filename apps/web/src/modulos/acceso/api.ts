@@ -6,6 +6,11 @@ import { pedirApi } from "@/lib/api";
 
 const CLAVE_SESION = ["sesion"];
 
+/** Datos de un formulario público junto con el token de la verificación anti-bots. */
+type ConVerificacion<Datos> = { datos: Datos; verificacion: string | null };
+
+const cabeceraVerificacion = (token: string | null) => (token ? { "cf-turnstile-response": token } : undefined);
+
 export function useSesion() {
   return useQuery({
     queryKey: CLAVE_SESION,
@@ -17,7 +22,8 @@ export function useIngresar() {
   const cliente = useQueryClient();
 
   return useMutation({
-    mutationFn: (datos: Ingreso) => pedirApi("/api/acceso/ingresar", { metodo: "POST", cuerpo: datos, esquema: esquemaUsuarioSesion }),
+    mutationFn: ({ datos, verificacion }: ConVerificacion<Ingreso>) =>
+      pedirApi("/api/acceso/ingresar", { metodo: "POST", cuerpo: datos, esquema: esquemaUsuarioSesion, cabeceras: cabeceraVerificacion(verificacion) }),
     onSuccess: (usuario) => cliente.setQueryData(CLAVE_SESION, usuario),
   });
 }
@@ -36,11 +42,17 @@ export const useSalir = () => useCerrar("/api/acceso/salir");
 export const useSalirDeTodo = () => useCerrar("/api/acceso/salir-de-todo");
 
 export function useRegistrar() {
-  return useMutation({ mutationFn: (datos: Registro) => pedirApi("/api/cuentas", { metodo: "POST", cuerpo: datos }) });
+  return useMutation({
+    mutationFn: ({ datos, verificacion }: ConVerificacion<Registro>) =>
+      pedirApi("/api/cuentas", { metodo: "POST", cuerpo: datos, cabeceras: cabeceraVerificacion(verificacion) }),
+  });
 }
 
 export function useRecuperar() {
-  return useMutation({ mutationFn: (correo: string) => pedirApi("/api/acceso/recuperar", { metodo: "POST", cuerpo: { correo } }) });
+  return useMutation({
+    mutationFn: ({ datos, verificacion }: ConVerificacion<{ correo: string }>) =>
+      pedirApi("/api/acceso/recuperar", { metodo: "POST", cuerpo: datos, cabeceras: cabeceraVerificacion(verificacion) }),
+  });
 }
 
 export function useEnlace(token: string | null) {

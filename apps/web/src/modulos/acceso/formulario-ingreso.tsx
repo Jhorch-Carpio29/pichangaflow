@@ -9,6 +9,7 @@ import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { INICIO_DE_ROL } from "@/config/menus";
 import { useIngresar } from "./api";
+import { AVISO_VERIFICACION, useVerificacionHumana } from "./verificacion-humana";
 
 /** Solo acepta rutas internas, para no redirigir a sitios externos. */
 function destinoPedido() {
@@ -19,6 +20,7 @@ function destinoPedido() {
 export function FormularioIngreso({ conRegistro = false }: { conRegistro?: boolean }) {
   const router = useRouter();
   const ingresar = useIngresar();
+  const humano = useVerificacionHumana();
   const [errorValidacion, setErrorValidacion] = useState<string>();
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
@@ -27,13 +29,14 @@ export function FormularioIngreso({ conRegistro = false }: { conRegistro?: boole
     const datos = new FormData(evento.currentTarget);
     const resultado = esquemaIngreso.safeParse({ correo: datos.get("correo"), clave: datos.get("clave") });
 
-    if (!resultado.success) {
-      setErrorValidacion(resultado.error.issues[0]?.message);
-      return;
-    }
+    if (!resultado.success) return setErrorValidacion(resultado.error.issues[0]?.message);
+    if (!humano.listo) return setErrorValidacion(AVISO_VERIFICACION);
 
     setErrorValidacion(undefined);
-    ingresar.mutate(resultado.data, { onSuccess: ({ rol }) => router.replace(destinoPedido() ?? INICIO_DE_ROL[rol]) });
+    ingresar.mutate(
+      { datos: resultado.data, verificacion: humano.token },
+      { onSuccess: ({ rol }) => router.replace(destinoPedido() ?? INICIO_DE_ROL[rol]), onSettled: humano.reiniciar },
+    );
   }
 
   const error = errorValidacion ?? ingresar.error?.message;
@@ -43,6 +46,7 @@ export function FormularioIngreso({ conRegistro = false }: { conRegistro?: boole
       {error && <Aviso tono="error" titulo={error} />}
       <Campo etiqueta="Correo" name="correo" type="email" autoComplete="username" required />
       <Campo etiqueta="Contraseña" name="clave" type="password" autoComplete="current-password" required />
+      {humano.widget}
       <div className="text-right">
         <Link href="/recuperar" className="text-sm font-medium text-marca-fuerte hover:underline">
           ¿Olvidaste tu contraseña?

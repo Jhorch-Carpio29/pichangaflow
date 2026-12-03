@@ -5,9 +5,10 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 8787",
+    "desplegar": "wrangler deploy --env production",
     "tipos": "tsc --noEmit",
-    "migrar": "tsx --env-file=.dev.vars scripts/migrar.ts",
-    "crear-admin": "tsx --env-file=.dev.vars scripts/crear-admin.ts"
+    "migrar": "tsx scripts/migrar.ts",
+    "crear-admin": "tsx scripts/crear-admin.ts"
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.3",

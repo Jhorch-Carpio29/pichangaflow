@@ -9,6 +9,7 @@ export default defineConfig([
   globalIgnores([
     "**/.next/**",
     "**/.wrangler/**",
+    "**/.open-next/**",
     "**/next-env.d.ts",
     "coverage/**",
     "playwright-report/**",

@@ -121,6 +121,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
       huella: async (token) => `huella:${token}`,
     },
     correo: { enviar: async (correo) => void correos.push(correo) },
+    humano: { esHumano: async (token) => token !== "bot" },
     empresas: {
       listar: async (buscar) =>
         [...empresas.values()].filter((empresa) => !buscar || `${empresa.nombre} ${empresa.ruc} ${empresa.subdominio}`.includes(buscar)),

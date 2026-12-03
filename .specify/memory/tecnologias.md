@@ -32,7 +32,7 @@ Qué se usa, para qué y cuánto cuesta. Los precios y cuotas son referencias de
 | Hono | 4.x | API REST sobre Workers |
 | Zod + `@hono/zod-openapi` | Zod 4 | Validación de entradas y documento OpenAPI 3.1 |
 | Drizzle ORM | — | Consultas tipadas. Las migraciones son SQL versionado en `db/migrations/`, porque el alta corre en un Worker sin archivos |
-| postgres.js | 3.x | Conexión a Neon a través de Hyperdrive |
+| postgres.js | 3.x | Conexión a Neon: por Hyperdrive a la base de control y directa a las bases de empresa |
 | `@upstash/redis` | — | Redis por HTTP (compatible con Workers) |
 | Web Crypto (PBKDF2) | — | Hash de contraseñas sin librerías externas (RNF-SEG-02) |
 
@@ -64,7 +64,7 @@ Qué se usa, para qué y cuánto cuesta. Los precios y cuotas son referencias de
 | Queues | Correos y avisos en segundo plano | Cuota diaria gratis (verificar) | Incluido |
 | Cron Triggers | Vencer separaciones, avisar pagos, cargar feriados, recordatorios | Incluido | Incluido |
 | Workflows | Alta de empresa paso a paso | Incluido (con límites) | Incluido |
-| Hyperdrive | Pool de conexiones a Neon (balanceo 4) | Incluido (con límite diario) | Incluido |
+| Hyperdrive | Pool de conexiones a la base de control (balanceo 4) | 10 configuraciones por cuenta · 100,000 consultas al día | Incluido, sin límite diario |
 | Workers AI | Modelo de lenguaje y embeddings del chatbot | 10,000 neuronas/día | Por uso |
 | Vectorize | Búsqueda semántica (RAG) por empresa | Cuota gratis | Gratis |
 | AI Gateway | Caché, límites y registro de llamadas a la IA | Gratis | Gratis |

@@ -1,6 +1,7 @@
 export type CodigoError =
   | "acceso_bloqueado"
   | "accion_no_permitida"
+  | "correo_no_enviado"
   | "credenciales_invalidas"
   | "datos_invalidos"
   | "empresa_no_encontrada"
@@ -13,7 +14,8 @@ export type CodigoError =
   | "ruc_duplicado"
   | "sin_permiso"
   | "subdominio_duplicado"
-  | "transicion_invalida";
+  | "transicion_invalida"
+  | "verificacion_fallida";
 
 /** Error previsto por las reglas del negocio. Su mensaje se puede mostrar al usuario. */
 export class ErrorDeNegocio extends Error {

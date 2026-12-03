@@ -69,3 +69,43 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  # Publica solo al unir a main, con todas las pruebas en verde.
+  # Se activa con la variable del repositorio PUBLICAR=si cuando los paneles ya están listos (infra/README.md).
+  publicar:
+    name: Publicar en Cloudflare
+    needs: [calidad, integracion, end-to-end]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLICAR == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: publicacion
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+
+      - name: Aplicar migraciones pendientes
+        run: npm run migrar
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - name: Publicar el back
+        run: npm run desplegar -w @pichangaflow/api
+
+      - name: Publicar el front
+        run: npm run desplegar -w @pichangaflow/web
+        env:
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+
+      - name: Prueba de humo
+        run: |
+          curl --fail --silent --show-error --retry 5 --retry-delay 10 --retry-all-errors https://pichangaflow.online/ > /dev/null
+          curl --fail --silent --show-error --retry 5 --retry-delay 10 --retry-all-errors https://pichangaflow.online/api/salud

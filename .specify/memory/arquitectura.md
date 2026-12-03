@@ -11,7 +11,7 @@ Cómo funciona PichangaFlow por dentro. Todo corre en Cloudflare, salvo la base 
 1. **El usuario entra** a `empresa.pichangaflow.online`. El DNS de Cloudflare lo envía al centro de datos más cercano. Allí se aplican SSL, WAF, límites y caché del CDN. Si el CDN tiene la página o el archivo, responde ahí mismo.
 2. **El balanceador elige el destino según la ruta.** `/api/*` va al grupo back y todo lo demás al grupo front. En cada grupo usa solo los orígenes que pasan el chequeo de salud.
 3. **El back busca primero en caché**: memoria del Worker, luego KV y luego Redis.
-4. **Si el dato no está en caché, va a Neon por Hyperdrive.** Las escrituras van al primario y los reportes a la réplica.
+4. **Si el dato no está en caché, va a Neon.** La base de control se consulta por Hyperdrive. Las escrituras van al primario y los reportes a la réplica.
 5. **El back publica el cambio** en el Durable Object de la empresa, que lo envía por WebSocket a todos los navegadores conectados.
 6. **Lo lento va a una cola** (correo, avisos) y se hace en segundo plano, sin hacer esperar al usuario.
 
@@ -58,14 +58,14 @@ Son 3 orígenes en total. Fuera de la demo, el balanceador se apaga y las rutas 
 | 1 · Red anycast | Usuarios entre centros de datos de Cloudflare | Gratis |
 | 2 · Load Balancer | Peticiones entre orígenes, con respaldo | Pago, solo demo |
 | 3 · Workers | Instancias que se crean solas según el tráfico | Gratis (Paid en la demo) |
-| 4 · Hyperdrive | Miles de peticiones sobre pocas conexiones a Neon | Gratis |
+| 4 · Hyperdrive | Miles de peticiones a la base de control sobre pocas conexiones a Neon | Gratis |
 | 5 · Neon primario + réplica | Escrituras al primario, lecturas a la réplica | Réplica de pago, solo demo |
 
 ## 4 · Multiempresa
 
 1. El back lee el subdominio de la petición (`canchaslima.pichangaflow.online` → `canchaslima`).
 2. Busca la empresa en la caché (memoria → KV) o en la base de control. Si está suspendida, responde con el aviso (RF-AG-04).
-3. Abre la conexión a la base de esa empresa (`pf_canchaslima`) por Hyperdrive y fija la empresa en la sesión de PostgreSQL para las políticas RLS.
+3. Abre la conexión directa a la base de esa empresa (`pf_canchaslima`) y fija la empresa en la sesión de PostgreSQL para las políticas RLS. Hyperdrive se usa solo para la base de control: cada configuración apunta a una sola base y el plan Free permite 10 por cuenta.
 4. Todo lo que pasa después ocurre dentro de esa base. Las claves de Redis, KV, R2 y Vectorize también empiezan con el id de la empresa.
 
 El detalle de las bases está en [base-de-datos.md](base-de-datos.md).

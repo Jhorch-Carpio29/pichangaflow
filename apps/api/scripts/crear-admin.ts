@@ -1,6 +1,7 @@
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { abrirConexion } from "../src/infrastructure/base-de-datos/conexion";
+import { cargarEntornoLocal } from "./entorno-local";
 import { HashPbkdf2 } from "../src/infrastructure/seguridad/hash-pbkdf2";
 
 const LARGO_MINIMO_CLAVE = 12;
@@ -21,8 +22,9 @@ async function preguntarOculto(pregunta: string) {
 
 /** Crea el primer Admin Global. No existe registro público (FR-006). */
 async function crearAdmin() {
+  cargarEntornoLocal();
   const cadena = process.env.DATABASE_URL;
-  if (!cadena) throw new Error("Falta DATABASE_URL en apps/api/.dev.vars");
+  if (!cadena) throw new Error("Falta DATABASE_URL en apps/api/.dev.vars o en el entorno");
 
   const lector = createInterface({ input: process.stdin, output: process.stdout });
   const correo = (await lector.question("Correo: ")).trim().toLowerCase();

@@ -48,3 +48,4 @@ next-env.d.ts
 # pruebas end-to-end
 playwright-report/
 test-results/
+!.env.example

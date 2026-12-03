@@ -18,15 +18,22 @@
 
 ## Phase 2: Paneles
 
-- [ ] T010 [MANUAL] Cloudflare: registros DNS comodín, SSL, HSTS, WAF y límite de peticiones según `infra/README.md`
-- [ ] T011 [MANUAL] Cloudflare: crear Hyperdrive para `pf_control`
-- [ ] T012 [MANUAL] Resend: verificar `pichangaflow.online` y crear la clave
-- [ ] T013 [MANUAL] Cloudflare: crear el widget de Turnstile
-- [ ] T014 [MANUAL] Cargar secretos en Cloudflare y GitHub
-- [ ] T015 [MANUAL] Cloudflare Access para `admin.pichangaflow.online`
-- [ ] T016 [MANUAL] UptimeRobot y Web Analytics
+- [X] T010 [MANUAL] Cloudflare: registros DNS comodín, SSL, HSTS, WAF y límite de peticiones según `infra/README.md`
+- [X] T011 [MANUAL] Cloudflare: crear Hyperdrive para `pf_control`
+- [X] T012 [MANUAL] Resend: verificar `pichangaflow.online` y crear la clave
+- [X] T013 [MANUAL] Cloudflare: crear el widget de Turnstile
+- [X] T014 [MANUAL] Cargar secretos en Cloudflare y GitHub
+- [ ] T015 [MANUAL] Cloudflare Access para `admin.pichangaflow.online` (pospuesta a la demo: pide tarjeta)
+- [X] T016 [MANUAL] UptimeRobot y Web Analytics
 
 ## Phase 3: Publicar y comprobar
 
-- [ ] T017 Primera publicación y prueba de cada escenario de la spec
+- [X] T017 Primera publicación y prueba de cada escenario de la spec
 - [X] T018 Documentar todo en `infra/README.md`
+
+## Pendientes para la demo
+
+- T015: Cloudflare Access (Zero Trust) para el panel del Admin Global.
+- Entorno de staging (rama de Neon + entorno de Cloudflare) para la prueba de carga con k6.
+- Decidir si se activa Bot Fight Mode.
+- Rama `desarrollo` de Neon para trabajo local: comprobada aislada de `production` el 2026-12-03.

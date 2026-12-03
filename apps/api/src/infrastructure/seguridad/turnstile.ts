@@ -1,3 +1,4 @@
+import { pedirPorRed } from "../red/pedir-por-red";
 import type { VerificadorHumano } from "../../application/puertos/acceso";
 
 const API_TURNSTILE = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
@@ -6,7 +7,7 @@ const API_TURNSTILE = "https://challenges.cloudflare.com/turnstile/v0/siteverify
 export class TurnstileCloudflare implements VerificadorHumano {
   constructor(
     private readonly secreto: string,
-    private readonly pedir: typeof fetch = fetch,
+    private readonly pedir: typeof fetch = pedirPorRed,
   ) {}
 
   async esHumano(token: string | undefined, ip: string): Promise<boolean> {

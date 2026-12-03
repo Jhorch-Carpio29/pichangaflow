@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { leerConfiguracion } from "../../../apps/api/src/infrastructure/config/entorno";
 import { CorreoResend } from "../../../apps/api/src/infrastructure/correo/correo-resend";
 import { htmlConMarca, textoPlano } from "../../../apps/api/src/infrastructure/correo/plantilla";
@@ -121,5 +121,29 @@ describe("verificación anti-bots en las rutas", () => {
 
     expect(respuesta.status).toBe(403);
     expect(await respuesta.json()).toMatchObject({ codigo: "verificacion_fallida" });
+  });
+});
+
+describe("llamadas de red como en Workers", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** Imita a los Workers: `fetch` falla si se llama como método de otro objeto. */
+  function fetchEstricto(respuesta: () => Response) {
+    vi.stubGlobal("fetch", function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return Promise.resolve(respuesta());
+    });
+  }
+
+  it("Turnstile usa fetch sin ligarlo al adaptador", async () => {
+    fetchEstricto(() => Response.json({ success: true }));
+
+    expect(await new TurnstileCloudflare("secreto").esHumano("token", "1.1.1.1")).toBe(true);
+  });
+
+  it("Resend usa fetch sin ligarlo al adaptador", async () => {
+    fetchEstricto(() => new Response("{}", { status: 200 }));
+
+    await expect(new CorreoResend("clave", "a@b.pe").enviar(CORREO)).resolves.toBeUndefined();
   });
 });

@@ -1,3 +1,4 @@
+import { pedirPorRed } from "../red/pedir-por-red";
 import type { Correo, EnviadorCorreos } from "../../application/puertos/acceso";
 import { ErrorDeNegocio } from "../../domain/errores";
 import { htmlConMarca, textoPlano } from "./plantilla";
@@ -9,7 +10,7 @@ export class CorreoResend implements EnviadorCorreos {
   constructor(
     private readonly clave: string,
     private readonly remitente: string,
-    private readonly pedir: typeof fetch = fetch,
+    private readonly pedir: typeof fetch = pedirPorRed,
   ) {}
 
   async enviar(correo: Correo): Promise<void> {

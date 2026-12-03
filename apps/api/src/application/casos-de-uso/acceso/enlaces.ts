@@ -18,6 +18,12 @@ type Deps = Pick<Dependencias, "enlaces" | "tokens" | "correo">;
 
 const ENLACE_INVALIDO = "Este enlace ya se usó o venció. Pide uno nuevo.";
 
+const TEXTO_BOTON: Record<TipoEnlace, string> = {
+  invitacion: "Crear mi contraseña",
+  confirmacion: "Confirmar mi correo",
+  recuperacion: "Cambiar mi contraseña",
+};
+
 /** Crea un enlace de un solo uso y lo envía por correo. Invalida los anteriores del mismo tipo. */
 export async function emitirEnlace(datos: DatosEnlace, deps: Deps, ahora = new Date()): Promise<void> {
   const token = deps.tokens.nuevo();
@@ -35,6 +41,7 @@ export async function emitirEnlace(datos: DatosEnlace, deps: Deps, ahora = new D
     asunto: datos.asunto,
     texto: datos.texto,
     enlace: `${datos.direccion}/enlace?token=${token}`,
+    textoBoton: TEXTO_BOTON[datos.tipo],
   });
 }
 

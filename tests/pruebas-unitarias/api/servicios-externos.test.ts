@@ -31,6 +31,11 @@ describe("plantilla de correo", () => {
     expect(html).not.toContain("<ya>");
   });
 
+  it("usa el texto del botón de cada correo", () => {
+    expect(htmlConMarca({ ...CORREO, textoBoton: "Crear mi contraseña" })).toContain(">Crear mi contraseña</a>");
+    expect(htmlConMarca(CORREO)).toContain(">Continuar</a>");
+  });
+
   it("tiene versión de solo texto con el enlace", () => {
     expect(textoPlano(CORREO)).toContain(CORREO.enlace);
   });

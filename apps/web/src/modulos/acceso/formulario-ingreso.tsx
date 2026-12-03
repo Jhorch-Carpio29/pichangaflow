@@ -8,6 +8,7 @@ import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { INICIO_DE_ROL } from "@/config/menus";
+import { useParametroDeLaDireccion } from "@/lib/parametro-de-la-direccion";
 import { useIngresar } from "./api";
 import { AVISO_VERIFICACION, useVerificacionHumana } from "./verificacion-humana";
 
@@ -22,6 +23,7 @@ export function FormularioIngreso({ conRegistro = false }: { conRegistro?: boole
   const ingresar = useIngresar();
   const humano = useVerificacionHumana();
   const [errorValidacion, setErrorValidacion] = useState<string>();
+  const llegaPorInvitacion = useParametroDeLaDireccion("bienvenida") === "equipo";
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -43,6 +45,11 @@ export function FormularioIngreso({ conRegistro = false }: { conRegistro?: boole
 
   return (
     <form onSubmit={enviar} noValidate className="space-y-4">
+      {llegaPorInvitacion && !error && (
+        <Aviso tono="info" titulo="Ya formas parte del equipo">
+          Ingresa con tu correo y tu contraseña de siempre. Si no la recuerdas, usa &quot;¿Olvidaste tu contraseña?&quot;.
+        </Aviso>
+      )}
       {error && <Aviso tono="error" titulo={error} />}
       <Campo etiqueta="Correo" name="correo" type="email" autoComplete="username" required />
       <Campo etiqueta="Contraseña" name="clave" type="password" autoComplete="current-password" required />

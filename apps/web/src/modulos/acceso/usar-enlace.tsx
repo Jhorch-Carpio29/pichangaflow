@@ -1,30 +1,20 @@
 "use client";
 
-import { useState, useSyncExternalStore, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import type { TipoEnlace } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { Esqueleto } from "@/components/ui/esqueleto";
+import { useParametroDeLaDireccion } from "@/lib/parametro-de-la-direccion";
 import { useEnlace, useUsarEnlace } from "./api";
 
 const TEXTOS: Record<TipoEnlace, { boton: string; listo: string }> = {
   invitacion: { boton: "Crear mi contraseña", listo: "Tu cuenta está lista." },
-  recuperacion: { boton: "Cambiar contraseña", listo: "Tu contraseña cambió. Cerramos tus demás sesiones." },
+  recuperacion: { boton: "Cambiar mi contraseña", listo: "Tu contraseña cambió. Cerramos tus demás sesiones." },
   confirmacion: { boton: "Confirmar mi correo", listo: "Tu correo quedó confirmado." },
 };
-
-const sinCambios = () => () => {};
-
-/** Lee el token de la dirección sin bloquear el armado de la página. */
-function useTokenDeLaDireccion() {
-  return useSyncExternalStore(
-    sinCambios,
-    () => new URLSearchParams(window.location.search).get("token"),
-    () => null,
-  );
-}
 
 function Listo({ mensaje }: { mensaje: string }) {
   return (
@@ -37,7 +27,7 @@ function Listo({ mensaje }: { mensaje: string }) {
 }
 
 export function UsarEnlace() {
-  const token = useTokenDeLaDireccion();
+  const token = useParametroDeLaDireccion("token");
   const enlace = useEnlace(token);
   const usar = useUsarEnlace();
   const [error, setError] = useState<string>();

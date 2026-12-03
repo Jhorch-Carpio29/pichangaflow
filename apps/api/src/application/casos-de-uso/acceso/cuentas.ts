@@ -18,8 +18,9 @@ export async function registrarCliente(datos: Registro, subdominio: string | nul
     await deps.correo.enviar({
       para: datos.correo,
       asunto: "Ya tienes una cuenta en PichangaFlow",
-      texto: "Alguien intentó crear una cuenta con tu correo. Si fuiste tú, ingresa o recupera tu contraseña.",
+      texto: "Alguien intentó crear una cuenta con tu correo. Si fuiste tú, ya puedes ingresar con tu contraseña de siempre. Si no la recuerdas, cámbiala con el botón.",
       enlace: `${direccion}/recuperar`,
+      textoBoton: "Cambiar mi contraseña",
     });
     return;
   }

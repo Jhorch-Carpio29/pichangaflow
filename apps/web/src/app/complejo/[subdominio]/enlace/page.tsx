@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { PantallaAcceso } from "@/modulos/acceso/pantalla-acceso";
 import { UsarEnlace } from "@/modulos/acceso/usar-enlace";
+import { AccesoDelComplejo } from "@/modulos/complejo/acceso-del-complejo";
 
 export const metadata: Metadata = { title: "Tu cuenta" };
 
-export default function PaginaEnlace() {
+export default function Pagina() {
   return (
-    <PantallaAcceso titulo="Tu cuenta" descripcion="Completa este paso para continuar.">
+    <AccesoDelComplejo titulo="Tu cuenta" descripcion="Completa este paso para entrar a {complejo}.">
       <UsarEnlace />
-    </PantallaAcceso>
+    </AccesoDelComplejo>
   );
 }

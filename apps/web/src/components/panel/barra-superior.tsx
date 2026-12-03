@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Menu } from "lucide-react";
 import { Boton } from "@/components/ui/boton";
+import { inicialesDe } from "@/lib/iniciales";
 
 export type UsuarioPanel = { nombre: string; detalle: string };
 
@@ -10,14 +11,6 @@ type BarraSuperiorProps = {
   acciones?: ReactNode;
   alAbrirMenu: () => void;
 };
-
-function iniciales(nombre: string) {
-  return nombre
-    .split(" ")
-    .slice(0, 2)
-    .map((parte) => parte.charAt(0).toUpperCase())
-    .join("");
-}
 
 export function BarraSuperior({ titulo, usuario, acciones, alAbrirMenu }: BarraSuperiorProps) {
   return (
@@ -29,7 +22,7 @@ export function BarraSuperior({ titulo, usuario, acciones, alAbrirMenu }: BarraS
       {acciones}
       <div className="flex items-center gap-2.5">
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-marca-suave text-sm font-semibold text-marca-fuerte" aria-hidden="true">
-          {iniciales(usuario.nombre)}
+          {inicialesDe(usuario.nombre)}
         </span>
         <div className="hidden leading-tight md:block">
           <p className="text-sm font-medium text-texto">{usuario.nombre}</p>

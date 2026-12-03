@@ -91,6 +91,19 @@ test.describe("personal", () => {
 });
 
 test.describe("cuentas", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#1b5da6" } }));
+  });
+
+  test("el ingreso lleva la marca del complejo y da la bienvenida al invitado", async ({ page, isMobile }) => {
+    await page.goto(`${COMPLEJO}/ingresar?bienvenida=equipo`);
+
+    await expect(page.getByText("Bienvenido a Canchas Lima.")).toBeVisible();
+    await expect(page.getByText("Ya formas parte del equipo")).toBeVisible();
+    if (!isMobile) await expect(page.getByText("Con tecnología de PichangaFlow")).toBeVisible();
+    await sinErroresDeAccesibilidad(page);
+  });
+
   test("el registro exige aceptar el tratamiento de datos", async ({ page }) => {
     await page.route("**/api/cuentas", (ruta) => ruta.fulfill({ status: 202, body: "" }));
     await page.goto(`${COMPLEJO}/registrarse`);

@@ -11,6 +11,8 @@ export type Empresa = {
   plan: string;
   nombreBase: string;
   colorMarca: string | null;
+  /** Clave del logo en el almacén de archivos, o `null` si usa sus iniciales. */
+  logoClave: string | null;
   creadoEn: Date;
 };
 
@@ -26,6 +28,15 @@ export function validarTransicion(actual: EstadoEmpresa, nuevo: EstadoEmpresa): 
   if (!TRANSICIONES[actual].includes(nuevo)) {
     throw new ErrorDeNegocio("transicion_invalida", "Esta acción no se puede hacer en el estado actual de la empresa.");
   }
+}
+
+/** Marca de la empresa para sus correos. El logo necesita la dirección completa. */
+export function marcaDe(empresa: Pick<Empresa, "nombre" | "colorMarca" | "logoClave">, direccion: string) {
+  return {
+    nombre: empresa.nombre,
+    color: empresa.colorMarca,
+    logoUrl: empresa.logoClave ? `${direccion}/api/archivos/${empresa.logoClave}` : null,
+  };
 }
 
 /** Nombre de la base de una empresa: `canchas-lima` da `pf_canchas_lima`. */

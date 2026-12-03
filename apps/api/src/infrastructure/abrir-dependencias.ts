@@ -1,9 +1,13 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { Dependencias } from "../application/dependencias";
+import { AlmacenEnMemoria, AlmacenR2 } from "./archivos/almacen-r2";
 import { AprovisionadorPostgres } from "./base-de-datos/aprovisionador-postgres";
 import { abrirConexion } from "./base-de-datos/conexion";
+import { ConexionesDeEmpresa } from "./base-de-datos/conexion-empresa";
+import { ComplejoPostgres } from "./base-de-datos/repositorio-complejo";
 import { EnlacesPostgres, IntentosPostgres, MembresiasPostgres, SesionesPostgres, UsuariosPostgres } from "./base-de-datos/repositorios-acceso";
 import { AuditoriaPostgres, EmpresasPostgres, PlanesPostgres } from "./base-de-datos/repositorios-empresas";
+import { CacheEnMemoria, CacheKV } from "./cache/cache-kv";
 import type { Configuracion } from "./config/entorno";
 import { CorreoConsola } from "./correo/correo-consola";
 import { CorreoResend } from "./correo/correo-resend";
@@ -15,7 +19,8 @@ import { TurnstileCloudflare, VerificacionDesactivada } from "./seguridad/turnst
 export function abrirDependencias(configuracion: Configuracion): Dependencias {
   const sql = abrirConexion(configuracion.cadenaControl);
   const db = drizzle(sql);
-  const { resend, secretoTurnstile } = configuracion;
+  const { resend, secretoTurnstile, cubeta, espacioKV } = configuracion;
+  const basesDeEmpresa = new ConexionesDeEmpresa(configuracion.cadenaDirecta);
 
   return {
     usuarios: new UsuariosPostgres(db),
@@ -31,6 +36,11 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     planes: new PlanesPostgres(db),
     aprovisionador: new AprovisionadorPostgres(configuracion.cadenaDirecta),
     auditoria: new AuditoriaPostgres(db),
-    cerrar: () => sql.end({ timeout: 5 }),
+    complejoDe: (empresa) => new ComplejoPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    archivos: cubeta ? new AlmacenR2(cubeta) : new AlmacenEnMemoria(),
+    cachePublica: espacioKV ? new CacheKV(espacioKV) : new CacheEnMemoria(),
+    cerrar: async () => {
+      await Promise.all([sql.end({ timeout: 5 }), basesDeEmpresa.cerrar()]);
+    },
   };
 }

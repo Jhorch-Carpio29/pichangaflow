@@ -2,6 +2,7 @@ import type { TipoEnlace } from "@pichangaflow/shared";
 import { LARGO_MINIMO_CLAVE, VIGENCIA_ENLACE_MS } from "../../../domain/acceso/reglas";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
+import type { MarcaCorreo } from "../../puertos/acceso";
 
 type DatosEnlace = {
   usuarioId: string;
@@ -12,6 +13,7 @@ type DatosEnlace = {
   direccion: string;
   asunto: string;
   texto: string;
+  marca?: MarcaCorreo;
 };
 
 type Deps = Pick<Dependencias, "enlaces" | "tokens" | "correo">;
@@ -42,6 +44,7 @@ export async function emitirEnlace(datos: DatosEnlace, deps: Deps, ahora = new D
     texto: datos.texto,
     enlace: `${datos.direccion}/enlace?token=${token}`,
     textoBoton: TEXTO_BOTON[datos.tipo],
+    marca: datos.marca,
   });
 }
 

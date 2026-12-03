@@ -1,4 +1,5 @@
 export * from "./acceso";
+export * from "./complejo";
 export * from "./empresa";
 export * from "./formato";
 export * from "./personal";

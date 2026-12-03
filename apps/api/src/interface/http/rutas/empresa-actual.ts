@@ -1,6 +1,7 @@
 import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
 import { esquemaEmpresaPublica, esquemaErrorApi } from "@pichangaflow/shared";
 import { obtenerEmpresaActual } from "../../../application/casos-de-uso/empresas/consultar-empresas";
+import { urlDeArchivo } from "../../../domain/complejo/imagenes";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { EntornoApp } from "../contexto";
 
@@ -17,8 +18,8 @@ const rutaEmpresaActual = createRoute({
 export function registrarRutaEmpresaActual<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
   app.openapi(rutaEmpresaActual, async (c) => {
     try {
-      const { nombre, subdominio, colorMarca } = await obtenerEmpresaActual(c.get("subdominio"), c.get("deps"));
-      return c.json({ nombre, subdominio, colorMarca }, 200);
+      const { nombre, subdominio, colorMarca, logoClave } = await obtenerEmpresaActual(c.get("subdominio"), c.get("deps"));
+      return c.json({ nombre, subdominio, colorMarca, logoUrl: urlDeArchivo(logoClave) }, 200);
     } catch (error) {
       if (error instanceof ErrorDeNegocio) throw error;
 

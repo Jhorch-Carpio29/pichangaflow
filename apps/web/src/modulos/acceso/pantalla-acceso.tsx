@@ -8,7 +8,7 @@ type PantallaAccesoProps = {
   descripcion: string;
   frase?: string;
   /** Si llega, la pantalla lleva la marca del complejo en vez de la de PichangaFlow. */
-  empresa?: { nombre: string };
+  empresa?: { nombre: string; logoUrl?: string | null };
   children: ReactNode;
 };
 
@@ -24,14 +24,14 @@ function PanelPichangaFlow({ frase }: { frase: string }) {
   );
 }
 
-function PanelDelComplejo({ nombre, frase }: { nombre: string; frase: string }) {
+function PanelDelComplejo({ nombre, logoUrl, frase }: { nombre: string; logoUrl?: string | null; frase: string }) {
   return (
     <aside className="zona-oscura relative isolate hidden overflow-hidden bg-marca p-12 text-white lg:flex lg:flex-col lg:justify-between">
       <div className="absolute inset-0 -z-10 bg-linear-to-br from-black/0 via-black/20 to-black/55" aria-hidden="true" />
       <div className="absolute -right-24 -bottom-24 -z-10 size-96 rounded-full border-[48px] border-white/5" aria-hidden="true" />
 
       <div className="flex items-center gap-3">
-        <LogoEmpresa nombre={nombre} claro tamano="lg" />
+        <LogoEmpresa nombre={nombre} logoUrl={logoUrl} claro tamano="lg" />
         <p className="truncate font-titulo text-xl font-semibold">{nombre}</p>
       </div>
 
@@ -47,14 +47,14 @@ function PanelDelComplejo({ nombre, frase }: { nombre: string; frase: string }) 
 export function PantallaAcceso({ titulo, descripcion, frase = "Tu complejo deportivo, en orden y en tiempo real", empresa, children }: PantallaAccesoProps) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-2">
-      {empresa ? <PanelDelComplejo nombre={empresa.nombre} frase={frase} /> : <PanelPichangaFlow frase={frase} />}
+      {empresa ? <PanelDelComplejo nombre={empresa.nombre} logoUrl={empresa.logoUrl} frase={frase} /> : <PanelPichangaFlow frase={frase} />}
 
       <main className="flex items-center justify-center p-6">
         <div className="w-full max-w-sm">
           <div className="lg:hidden">
             {empresa ? (
               <span className="flex items-center gap-3">
-                <LogoEmpresa nombre={empresa.nombre} />
+                <LogoEmpresa nombre={empresa.nombre} logoUrl={empresa.logoUrl} />
                 <span className="truncate font-titulo text-lg font-semibold text-texto">{empresa.nombre}</span>
               </span>
             ) : (

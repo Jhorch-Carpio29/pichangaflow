@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Rol } from "@pichangaflow/shared";
+import type { MarcaMenu } from "@/components/panel/menu-lateral";
 import { PlantillaPanel } from "@/components/panel/plantilla-panel";
 import { Aviso } from "@/components/ui/aviso";
 import { Esqueleto } from "@/components/ui/esqueleto";
@@ -14,6 +15,8 @@ import { MenuCuenta } from "./menu-cuenta";
 type PanelPorRolProps = {
   /** Roles que pueden ver este panel. Los demás vuelven a su inicio. */
   roles: readonly Rol[];
+  /** En un complejo, su marca reemplaza a la de PichangaFlow en el menú. */
+  marca?: MarcaMenu;
   children: ReactNode;
 };
 
@@ -33,7 +36,7 @@ function Cargando({ children }: { children: ReactNode }) {
  * Plantilla de panel según el rol de la sesión. La pantalla solo decide qué mostrar:
  * el back valida rol y empresa en cada petición.
  */
-export function PanelPorRol({ roles, children }: PanelPorRolProps) {
+export function PanelPorRol({ roles, marca, children }: PanelPorRolProps) {
   const router = useRouter();
   const ruta = usePathname();
   const sesion = useSesion();
@@ -67,6 +70,7 @@ export function PanelPorRol({ roles, children }: PanelPorRolProps) {
       titulo={activa.nombre}
       usuario={{ nombre: sesion.data.nombre, detalle: menu.nombreRol }}
       acciones={<MenuCuenta />}
+      marca={marca}
     >
       {!sesion.data.correoConfirmado && (
         <Aviso tono="aviso" titulo="Confirma tu correo" className="mb-5">

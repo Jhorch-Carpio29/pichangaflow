@@ -1,6 +1,6 @@
 import type { InvitarAdmin, InvitarPersonal, Persona, RolPersonal } from "@pichangaflow/shared";
 import type { Usuario } from "../../../domain/acceso/reglas";
-import type { Empresa } from "../../../domain/empresa/empresa";
+import { marcaDe, type Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias, DireccionDe } from "../../dependencias";
 import { emitirEnlace } from "../acceso/enlaces";
@@ -25,6 +25,7 @@ async function cuentaPara(datos: { nombre: string; correo: string; dni?: string 
 /** Invita a crear la contraseña o, si la persona ya tiene cuenta, solo le avisa de su nuevo rol. */
 async function avisarRol(usuario: Usuario, rol: RolPersonal, empresa: Empresa, direccion: string, deps: Deps) {
   const texto = `Te agregaron como ${NOMBRE_ROL[rol]} en ${empresa.nombre}.`;
+  const marca = marcaDe(empresa, direccion);
 
   if (usuario.hashClave) {
     await deps.correo.enviar({
@@ -33,6 +34,7 @@ async function avisarRol(usuario: Usuario, rol: RolPersonal, empresa: Empresa, d
       texto: `${texto} Ingresa con tu correo y tu contraseña de siempre. Si no la recuerdas, usa la opción "¿Olvidaste tu contraseña?".`,
       enlace: `${direccion}/ingresar?bienvenida=equipo`,
       textoBoton: "Ingresar",
+      marca,
     });
     return;
   }
@@ -46,6 +48,7 @@ async function avisarRol(usuario: Usuario, rol: RolPersonal, empresa: Empresa, d
       direccion,
       asunto: `Te invitaron a ${empresa.nombre}`,
       texto: `${texto} Crea tu contraseña en los próximos 7 días.`,
+      marca,
     },
     deps,
   );

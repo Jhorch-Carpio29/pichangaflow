@@ -1,9 +1,12 @@
-import type { EstadoEmpresa } from "@pichangaflow/shared";
+import type { EstadoEmpresa, PerfilComplejo } from "@pichangaflow/shared";
 import type { Dependencias } from "../../../apps/api/src/application/dependencias";
 import type { Correo, EnlaceGuardado } from "../../../apps/api/src/application/puertos/acceso";
+import type { CambioAuditado, FotoGuardada, RepositorioComplejo } from "../../../apps/api/src/application/puertos/complejo";
 import type { Membresia, Usuario } from "../../../apps/api/src/domain/acceso/reglas";
 import type { Empresa } from "../../../apps/api/src/domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
+import { AlmacenEnMemoria } from "../../../apps/api/src/infrastructure/archivos/almacen-r2";
+import { CacheEnMemoria } from "../../../apps/api/src/infrastructure/cache/cache-kv";
 
 const PLAN_ID = "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11";
 
@@ -24,6 +27,39 @@ export function usuarioDePrueba(correo: string, datos: Partial<Usuario> = {}): U
 
 type Opciones = { usuarios?: Usuario[]; falloBase?: boolean };
 
+/** La base de una empresa en memoria: perfil, fotos y auditoría. */
+export function complejoEnMemoria(nombre: string) {
+  const datos = {
+    perfil: { nombre, descripcion: null, direccion: null, latitud: null, longitud: null, telefono: null, whatsapp: null, horarioAtencion: null, servicios: [] } as PerfilComplejo,
+    fotos: [] as FotoGuardada[],
+    auditoria: [] as CambioAuditado[],
+  };
+
+  const repositorio: RepositorioComplejo = {
+    obtenerPerfil: async () => ({ ...datos.perfil }),
+    guardarPerfil: async (perfil) => {
+      datos.perfil = { ...perfil };
+    },
+    listarFotos: async () => [...datos.fotos].sort((a, b) => a.orden - b.orden),
+    agregarFoto: async (clave) => {
+      const foto = { id: crypto.randomUUID(), clave, orden: datos.fotos.length + 1 };
+      datos.fotos.push(foto);
+      return foto;
+    },
+    quitarFoto: async (id) => {
+      const indice = datos.fotos.findIndex((foto) => foto.id === id);
+      if (indice < 0) return null;
+      return datos.fotos.splice(indice, 1)[0]?.clave ?? null;
+    },
+    ordenarFotos: async (ids) => {
+      for (const foto of datos.fotos) foto.orden = ids.indexOf(foto.id) + 1;
+    },
+    auditar: async (cambio) => void datos.auditoria.push(cambio),
+  };
+
+  return { datos, repositorio };
+}
+
 /** Dependencias en memoria para probar reglas y rutas sin red ni base de datos. */
 export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }: Opciones = {}) {
   const usuarios = [...iniciales];
@@ -35,6 +71,13 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   const auditoria: { accion: string }[] = [];
   const correos: Correo[] = [];
   const estado = { falloBase, basesPreparadas: [] as string[], cerrada: false, siguienteToken: 1 };
+  const complejos = new Map<string, ReturnType<typeof complejoEnMemoria>>();
+  const archivos = new AlmacenEnMemoria();
+  const cachePublica = new CacheEnMemoria();
+  const complejoDe = (empresa: Empresa) => {
+    if (!complejos.has(empresa.id)) complejos.set(empresa.id, complejoEnMemoria(empresa.nombre));
+    return complejos.get(empresa.id) as ReturnType<typeof complejoEnMemoria>;
+  };
 
   const clave = (usuarioId: string, empresaId: string) => `${usuarioId}|${empresaId}`;
   const buscarUsuario = (id: string) => usuarios.find((usuario) => usuario.id === id) ?? null;
@@ -135,10 +178,11 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
         if (lista.some((empresa) => empresa.ruc === datos.ruc)) {
           throw new ErrorDeNegocio("ruc_duplicado", "Ya existe una empresa con ese RUC.");
         }
-        return guardarEmpresa({ ...datos, id: crypto.randomUUID(), estado: "preparando", plan: "Básico", creadoEn: new Date("2026-11-05T15:00:00.000Z") });
+        return guardarEmpresa({ ...datos, id: crypto.randomUUID(), estado: "preparando", plan: "Básico", logoClave: null, creadoEn: new Date("2026-11-05T15:00:00.000Z") });
       },
       actualizar: async (id, cambios) => guardarEmpresa({ ...(empresas.get(id) as Empresa), ...cambios } as Empresa),
       cambiarEstado: async (id, nuevo: EstadoEmpresa) => guardarEmpresa({ ...(empresas.get(id) as Empresa), estado: nuevo }),
+      actualizarMarca: async (id, cambios) => guardarEmpresa({ ...(empresas.get(id) as Empresa), ...cambios }),
     },
     planes: { listar: async () => [{ id: PLAN_ID, nombre: "Básico" }] },
     aprovisionador: {
@@ -148,6 +192,9 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
       },
     },
     auditoria: { registrar: async ({ accion }) => void auditoria.push({ accion }) },
+    complejoDe: (empresa) => complejoDe(empresa).repositorio,
+    archivos,
+    cachePublica,
     cerrar: async () => {
       estado.cerrada = true;
     },
@@ -162,7 +209,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

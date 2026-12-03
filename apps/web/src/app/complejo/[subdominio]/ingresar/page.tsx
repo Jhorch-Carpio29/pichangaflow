@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { FormularioIngreso } from "@/modulos/acceso/formulario-ingreso";
-import { PantallaAcceso } from "@/modulos/acceso/pantalla-acceso";
+import { AccesoDelComplejo } from "@/modulos/complejo/acceso-del-complejo";
 
 export const metadata: Metadata = { title: "Ingresar" };
 
-export default function PaginaIngreso() {
+export default function Pagina() {
   return (
-    <PantallaAcceso titulo="Ingresa a tu cuenta" descripcion="Para el personal del complejo y para jugadores.">
+    <AccesoDelComplejo titulo="Ingresa a tu cuenta" descripcion="Bienvenido a {complejo}.">
       <FormularioIngreso conRegistro />
-    </PantallaAcceso>
+    </AccesoDelComplejo>
   );
 }

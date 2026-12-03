@@ -14,10 +14,10 @@ export function textoPlano({ texto, enlace }: Correo): string {
 }
 
 /** Correo con la marca: tablas y estilos en línea, porque así lo exigen los clientes de correo. */
-export function htmlConMarca({ asunto, texto, enlace }: Correo): string {
+export function htmlConMarca({ asunto, texto, enlace, textoBoton = "Continuar" }: Correo): string {
   const boton = enlace
     ? `<tr><td style="padding:8px 32px 32px">
-         <a href="${escapar(enlace)}" style="display:inline-block;background:${COLOR_MARCA};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:8px">Continuar</a>
+         <a href="${escapar(enlace)}" style="display:inline-block;background:${COLOR_MARCA};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:8px">${escapar(textoBoton)}</a>
          <p style="margin:16px 0 0;font-size:12px;color:${COLOR_SUAVE}">Si el botón no funciona, copia este enlace:<br>${escapar(enlace)}</p>
        </td></tr>`
     : "";

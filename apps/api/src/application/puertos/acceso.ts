@@ -69,7 +69,14 @@ export interface GeneradorTokens {
   huella(token: string): Promise<string>;
 }
 
-export type Correo = { para: string; asunto: string; texto: string; enlace?: string };
+export type Correo = {
+  para: string;
+  asunto: string;
+  texto: string;
+  enlace?: string;
+  /** Lo que dice el botón del enlace, por ejemplo "Crear mi contraseña". */
+  textoBoton?: string;
+};
 
 export interface EnviadorCorreos {
   enviar(correo: Correo): Promise<void>;

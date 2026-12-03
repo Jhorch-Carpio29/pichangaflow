@@ -27,7 +27,13 @@ async function avisarRol(usuario: Usuario, rol: RolPersonal, empresa: Empresa, d
   const texto = `Te agregaron como ${NOMBRE_ROL[rol]} en ${empresa.nombre}.`;
 
   if (usuario.hashClave) {
-    await deps.correo.enviar({ para: usuario.correo, asunto: `Ahora eres parte de ${empresa.nombre}`, texto, enlace: `${direccion}/ingresar` });
+    await deps.correo.enviar({
+      para: usuario.correo,
+      asunto: `Ahora eres parte de ${empresa.nombre}`,
+      texto: `${texto} Ingresa con tu correo y tu contraseña de siempre. Si no la recuerdas, usa la opción "¿Olvidaste tu contraseña?".`,
+      enlace: `${direccion}/ingresar?bienvenida=equipo`,
+      textoBoton: "Ingresar",
+    });
     return;
   }
 

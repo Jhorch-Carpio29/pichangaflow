@@ -29,6 +29,7 @@ describe("invitar personal", () => {
 
     expect(await listarPersonal(empresa, deps)).toMatchObject([{ correo: CAJERO.correo, rol: "cajero", activa: true, cuentaActivada: false }]);
     expect(correos.at(-1)?.enlace).toMatch(/^http:\/\/canchas\.localhost:3000\/enlace\?token=/);
+    expect(correos.at(-1)?.textoBoton).toBe("Crear mi contraseña");
   });
 
   it("con la invitación crea su contraseña e ingresa como cajero", async () => {
@@ -56,7 +57,7 @@ describe("invitar personal", () => {
 
     await invitarPersonal(CAJERO, empresa, direccionDe, deps);
 
-    expect(correos.at(-1)?.enlace).toBe("http://canchas.localhost:3000/ingresar");
+    expect(correos.at(-1)).toMatchObject({ enlace: "http://canchas.localhost:3000/ingresar?bienvenida=equipo", textoBoton: "Ingresar" });
     expect(usuarios.at(-1)?.hashClave).toBe("hash:suya");
   });
 });

@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { FormularioRegistro } from "@/modulos/acceso/formulario-registro";
-import { PantallaAcceso } from "@/modulos/acceso/pantalla-acceso";
+import { AccesoDelComplejo } from "@/modulos/complejo/acceso-del-complejo";
 
 export const metadata: Metadata = { title: "Crear cuenta" };
 
-export default function PaginaRegistro() {
+export default function Pagina() {
   return (
-    <PantallaAcceso titulo="Crea tu cuenta" descripcion="Una sola cuenta te sirve en todos los complejos." frase="Reserva tu cancha en segundos">
+    <AccesoDelComplejo titulo="Crea tu cuenta" descripcion="Reserva en {complejo}. Tu cuenta también sirve en otros complejos de PichangaFlow." frase="Reserva tu cancha en segundos">
       <FormularioRegistro />
-    </PantallaAcceso>
+    </AccesoDelComplejo>
   );
 }

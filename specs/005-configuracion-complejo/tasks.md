@@ -64,11 +64,11 @@
 
 **Prueba independiente**: cerrar un feriado y bloquear una cancha dos horas; esos turnos salen cerrados o bloqueados.
 
-- [ ] T036 [P] [US4] Pruebas de la carga de feriados (sin duplicar, reintento ante fallo) y de bloqueos en `tests/pruebas-unitarias/api/calendario.test.ts`
-- [ ] T037 [P] [US4] Crear el adaptador de Nager.Date con `pedirPorRed` en `apps/api/src/infrastructure/feriados/nager-date.ts`
-- [ ] T038 [US4] Crear los casos de uso de feriados, cierres propios, bloqueos y la carga anual en `apps/api/src/application/casos-de-uso/complejo/calendario.ts`
-- [ ] T039 [US4] Crear la tarea programada en `apps/api/src/interface/programadas.ts`, exportarla en `apps/api/src/index.ts` y las rutas en `apps/api/src/interface/http/rutas/calendario.ts`
-- [ ] T040 [US4] Crear la pantalla de calendario con feriados, cierres y bloqueos en `apps/web/src/modulos/complejo/calendario/` y `apps/web/src/app/complejo/[subdominio]/panel/calendario/page.tsx`
+- [X] T036 [P] [US4] Pruebas de la carga de feriados (sin duplicar, reintento ante fallo) y de bloqueos en `tests/pruebas-unitarias/api/calendario.test.ts`
+- [X] T037 [P] [US4] Crear el adaptador de Nager.Date con `pedirPorRed` en `apps/api/src/infrastructure/feriados/nager-date.ts`
+- [X] T038 [US4] Crear los casos de uso de feriados, cierres propios, bloqueos y la carga anual en `apps/api/src/application/casos-de-uso/complejo/calendario.ts`
+- [X] T039 [US4] Crear la tarea programada en `apps/api/src/interface/programadas.ts`, exportarla en `apps/api/src/index.ts` y las rutas en `apps/api/src/interface/http/rutas/calendario.ts`
+- [X] T040 [US4] Crear la pantalla de calendario con feriados, cierres y bloqueos en `apps/web/src/modulos/complejo/calendario/` y `apps/web/src/app/complejo/[subdominio]/panel/calendario/page.tsx`
 
 ## Phase 7: User Story 5 - Políticas y medios de pago (P2)
 

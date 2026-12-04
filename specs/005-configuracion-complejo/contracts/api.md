@@ -47,12 +47,12 @@ El horario vive en `/api/horario` y no en `/api/complejo/*`, porque todo el pers
 
 | Ruta | Quién | Éxito | Errores |
 |---|---|---|---|
-| `GET /api/calendario?anio=` | AE, CJ, GA | 200 con feriados (y si abren) y cierres propios | — |
-| `PUT /api/feriados/:fecha` | AE | 200 con `{ abre }` | 404 si no es feriado |
-| `POST /api/cierres` | AE | 201 con `{ fecha, motivo }` | 409 ya existe |
+| `GET /api/calendario?anio=` | AE, CJ, GA | 200 con `{ anio, feriados[], cierres[] }`; si faltan los feriados del año actual o del siguiente, los carga en ese momento | 422 |
+| `PUT /api/feriados/:fecha` | AE | 204 (cuerpo `{ abre }`) | 404 si no es feriado |
+| `POST /api/cierres` | AE | 201 (cuerpo `{ fecha, motivo }`) | 409 ya existe · 422 en el pasado |
 | `DELETE /api/cierres/:fecha` | AE | 204 | 404 |
-| `GET /api/bloqueos?desde=&hasta=` | AE, CJ, GA | 200 | — |
-| `POST /api/bloqueos` | AE | 201 | 422 rango inválido |
+| `GET /api/bloqueos?desde=&hasta=` | AE, CJ, GA | 200 con los bloqueos que tocan el rango (fechas con su desfase) | 422 |
+| `POST /api/bloqueos` | AE | 201 con el bloqueo (cuerpo `{ canchaId \| null, inicio, fin, motivo }`) | 422 rango inválido o pasado · 404 cancha |
 | `DELETE /api/bloqueos/:id` | AE | 204 | 404 |
 
 ## Políticas y medios de pago

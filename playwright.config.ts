@@ -17,7 +17,9 @@ export default defineConfig({
   webServer: {
     command: `npm run dev -w @pichangaflow/web -- --port ${puerto}`,
     url: `http://localhost:${puerto}`,
-    reuseExistingServer: !process.env.CI,
+    // Por defecto Playwright levanta su propio servidor y lo apaga al terminar: así nunca usa uno
+    // viejo o colgado. Solo reutiliza uno si se indica su puerto con PUERTO_E2E (ver tests/README.md).
+    reuseExistingServer: !process.env.CI && Boolean(process.env.PUERTO_E2E),
     timeout: 120_000,
   },
 });

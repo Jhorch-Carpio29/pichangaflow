@@ -14,6 +14,7 @@ import { CacheEnMemoria, CacheKV } from "./cache/cache-kv";
 import type { Configuracion } from "./config/entorno";
 import { CorreoConsola } from "./correo/correo-consola";
 import { CorreoResend } from "./correo/correo-resend";
+import { FeriadosNagerDate } from "./feriados/nager-date";
 import { HashPbkdf2 } from "./seguridad/hash-pbkdf2";
 import { TokensSeguros } from "./seguridad/tokens";
 import { TurnstileCloudflare, VerificacionDesactivada } from "./seguridad/turnstile";
@@ -44,6 +45,7 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     horarioDe: (empresa) => new HorarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     calendarioDe: (empresa) => new CalendarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     feriados: new FeriadosPostgres(db),
+    fuenteFeriados: new FeriadosNagerDate(),
     archivos: cubeta ? new AlmacenR2(cubeta) : new AlmacenEnMemoria(),
     cachePublica: espacioKV ? new CacheKV(espacioKV) : new CacheEnMemoria(),
     cerrar: async () => {

@@ -64,6 +64,15 @@ export interface RepositorioCalendario {
   diasEspecialesEntre(desde: string, hasta: string): Promise<DiaEspecial[]>;
   /** Bloqueos que tocan el rango [desde, hasta). */
   bloqueosEntre(desde: Date, hasta: Date): Promise<BloqueoGuardado[]>;
+  /** Cerrado: guarda el feriado como cerrado. Abierto: borra esa marca. */
+  marcarFeriado(fecha: string, abre: boolean): Promise<void>;
+  /** Lanza `ErrorDeNegocio` con `accion_no_permitida` si ese día ya está cerrado. */
+  agregarCierre(fecha: string, motivo: string): Promise<void>;
+  /** Devuelve `false` si no había un cierre propio en esa fecha. */
+  quitarCierre(fecha: string): Promise<boolean>;
+  crearBloqueo(bloqueo: Omit<BloqueoGuardado, "id"> & { creadoPor: string }): Promise<BloqueoGuardado>;
+  /** Devuelve `false` si el bloqueo no existía. */
+  quitarBloqueo(id: string): Promise<boolean>;
 }
 
 export type FeriadoNacional = { fecha: string; nombre: string };
@@ -72,6 +81,13 @@ export type FeriadoNacional = { fecha: string; nombre: string };
 export interface RepositorioFeriados {
   /** Fechas "AAAA-MM-DD", ambas incluidas. */
   entre(desde: string, hasta: string): Promise<FeriadoNacional[]>;
+  /** Guarda sin duplicar. Devuelve cuántos eran nuevos. */
+  guardar(feriados: readonly FeriadoNacional[]): Promise<number>;
+}
+
+/** De dónde salen los feriados del Perú (Nager.Date). */
+export interface FuenteFeriados {
+  delAnio(anio: number): Promise<FeriadoNacional[]>;
 }
 
 export type ArchivoGuardado = {

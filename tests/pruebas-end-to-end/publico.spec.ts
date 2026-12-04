@@ -55,6 +55,23 @@ async function comoVisitante(page: Page) {
   await page.route("**/api/archivos/**", (ruta) => ruta.fulfill({ body: PNG, contentType: "image/png" }));
   await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#0b5cad", logoUrl: null } }));
   await page.route("**/api/publico/complejo", (ruta) => ruta.fulfill({ json: PUBLICO }));
+  await page.route("**/api/publico/disponibilidad?**", (ruta) =>
+    ruta.fulfill({
+      json: {
+        fecha: "2030-01-07",
+        cerrado: false,
+        motivo: null,
+        feriado: null,
+        turnos: PUBLICO.canchas.map((cancha) => ({ canchaId: cancha.id, inicio: "2030-01-07T19:00:00-05:00", fin: "2030-01-07T20:00:00-05:00", precio: 9000, estado: "disponible", motivo: null })),
+        seVendeEnLinea: true,
+        whatsapp: "987654321",
+        separableDesde: "2030-01-06T15:00:00.000Z",
+        separableHasta: "2030-02-06T15:00:00.000Z",
+      },
+    }),
+  );
+  // Sin back en las pruebas: la conexión en vivo se acepta y no envía nada.
+  await page.routeWebSocket(/\/api\/en-vivo/, () => {});
 }
 
 test.describe("Página pública del complejo", () => {
@@ -69,8 +86,8 @@ test.describe("Página pública del complejo", () => {
     await expect(page.getByText("S/ 60.00").first()).toBeVisible();
     await expect(page.getByText("Precio por confirmar")).toBeVisible();
     await expect(page.getByText("En mantenimiento")).toBeVisible();
-    await expect(page.getByRole("group", { name: "Plano de Canchas Lima" }).getByRole("img")).toHaveCount(3);
-    await expect(page.getByText("Cerrado")).toBeVisible();
+    await expect(page.getByRole("group", { name: "Mapa de canchas a las 19:00" }).getByRole("img")).toHaveCount(3);
+    await expect(page.getByText("Cerrado", { exact: true })).toBeVisible();
 
     await sinErroresDeAccesibilidad(page);
   });

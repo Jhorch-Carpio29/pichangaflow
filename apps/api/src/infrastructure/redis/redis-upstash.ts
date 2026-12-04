@@ -1,0 +1,84 @@
+import { Redis } from "@upstash/redis/cloudflare";
+import type { CacheDisponibilidad, CandadoHorarios } from "../../application/puertos/reservas";
+
+/** La disponibilidad pública se guarda solo 2 segundos: protege la base en horas punta sin mostrar datos viejos. */
+const SEGUNDOS_DISPONIBILIDAD = 2;
+
+export function abrirRedis(url: string, token: string): Redis {
+  return new Redis({ url, token, retry: false });
+}
+
+/**
+ * Primer candado contra la sobreventa: `SET NX` con vencimiento. Si Redis no responde, deja pasar:
+ * la restricción EXCLUDE de PostgreSQL sigue impidiendo reservas cruzadas (RNF-DIS-03).
+ */
+export class CandadoRedis implements CandadoHorarios {
+  constructor(private readonly redis: Redis) {}
+
+  async tomar(clave: string, duenio: string, segundos: number): Promise<boolean> {
+    try {
+      return (await this.redis.set(clave, duenio, { nx: true, ex: segundos })) === "OK";
+    } catch (error) {
+      console.error("Redis no respondió al tomar un candado; decide la base", error);
+      return true;
+    }
+  }
+
+  async soltar(clave: string, duenio: string): Promise<void> {
+    try {
+      if ((await this.redis.get<string>(clave)) === duenio) await this.redis.del(clave);
+    } catch (error) {
+      console.error("Redis no respondió al soltar un candado; vencerá solo", error);
+    }
+  }
+}
+
+const claveDe = (empresaId: string, fecha: string) => `disponibilidad:${empresaId}:${fecha}`;
+
+export class CacheDisponibilidadRedis implements CacheDisponibilidad {
+  constructor(private readonly redis: Redis) {}
+
+  async leer(empresaId: string, fecha: string): Promise<unknown> {
+    try {
+      return await this.redis.get(claveDe(empresaId, fecha));
+    } catch {
+      return null;
+    }
+  }
+
+  async guardar(empresaId: string, fecha: string, valor: unknown): Promise<void> {
+    try {
+      await this.redis.set(claveDe(empresaId, fecha), valor, { ex: SEGUNDOS_DISPONIBILIDAD });
+    } catch {
+      // Sin caché, la siguiente visita lee de la base.
+    }
+  }
+
+  async olvidar(empresaId: string, fechas: readonly string[]): Promise<void> {
+    if (fechas.length === 0) return;
+    try {
+      await this.redis.del(...fechas.map((fecha) => claveDe(empresaId, fecha)));
+    } catch {
+      // La caché vence sola en 2 segundos.
+    }
+  }
+}
+
+/** Sin Redis (local o pruebas): no hay candado rápido ni caché; la base decide y responde. */
+export class SinCandado implements CandadoHorarios {
+  async tomar(): Promise<boolean> {
+    return true;
+  }
+
+  async soltar(): Promise<void> {}
+}
+
+export class SinCacheDisponibilidad implements CacheDisponibilidad {
+  async leer(): Promise<unknown> {
+    return null;
+  }
+
+  async guardar(): Promise<void> {}
+
+  async olvidar(): Promise<void> {}
+}

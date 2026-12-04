@@ -20,6 +20,7 @@ export type CodigoError =
   | "subdominio_duplicado"
   | "tipo_no_permitido"
   | "transicion_invalida"
+  | "turno_ocupado"
   | "verificacion_fallida";
 
 /** Error previsto por las reglas del negocio. Su mensaje se puede mostrar al usuario. */

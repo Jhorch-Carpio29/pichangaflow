@@ -94,7 +94,7 @@
 - [X] T050 Pruebas end-to-end con axe en computadora y celular en `tests/pruebas-end-to-end/complejo.spec.ts`
 - [X] T051 [MANUAL] Cloudflare: crear el bucket R2 `pichangaflow-archivos` y el espacio KV `pichangaflow-config`, y anotar el id del KV en `apps/api/wrangler.jsonc`, según `infra/README.md`
 - [X] T052 Documentar el paso manual en `infra/README.md` y revisar cada escenario de `specs/005-configuracion-complejo/quickstart.md`
-- [ ] T053 Publicar y probar en `pichangaflow.online`
+- [X] T053 Publicar y probar en `pichangaflow.online`
 
 ## Dependencies
 

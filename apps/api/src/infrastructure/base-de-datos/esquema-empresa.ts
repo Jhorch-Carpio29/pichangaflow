@@ -128,3 +128,52 @@ export const auditoria = pgTable("auditoria", {
   antes: jsonb("antes"),
   despues: jsonb("despues"),
 });
+
+export const reserva = pgTable("reserva", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  canchaId: uuid("cancha_id").notNull(),
+  rango: rangoHorario("rango").notNull(),
+  turnos: integer("turnos").notNull(),
+  monto: integer("monto").notNull(),
+  estado: text("estado", { enum: ["separada", "por_verificar", "pagada", "vencida", "cancelada"] }).notNull(),
+  venceEn: timestamp("vence_en", { withTimezone: true }),
+  usuarioId: uuid("usuario_id").notNull(),
+  clienteNombre: text("cliente_nombre").notNull(),
+  clienteCorreo: text("cliente_correo").notNull(),
+  clienteCelular: text("cliente_celular"),
+  motivo: text("motivo"),
+  reprogramadaDesde: rangoHorario("reprogramada_desde"),
+  diferenciaPorCobrar: integer("diferencia_por_cobrar").notNull(),
+  origen: text("origen", { enum: ["web", "mostrador", "evento"] }).notNull(),
+  creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const pago = pgTable("pago", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reservaId: uuid("reserva_id").notNull(),
+  medio: text("medio", { enum: ["yape", "plin", "efectivo", "culqi"] }).notNull(),
+  monto: integer("monto").notNull(),
+  capturaClave: text("captura_clave"),
+  numeroOperacion: text("numero_operacion"),
+  estado: text("estado", { enum: ["por_verificar", "confirmado", "rechazado"] }).notNull(),
+  verificadoPor: uuid("verificado_por"),
+  verificadoEn: timestamp("verificado_en", { withTimezone: true }),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const devolucion = pgTable("devolucion", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  reservaId: uuid("reserva_id").notNull(),
+  monto: integer("monto").notNull(),
+  estado: text("estado", { enum: ["pendiente", "hecha"] }).notNull(),
+  motivo: text("motivo"),
+});
+
+export const reservaHistorial = pgTable("reserva_historial", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  reservaId: uuid("reserva_id").notNull(),
+  de: text("de"),
+  a: text("a").notNull(),
+  usuarioId: uuid("usuario_id"),
+  motivo: text("motivo"),
+});

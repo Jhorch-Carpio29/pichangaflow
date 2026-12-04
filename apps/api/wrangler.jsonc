@@ -11,12 +11,16 @@
   // Imágenes (logos, fotos y QR) y la copia pública de cada complejo. En local, `wrangler dev` los simula.
   "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "pichangaflow-archivos" }],
   "kv_namespaces": [{ "binding": "CONFIG", "id": "pichangaflow-config-local" }],
-  // Carga diaria de feriados del Perú, 06:00 de Lima (11:00 UTC).
-  "triggers": { "crons": ["0 11 * * *"] },
+  // Feriados del Perú cada día a las 06:00 de Lima (11:00 UTC) y vencimiento de separaciones cada minuto.
+  "triggers": { "crons": ["0 11 * * *", "* * * * *"] },
+  // Una sala en vivo por empresa (WebSocket con hibernación).
+  "durable_objects": { "bindings": [{ "name": "SALA_EMPRESA", "class_name": "SalaEmpresa" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SalaEmpresa"] }],
 
   "env": {
     // Se publica con `npm run desplegar -w @pichangaflow/api` (wrangler deploy --env production).
-    // Secretos que se cargan aparte: DATABASE_URL, RESEND_API_KEY y TURNSTILE_SECRET_KEY.
+    // Secretos que se cargan aparte: DATABASE_URL, RESEND_API_KEY, TURNSTILE_SECRET_KEY,
+    // UPSTASH_REDIS_REST_URL y UPSTASH_REDIS_REST_TOKEN.
     "production": {
       "name": "pichangaflow-api",
       "routes": [
@@ -33,7 +37,9 @@
       "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "pichangaflow-archivos" }],
       // Espacio KV "pichangaflow-config" y bucket R2 "pichangaflow-archivos" (infra/README.md, paso 11).
       "kv_namespaces": [{ "binding": "CONFIG", "id": "d2b8204b37694d23afaaeafb979c6672" }],
-      "triggers": { "crons": ["0 11 * * *"] },
+      "triggers": { "crons": ["0 11 * * *", "* * * * *"] },
+      "durable_objects": { "bindings": [{ "name": "SALA_EMPRESA", "class_name": "SalaEmpresa" }] },
+      "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SalaEmpresa"] }],
       "vars": {
         "CORREO_REMITENTE": "PichangaFlow <no-responder@pichangaflow.online>"
       }

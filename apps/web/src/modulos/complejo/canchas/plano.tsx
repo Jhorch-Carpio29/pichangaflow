@@ -4,7 +4,15 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { EstadoCancha, Posicion } from "@pichangaflow/shared";
 import { cn } from "@/lib/cn";
 
-export type CanchaEnPlano = { id: string; nombre: string; estado: EstadoCancha; plano: Posicion };
+export type CanchaEnPlano = {
+  id: string;
+  nombre: string;
+  estado: EstadoCancha;
+  plano: Posicion;
+  /** Opcional: color propio (por ejemplo, el estado del turno en el mapa en vivo) y su descripción. */
+  color?: string;
+  detalle?: string;
+};
 
 type PlanoProps = {
   canchas: readonly CanchaEnPlano[];
@@ -69,13 +77,13 @@ function NombreCancha({ nombre, giro }: { nombre: string; giro: Posicion["giro"]
 }
 
 /** Dibujo de una cancha: el campo con su línea central, el círculo y las áreas. */
-function DibujoCancha({ estado }: { estado: EstadoCancha }) {
+function DibujoCancha({ estado, color }: { estado: EstadoCancha; color?: string }) {
   const { largo, ancho } = CANCHA;
   const lineas = { fill: "none", stroke: "rgb(255 255 255 / 0.75)", strokeWidth: 0.6 };
 
   return (
     <>
-      <rect x={-largo / 2} y={-ancho / 2} width={largo} height={ancho} rx={1.6} fill={COLORES[estado]} />
+      <rect x={-largo / 2} y={-ancho / 2} width={largo} height={ancho} rx={1.6} fill={color ?? COLORES[estado]} />
       {estado === "mantenimiento" && <rect x={-largo / 2} y={-ancho / 2} width={largo} height={ancho} rx={1.6} fill="url(#plano-rayas)" />}
       <rect x={-largo / 2 + 1.5} y={-ancho / 2 + 1.5} width={largo - 3} height={ancho - 3} rx={0.6} {...lineas} />
       <line x1={0} y1={-ancho / 2 + 1.5} x2={0} y2={ancho / 2 - 1.5} {...lineas} />
@@ -174,14 +182,14 @@ export function Plano({ canchas, alMover, etiqueta = "Plano del complejo", class
             aria-label={
               editable
                 ? `${cancha.nombre}, ${NOMBRE_ESTADO[cancha.estado]}. Arrástrala, o usa las flechas para moverla y la tecla R para girarla.`
-                : `${cancha.nombre}, ${NOMBRE_ESTADO[cancha.estado]}`
+                : `${cancha.nombre}, ${cancha.detalle ?? NOMBRE_ESTADO[cancha.estado]}`
             }
             onPointerDown={(evento) => alPresionar(cancha, evento)}
             onKeyDown={editable ? (evento) => alTeclear(cancha, evento) : undefined}
             className={cn("group outline-none", editable && (enArrastre ? "cursor-grabbing" : "cursor-grab"))}
           >
             <g transform={`rotate(${giro})`} className={cn("transition-opacity", enArrastre && "opacity-85")}>
-              <DibujoCancha estado={cancha.estado} />
+              <DibujoCancha estado={cancha.estado} color={cancha.color} />
               {/* Contorno de foco: visible al usar el teclado. */}
               <rect
                 x={-CANCHA.largo / 2 - 1.2}

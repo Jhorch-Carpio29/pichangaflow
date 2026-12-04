@@ -188,4 +188,96 @@ export const MIGRACIONES_EMPRESA: readonly Migracion[] = [
       alter default privileges in schema public grant usage on sequences to pf_empresa;
     `,
   },
+  {
+    version: 3,
+    nombre: "reservas_y_pagos",
+    sql: `
+      -- Permite combinar "misma cancha" (=) con "rangos que se cruzan" (&&) en un solo EXCLUDE.
+      create extension if not exists btree_gist;
+
+      create table reserva (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        cancha_id uuid not null references cancha (id),
+        rango tstzrange not null check (not isempty(rango)),
+        turnos integer not null check (turnos between 1 and 4),
+        monto integer not null check (monto >= 0),
+        estado text not null check (estado in ('separada', 'por_verificar', 'pagada', 'vencida', 'cancelada')),
+        vence_en timestamptz,
+        usuario_id uuid not null,
+        cliente_nombre text not null,
+        cliente_correo text not null,
+        cliente_celular text,
+        motivo text,
+        reprogramada_desde tstzrange,
+        diferencia_por_cobrar integer not null default 0 check (diferencia_por_cobrar >= 0),
+        origen text not null default 'web' check (origen in ('web', 'mostrador', 'evento')),
+        creada_en timestamptz not null default now(),
+        -- Principio V: nunca dos reservas activas que se crucen en la misma cancha.
+        constraint reserva_sin_cruces exclude using gist (cancha_id with =, rango with &&)
+          where (estado in ('separada', 'por_verificar', 'pagada'))
+      );
+      create index reserva_usuario on reserva (usuario_id);
+      create index reserva_estado on reserva (estado, vence_en);
+
+      create table pago (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        reserva_id uuid not null references reserva (id),
+        medio text not null check (medio in ('yape', 'plin', 'efectivo', 'culqi')),
+        monto integer not null check (monto >= 0),
+        captura_clave text,
+        numero_operacion text,
+        estado text not null check (estado in ('por_verificar', 'confirmado', 'rechazado')),
+        verificado_por uuid,
+        verificado_en timestamptz,
+        creado_en timestamptz not null default now()
+      );
+      create index pago_reserva on pago (reserva_id);
+
+      create table devolucion (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        reserva_id uuid not null references reserva (id),
+        monto integer not null check (monto > 0),
+        estado text not null default 'pendiente' check (estado in ('pendiente', 'hecha')),
+        motivo text,
+        creada_en timestamptz not null default now()
+      );
+
+      create table reserva_historial (
+        id bigint generated always as identity primary key,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        reserva_id uuid not null references reserva (id),
+        de text,
+        a text not null,
+        usuario_id uuid,
+        motivo text,
+        creado_en timestamptz not null default now()
+      );
+
+      create trigger historial_solo_insercion
+        before update or delete on reserva_historial
+        for each row execute function impedir_cambios_auditoria();
+
+      do $$
+      declare
+        tabla text;
+      begin
+        foreach tabla in array array['reserva', 'pago', 'devolucion', 'reserva_historial']
+        loop
+          execute format('alter table %I enable row level security', tabla);
+          execute format('alter table %I force row level security', tabla);
+          execute format(
+            'create policy aislamiento_empresa on %I using (empresa_id = empresa_de_la_conexion()) with check (empresa_id = empresa_de_la_conexion())',
+            tabla
+          );
+        end loop;
+      end;
+      $$;
+
+      grant select, insert, update, delete on reserva, pago, devolucion, reserva_historial to pf_empresa;
+      grant usage on all sequences in schema public to pf_empresa;
+    `,
+  },
 ];

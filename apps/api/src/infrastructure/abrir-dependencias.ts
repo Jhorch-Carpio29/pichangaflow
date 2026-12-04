@@ -9,12 +9,15 @@ import { CanchasPostgres } from "./base-de-datos/repositorio-canchas";
 import { ComplejoPostgres } from "./base-de-datos/repositorio-complejo";
 import { HorarioPostgres } from "./base-de-datos/repositorio-horario";
 import { PoliticasPostgres } from "./base-de-datos/repositorio-politicas";
+import { ReservasPostgres } from "./base-de-datos/repositorio-reservas";
 import { EnlacesPostgres, IntentosPostgres, MembresiasPostgres, SesionesPostgres, UsuariosPostgres } from "./base-de-datos/repositorios-acceso";
 import { AuditoriaPostgres, EmpresasPostgres, PlanesPostgres } from "./base-de-datos/repositorios-empresas";
 import { CacheEnMemoria, CacheKV } from "./cache/cache-kv";
+import { abrirRedis, CacheDisponibilidadRedis, CandadoRedis, SinCacheDisponibilidad, SinCandado } from "./redis/redis-upstash";
 import type { Configuracion } from "./config/entorno";
 import { CorreoConsola } from "./correo/correo-consola";
 import { CorreoResend } from "./correo/correo-resend";
+import { SalaDurable, SalaEnMemoria } from "./en-vivo/sala-empresa";
 import { FeriadosNagerDate } from "./feriados/nager-date";
 import { HashPbkdf2 } from "./seguridad/hash-pbkdf2";
 import { TokensSeguros } from "./seguridad/tokens";
@@ -24,7 +27,8 @@ import { TurnstileCloudflare, VerificacionDesactivada } from "./seguridad/turnst
 export function abrirDependencias(configuracion: Configuracion): Dependencias {
   const sql = abrirConexion(configuracion.cadenaControl);
   const db = drizzle(sql);
-  const { resend, secretoTurnstile, cubeta, espacioKV } = configuracion;
+  const { resend, secretoTurnstile, cubeta, espacioKV, salas } = configuracion;
+  const redis = configuracion.redis ? abrirRedis(configuracion.redis.url, configuracion.redis.token) : null;
   const basesDeEmpresa = new ConexionesDeEmpresa(configuracion.cadenaDirecta);
 
   return {
@@ -45,6 +49,10 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     canchasDe: (empresa) => new CanchasPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     horarioDe: (empresa) => new HorarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     calendarioDe: (empresa) => new CalendarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    reservasDe: (empresa) => new ReservasPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    candado: redis ? new CandadoRedis(redis) : new SinCandado(),
+    cacheDisponibilidad: redis ? new CacheDisponibilidadRedis(redis) : new SinCacheDisponibilidad(),
+    sala: salas ? new SalaDurable(salas) : new SalaEnMemoria(),
     politicasDe: (empresa) => new PoliticasPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     feriados: new FeriadosPostgres(db),
     fuenteFeriados: new FeriadosNagerDate(),

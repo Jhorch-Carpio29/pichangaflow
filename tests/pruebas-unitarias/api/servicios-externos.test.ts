@@ -87,10 +87,11 @@ describe("configuración", () => {
     DATABASE_URL: "postgres://directa/pf_control",
     ARCHIVOS: { put: async () => null, get: async () => null, delete: async () => {} },
     CONFIG: { get: async () => null, put: async () => {}, delete: async () => {} },
+    SALA_EMPRESA: { idFromName: () => "sala", get: () => ({ fetch: async () => new Response(null) }) },
   };
 
   it("exige el bucket de archivos y el espacio KV también en local", () => {
-    expect(() => leerConfiguracion({ DATABASE_URL: BASE.DATABASE_URL, CONFIAR_HOST_REENVIADO: "si" })).toThrow("Falta configurar: ARCHIVOS, CONFIG");
+    expect(() => leerConfiguracion({ DATABASE_URL: BASE.DATABASE_URL, CONFIAR_HOST_REENVIADO: "si" })).toThrow("Falta configurar: ARCHIVOS, CONFIG, SALA_EMPRESA");
   });
 
   it("en local basta la conexión directa", () => {

@@ -22,6 +22,7 @@ import type {
   RepositorioPoliticas,
 } from "./puertos/complejo";
 import type { AprovisionadorBases, Auditoria, RepositorioEmpresas, RepositorioPlanes } from "./puertos/empresas";
+import type { CacheDisponibilidad, CandadoHorarios, RepositorioReservas, SalaEnVivo } from "./puertos/reservas";
 
 /** Todo lo que los casos de uso necesitan del exterior. */
 export type Dependencias = {
@@ -44,6 +45,10 @@ export type Dependencias = {
   horarioDe(empresa: Empresa): RepositorioHorario;
   calendarioDe(empresa: Empresa): RepositorioCalendario;
   politicasDe(empresa: Empresa): RepositorioPoliticas;
+  reservasDe(empresa: Empresa): RepositorioReservas;
+  candado: CandadoHorarios;
+  cacheDisponibilidad: CacheDisponibilidad;
+  sala: SalaEnVivo;
   /** Feriados nacionales, en la base de control. */
   feriados: RepositorioFeriados;
   fuenteFeriados: FuenteFeriados;

@@ -10,6 +10,7 @@ import { registrarRutasCalendario } from "./rutas/calendario";
 import { registrarRutasCanchas } from "./rutas/canchas";
 import { registrarRutasComplejo } from "./rutas/complejo";
 import { registrarRutaEmpresaActual } from "./rutas/empresa-actual";
+import { registrarRutaEnVivo } from "./rutas/en-vivo";
 import { registrarRutasHorario } from "./rutas/horario";
 import { registrarRutasEmpresas } from "./rutas/empresas";
 import { registrarRutasPersonal } from "./rutas/personal";
@@ -39,6 +40,7 @@ const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
   subdominio_duplicado: 409,
   tipo_no_permitido: 415,
   transicion_invalida: 409,
+  turno_ocupado: 409,
   verificacion_fallida: 403,
 };
 
@@ -56,7 +58,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
-  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/archivos/*"]) {
+  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/archivos/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
 
@@ -70,6 +72,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
   registrarRutasCalendario(app);
   registrarRutasPoliticas(app);
   registrarRutaPublico(app);
+  registrarRutaEnVivo(app);
   registrarRutaArchivos(app);
 
   app.doc31("/api/openapi.json", {

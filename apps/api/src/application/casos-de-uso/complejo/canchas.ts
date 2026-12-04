@@ -5,9 +5,9 @@ import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
 import type { CanchaGuardada } from "../../puertos/complejo";
-import { registrarCambio, type Contexto } from "./cambios";
+import { avisarDisponibilidad, registrarCambio, type Contexto } from "./cambios";
 
-type Deps = Pick<Dependencias, "canchasDe" | "complejoDe" | "archivos" | "cachePublica">;
+type Deps = Pick<Dependencias, "canchasDe" | "complejoDe" | "archivos" | "cachePublica" | "cacheDisponibilidad" | "sala">;
 
 const NO_ENCONTRADA = "No encontramos esa cancha.";
 
@@ -35,6 +35,7 @@ export async function crearCancha(datos: DatosCancha, contexto: Contexto, deps: 
 
   const creada = await repositorio.crear(datos, posicionInicial(canchas.length));
   await registrarCambio(contexto, "cancha.crear", { despues: datos }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps);
 
   return aCancha(creada);
 }
@@ -44,6 +45,7 @@ export async function editarCancha(id: string, datos: DatosCancha, contexto: Con
 
   await deps.canchasDe(contexto.empresa).editar(id, datos);
   await registrarCambio(contexto, "cancha.editar", { antes: { id, nombre, deporte, superficie, techada, capacidad }, despues: { id, ...datos } }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps);
 }
 
 /** Mantenimiento la deja en gris; desactivarla la saca del público y libera su cupo. */
@@ -60,6 +62,7 @@ export async function cambiarEstadoCancha(id: string, estado: EstadoCancha, cont
 
   await repositorio.cambiarEstado(id, estado);
   await registrarCambio(contexto, "cancha.estado", { antes: { id, estado: cancha.estado }, despues: { id, estado } }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps);
 }
 
 /** Guarda el plano entero. Solo acepta canchas de esta empresa. */
@@ -73,6 +76,7 @@ export async function guardarPlano(posiciones: readonly (Posicion & { id: string
 
   await repositorio.guardarPlano(posiciones);
   await registrarCambio(contexto, "cancha.plano", { despues: posiciones }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps);
 }
 
 export async function agregarFotoCancha(id: string, bytes: Uint8Array, contexto: Contexto, deps: Deps): Promise<{ id: string; url: string }> {

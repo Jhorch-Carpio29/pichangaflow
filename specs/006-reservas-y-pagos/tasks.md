@@ -63,7 +63,7 @@
 
 **Prueba independiente**: con dos pestañas abiertas, separar en una y verlo amarillo en la otra sin recargar.
 
-- [ ] T030 [US5] Publicar un aviso en vivo en cada cambio de estado (separar, captura, confirmar, rechazar, vencer, cancelar, reprogramar, bloquear) y recargar al recibirlo en las pantallas de disponibilidad, pago, mis reservas, pagos por verificar y agenda
+- [X] T030 [US5] Publicar un aviso en vivo en cada cambio de estado (separar, captura, confirmar, rechazar, vencer, cancelar, reprogramar, bloquear) y recargar al recibirlo en las pantallas de disponibilidad, pago, mis reservas, pagos por verificar y agenda
 
 ## Phase 8: Polish y despliegue
 

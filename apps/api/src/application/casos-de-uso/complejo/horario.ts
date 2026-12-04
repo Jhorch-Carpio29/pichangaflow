@@ -4,9 +4,11 @@ import { calcularTurnos, DESFASE_LIMA, sumarDias } from "../../../domain/complej
 import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
-import { registrarCambio, type Contexto } from "./cambios";
+import { avisarDisponibilidad, registrarCambio, type Contexto } from "./cambios";
 
 type Deps = Pick<Dependencias, "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe">;
+/** Los cambios además avisan en vivo al mapa. */
+type DepsCambio = Deps & Pick<Dependencias, "cacheDisponibilidad" | "sala">;
 
 const NO_ENCONTRADA = "No encontramos esa cancha.";
 
@@ -20,12 +22,13 @@ export function obtenerHorario(empresa: Empresa, deps: Pick<Deps, "horarioDe">):
   return deps.horarioDe(empresa).obtenerHorario();
 }
 
-export async function guardarHorario(horario: Horario, contexto: Contexto, deps: Deps): Promise<void> {
+export async function guardarHorario(horario: Horario, contexto: Contexto, deps: DepsCambio): Promise<void> {
   const repositorio = deps.horarioDe(contexto.empresa);
   const antes = await repositorio.obtenerHorario();
 
   await repositorio.guardarHorario(horario);
   await registrarCambio(contexto, "horario.editar", { antes, despues: horario }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps);
 }
 
 export async function obtenerTarifas(canchaId: string, empresa: Empresa, deps: Pick<Deps, "horarioDe" | "canchasDe">): Promise<TarifasCancha> {
@@ -34,7 +37,7 @@ export async function obtenerTarifas(canchaId: string, empresa: Empresa, deps: P
 }
 
 /** Reemplaza las franjas de una cancha. Rechaza franjas que se cruzan en un mismo día. */
-export async function guardarTarifas(canchaId: string, datos: TarifasCancha, contexto: Contexto, deps: Deps): Promise<void> {
+export async function guardarTarifas(canchaId: string, datos: TarifasCancha, contexto: Contexto, deps: DepsCambio): Promise<void> {
   validarTarifas(datos.tarifas);
   await exigirCancha(canchaId, contexto.empresa, deps);
 
@@ -43,10 +46,11 @@ export async function guardarTarifas(canchaId: string, datos: TarifasCancha, con
 
   await repositorio.guardarTarifas(canchaId, datos);
   await registrarCambio(contexto, "tarifas.editar", { antes: { canchaId, ...antes }, despues: { canchaId, ...datos } }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps);
 }
 
 /** Copia las franjas y el precio de feriado de una cancha a otras (FR-011). */
-export async function copiarTarifas(origen: string, destinos: readonly string[], contexto: Contexto, deps: Deps): Promise<void> {
+export async function copiarTarifas(origen: string, destinos: readonly string[], contexto: Contexto, deps: DepsCambio): Promise<void> {
   const canchas = new Set((await deps.canchasDe(contexto.empresa).listar()).map((cancha) => cancha.id));
   const otros = destinos.filter((destino) => destino !== origen);
 
@@ -59,6 +63,7 @@ export async function copiarTarifas(origen: string, destinos: readonly string[],
 
   for (const destino of otros) await repositorio.guardarTarifas(destino, tarifas);
   await registrarCambio(contexto, "tarifas.copiar", { despues: { origen, destinos: otros } }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps);
 }
 
 /**

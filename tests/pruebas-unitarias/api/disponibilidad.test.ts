@@ -81,6 +81,7 @@ describe("vencer separaciones (RF-PAG-03)", () => {
     const { deps, empresa, uno, reservas, reloj, sala, disponibilidades } = await preparar();
     const separada = await reservas.separar({ canchaId: uno.id, inicio: en("19:00"), fin: en("20:00"), turnos: 1, monto: 6000, venceEn: new Date(AHORA.getTime() + 300_000), cliente: CLIENTE });
     await consultarDisponibilidad(FECHA, empresa, deps, AHORA);
+    sala.avisos.length = 0;
 
     expect(await vencerSeparaciones(deps)).toBe(0);
 

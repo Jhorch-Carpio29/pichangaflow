@@ -9,6 +9,7 @@ import {
   obtenerHorario,
   obtenerTarifas,
 } from "../../../apps/api/src/application/casos-de-uso/complejo/horario";
+import { hoyEnLima } from "../../../apps/api/src/domain/complejo/turnos";
 import { crearApp } from "../../../apps/api/src/interface/http/app";
 import { ADMIN, crearDobles, usuarioDePrueba } from "./dobles";
 
@@ -42,6 +43,21 @@ describe("horario y tarifas", () => {
 
     expect(await obtenerHorario(empresa, deps)).toEqual(nuevo);
     expect(complejoDe(empresa).datos.auditoria.at(-1)?.accion).toBe("horario.editar");
+  });
+
+  it("cambiar el horario o las tarifas avisa en vivo a todos los días (US5)", async () => {
+    const { deps, empresa, contexto, uno, sala, disponibilidades } = await preparar();
+    disponibilidades.set(`${empresa.id}:${hoyEnLima(new Date())}`, { viejo: true });
+    sala.avisos.length = 0;
+
+    await guardarHorario(await obtenerHorario(empresa, deps), contexto, deps);
+    await guardarTarifas(uno.id, { tarifas: TARIFAS, precioFeriado: 12000 }, contexto, deps);
+
+    expect(disponibilidades.size).toBe(0);
+    expect(sala.avisos).toEqual([
+      { empresaId: empresa.id, aviso: { tipo: "disponibilidad" } },
+      { empresaId: empresa.id, aviso: { tipo: "disponibilidad" } },
+    ]);
   });
 
   it("guarda tarifas sin cruces y rechaza las que se cruzan", async () => {

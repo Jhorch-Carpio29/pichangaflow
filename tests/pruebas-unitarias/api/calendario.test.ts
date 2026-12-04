@@ -179,6 +179,25 @@ describe("bloqueos (RF-CFG-07)", () => {
     await expect(quitarBloqueo(creado.id, contexto, deps)).rejects.toMatchObject({ codigo: "recurso_no_encontrado" });
   });
 
+  it("bloquear, cerrar o abrir un día avisa en vivo al mapa y borra su caché (US5)", async () => {
+    const { deps, empresa, contexto, sala, disponibilidades } = await preparar();
+    disponibilidades.set(`${empresa.id}:2026-12-07`, { viejo: true });
+    sala.avisos.length = 0;
+
+    const creado = await crearBloqueo(BLOQUEO, contexto, deps, AHORA);
+    expect(disponibilidades.has(`${empresa.id}:2026-12-07`)).toBe(false);
+    expect(sala.avisos.map(({ aviso }) => aviso)).toEqual([
+      { tipo: "disponibilidad", fecha: "2026-12-06" },
+      { tipo: "disponibilidad", fecha: "2026-12-07" },
+    ]);
+
+    sala.avisos.length = 0;
+    await quitarBloqueo(creado.id, contexto, deps);
+    await agregarCierre("2026-12-24", "Noche Buena", contexto, deps, AHORA);
+    expect(sala.avisos.map(({ aviso }) => aviso)).toEqual([{ tipo: "disponibilidad" }, { tipo: "disponibilidad", fecha: "2026-12-24" }]);
+    expect(sala.avisos.every(({ empresaId }) => empresaId === empresa.id)).toBe(true);
+  });
+
   it("rechaza bloqueos que ya pasaron, al revés o de una cancha inexistente", async () => {
     const { deps, contexto } = await preparar();
 

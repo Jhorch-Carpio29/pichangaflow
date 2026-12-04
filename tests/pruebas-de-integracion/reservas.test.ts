@@ -95,8 +95,10 @@ describe("reservas con PostgreSQL real", () => {
       const ganadoras = resultados.filter((resultado) => resultado.status === "fulfilled");
       const ocupados = resultados.filter((resultado) => resultado.status === "rejected" && (resultado.reason as { codigo?: string }).codigo === "turno_ocupado");
 
+      // Si falla, el mensaje dice con qué error se cayeron las demás.
+      const motivos = resultados.flatMap((resultado) => (resultado.status === "rejected" ? [String((resultado.reason as Error).message)] : []));
       expect(ganadoras).toHaveLength(1);
-      expect(ocupados).toHaveLength(49);
+      expect(ocupados, [...new Set(motivos)].join(" | ")).toHaveLength(49);
       expect(await reservas().activasEntre(turno(1, 20).inicio, turno(1, 20).fin)).toHaveLength(1);
     } finally {
       await Promise.all(grupos.map((grupo) => grupo.cerrar()));

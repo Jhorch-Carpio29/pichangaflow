@@ -32,11 +32,13 @@ Se suma a [la API de la 003](../../003-personal-y-roles/contracts/api.md). Los e
 
 ## Horario y tarifas
 
+El horario vive en `/api/horario` y no en `/api/complejo/*`, porque todo el personal lo consulta y `/api/complejo/*` es solo del Admin de empresa. Las horas van como `"HH:MM"`; una franja puede terminar en `"24:00"`. Los precios van en céntimos.
+
 | Ruta | Quién | Éxito | Errores |
 |---|---|---|---|
-| `GET /api/complejo/horario` | AE, CJ, GA | 200 con `{ duracionTurno, dias[] }` | — |
-| `PUT /api/complejo/horario` | AE | 200 | 422 |
-| `GET /api/canchas/:id/tarifas` | AE, CJ | 200 con `{ tarifas[], precioFeriado }` | 404 |
+| `GET /api/horario` | AE, CJ, GA | 200 con `{ duracionTurno, dias[] }` | — |
+| `PUT /api/horario` | AE | 204 | 422 |
+| `GET /api/canchas/:id/tarifas` | AE, CJ, GA | 200 con `{ tarifas[], precioFeriado }` | 404 |
 | `PUT /api/canchas/:id/tarifas` | AE | 200 | 422 con las franjas que se cruzan |
 | `POST /api/canchas/:id/tarifas/copiar` | AE | 200 con `{ destinos[] }` | 404 |
 | `GET /api/turnos?fecha=AAAA-MM-DD&cancha=` | AE, CJ, GA | 200 con la lista de turnos | 422 |

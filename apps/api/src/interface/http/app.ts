@@ -9,6 +9,7 @@ import { registrarRutaArchivos } from "./rutas/archivos";
 import { registrarRutasCanchas } from "./rutas/canchas";
 import { registrarRutasComplejo } from "./rutas/complejo";
 import { registrarRutaEmpresaActual } from "./rutas/empresa-actual";
+import { registrarRutasHorario } from "./rutas/horario";
 import { registrarRutasEmpresas } from "./rutas/empresas";
 import { registrarRutasPersonal } from "./rutas/personal";
 import { registrarRutaSalud } from "./rutas/salud";
@@ -52,7 +53,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
-  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/archivos/*"]) {
+  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/archivos/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
 
@@ -62,6 +63,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
   registrarRutasPersonal(app);
   registrarRutasComplejo(app);
   registrarRutasCanchas(app);
+  registrarRutasHorario(app);
   registrarRutaArchivos(app);
 
   app.doc31("/api/openapi.json", {

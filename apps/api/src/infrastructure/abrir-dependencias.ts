@@ -4,8 +4,10 @@ import { AlmacenEnMemoria, AlmacenR2 } from "./archivos/almacen-r2";
 import { AprovisionadorPostgres } from "./base-de-datos/aprovisionador-postgres";
 import { abrirConexion } from "./base-de-datos/conexion";
 import { ConexionesDeEmpresa } from "./base-de-datos/conexion-empresa";
+import { CalendarioPostgres, FeriadosPostgres } from "./base-de-datos/repositorio-calendario";
 import { CanchasPostgres } from "./base-de-datos/repositorio-canchas";
 import { ComplejoPostgres } from "./base-de-datos/repositorio-complejo";
+import { HorarioPostgres } from "./base-de-datos/repositorio-horario";
 import { EnlacesPostgres, IntentosPostgres, MembresiasPostgres, SesionesPostgres, UsuariosPostgres } from "./base-de-datos/repositorios-acceso";
 import { AuditoriaPostgres, EmpresasPostgres, PlanesPostgres } from "./base-de-datos/repositorios-empresas";
 import { CacheEnMemoria, CacheKV } from "./cache/cache-kv";
@@ -39,6 +41,9 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     auditoria: new AuditoriaPostgres(db),
     complejoDe: (empresa) => new ComplejoPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     canchasDe: (empresa) => new CanchasPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    horarioDe: (empresa) => new HorarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    calendarioDe: (empresa) => new CalendarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    feriados: new FeriadosPostgres(db),
     archivos: cubeta ? new AlmacenR2(cubeta) : new AlmacenEnMemoria(),
     cachePublica: espacioKV ? new CacheKV(espacioKV) : new CacheEnMemoria(),
     cerrar: async () => {

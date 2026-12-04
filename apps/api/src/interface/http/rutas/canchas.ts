@@ -1,7 +1,6 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { esquemaCancha, esquemaDatosCancha, esquemaEstadoCancha, esquemaFoto, esquemaListaCanchas, esquemaPlano } from "@pichangaflow/shared";
-import { createMiddleware } from "hono/factory";
-import { exigirRol, type SesionActual } from "../../../application/casos-de-uso/acceso/sesion";
+import type { SesionActual } from "../../../application/casos-de-uso/acceso/sesion";
 import {
   agregarFotoCancha,
   cambiarEstadoCancha,
@@ -14,7 +13,7 @@ import {
 import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { EntornoApp } from "../contexto";
-import { exigirSesion } from "../middleware/peticion";
+import { exigirSesion, PERSONAL, soloAdminParaCambiar } from "../middleware/peticion";
 
 /** El middleware garantiza que el personal siempre llega con su empresa. */
 const contextoDe = (sesion: SesionActual) => ({ empresa: sesion.empresa as Empresa, usuario: sesion.usuario });
@@ -22,14 +21,6 @@ const contextoDe = (sesion: SesionActual) => ({ empresa: sesion.empresa as Empre
 const parametroId = z.object({ id: z.uuid() });
 
 const NO_ES_ID = "Esa cancha no existe.";
-
-/** Todo el personal ve las canchas; solo el Admin de empresa las cambia (FR-017). */
-function soloAdminParaCambiar<Env extends object>() {
-  return createMiddleware<EntornoApp<Env>>(async (c, next) => {
-    if (c.req.method !== "GET") exigirRol(c.get("sesion"), ["admin_empresa"]);
-    await next();
-  });
-}
 
 const rutaListar = createRoute({
   method: "get",
@@ -81,7 +72,7 @@ const rutaQuitarFoto = createRoute({
 
 export function registrarRutasCanchas<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
   for (const ruta of ["/api/canchas", "/api/canchas/*"]) {
-    app.use(ruta, exigirSesion<Env>(["admin_empresa", "cajero", "garitero"]));
+    app.use(ruta, exigirSesion<Env>(PERSONAL));
     app.use(ruta, soloAdminParaCambiar<Env>());
   }
 

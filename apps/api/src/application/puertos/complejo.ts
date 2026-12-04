@@ -1,4 +1,4 @@
-import type { DatosCancha, EstadoCancha, PerfilComplejo, Posicion } from "@pichangaflow/shared";
+import type { DatosCancha, EstadoCancha, Horario, PerfilComplejo, Posicion, TarifasCancha } from "@pichangaflow/shared";
 
 export type FotoGuardada = { id: string; clave: string; orden: number };
 
@@ -41,6 +41,37 @@ export interface RepositorioCanchas {
   agregarFoto(canchaId: string, clave: string): Promise<FotoGuardada>;
   /** Devuelve la clave de la foto quitada, o `null` si no era de esa cancha. */
   quitarFoto(canchaId: string, fotoId: string): Promise<string | null>;
+}
+
+/** Horario de operación y tarifas, en la base de la empresa. */
+export interface RepositorioHorario {
+  /** Si nunca se guardó, devuelve un horario por defecto: todos los días de 08:00 a 23:00. */
+  obtenerHorario(): Promise<Horario>;
+  guardarHorario(horario: Horario): Promise<void>;
+  tarifasDe(canchaId: string): Promise<TarifasCancha>;
+  /** Reemplaza todas las franjas de la cancha y su precio de feriado. */
+  guardarTarifas(canchaId: string, tarifas: TarifasCancha): Promise<void>;
+  todasLasTarifas(): Promise<Map<string, TarifasCancha>>;
+}
+
+export type DiaEspecial = { fecha: string; tipo: "feriado_cerrado" | "cierre_propio"; motivo: string | null };
+
+export type BloqueoGuardado = { id: string; canchaId: string | null; inicio: Date; fin: Date; motivo: string };
+
+/** Días especiales y bloqueos de la empresa. */
+export interface RepositorioCalendario {
+  /** Fechas "AAAA-MM-DD", ambas incluidas. */
+  diasEspecialesEntre(desde: string, hasta: string): Promise<DiaEspecial[]>;
+  /** Bloqueos que tocan el rango [desde, hasta). */
+  bloqueosEntre(desde: Date, hasta: Date): Promise<BloqueoGuardado[]>;
+}
+
+export type FeriadoNacional = { fecha: string; nombre: string };
+
+/** Feriados del Perú, comunes a todas las empresas (base de control). */
+export interface RepositorioFeriados {
+  /** Fechas "AAAA-MM-DD", ambas incluidas. */
+  entre(desde: string, hasta: string): Promise<FeriadoNacional[]>;
 }
 
 export type ArchivoGuardado = {

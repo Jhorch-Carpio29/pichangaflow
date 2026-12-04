@@ -83,3 +83,4 @@ export type PerfilCompleto = z.infer<typeof esquemaPerfilCompleto>;
 
 export * from "./canchas";
 export * from "./foto";
+export * from "./horario";

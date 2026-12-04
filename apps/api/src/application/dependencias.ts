@@ -10,7 +10,15 @@ import type {
   VerificadorHumano,
 } from "./puertos/acceso";
 import type { Empresa } from "../domain/empresa/empresa";
-import type { AlmacenArchivos, CachePublica, RepositorioCanchas, RepositorioComplejo } from "./puertos/complejo";
+import type {
+  AlmacenArchivos,
+  CachePublica,
+  RepositorioCalendario,
+  RepositorioCanchas,
+  RepositorioComplejo,
+  RepositorioFeriados,
+  RepositorioHorario,
+} from "./puertos/complejo";
 import type { AprovisionadorBases, Auditoria, RepositorioEmpresas, RepositorioPlanes } from "./puertos/empresas";
 
 /** Todo lo que los casos de uso necesitan del exterior. */
@@ -31,6 +39,10 @@ export type Dependencias = {
   /** Configuración guardada en la base de la empresa. La conexión se abre solo si se usa. */
   complejoDe(empresa: Empresa): RepositorioComplejo;
   canchasDe(empresa: Empresa): RepositorioCanchas;
+  horarioDe(empresa: Empresa): RepositorioHorario;
+  calendarioDe(empresa: Empresa): RepositorioCalendario;
+  /** Feriados nacionales, en la base de control. */
+  feriados: RepositorioFeriados;
   archivos: AlmacenArchivos;
   cachePublica: CachePublica;
   /** Libera las conexiones abiertas para la petición. */

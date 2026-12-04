@@ -76,9 +76,21 @@ function aReserva(fila: Fila, pagoGuardado: PagoGuardado | null): ReservaGuardad
 /** Separadas vigentes, por verificar y pagadas: las que ocupan el horario. */
 const ACTIVA: SQL = sql`(${reserva.estado} in ('por_verificar', 'pagada') or (${reserva.estado} = 'separada' and ${reserva.venceEn} > now()))`;
 
+/** Si dos clientes chocan por el mismo horario, Postgres puede cortar a uno con un "deadlock": también perdió la carrera. */
+const BLOQUEO_MUTUO = "40P01";
+
 function traducirCruce(error: unknown): unknown {
   const causa = ((error as { cause?: unknown }).cause ?? error) as { code?: string };
-  return causa.code === RESERVA_CRUZADA ? new ErrorDeNegocio("turno_ocupado", OCUPADO) : error;
+  return causa.code === RESERVA_CRUZADA || causa.code === BLOQUEO_MUTUO ? new ErrorDeNegocio("turno_ocupado", OCUPADO) : error;
+}
+
+/**
+ * Pone en fila los cambios de horario de una misma cancha hasta el fin de la transacción.
+ * Así cada intento ve al anterior ya terminado y el choque llega como "turno ocupado",
+ * sin que Postgres tenga que cortar transacciones que se esperan entre sí.
+ */
+async function enFilaPorCancha(tx: TransaccionEmpresa, canchaId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${canchaId}, 0))`);
 }
 
 /** Reservas en la base de la empresa. Cada operación corre con la RLS activa. */
@@ -135,6 +147,8 @@ export class ReservasPostgres implements RepositorioReservas {
   async separar(nueva: NuevaReservaGuardada): Promise<ReservaGuardada> {
     try {
       return await this.en(async (tx) => {
+        await enFilaPorCancha(tx, nueva.canchaId);
+
         // Las separaciones vencidas de esta cancha se liberan antes: así el turno se puede volver a tomar al instante.
         const vencidas = await tx
           .update(reserva)
@@ -247,6 +261,8 @@ export class ReservasPostgres implements RepositorioReservas {
   async reprogramar(id: string, datos: { canchaId: string; inicio: Date; fin: Date; diferencia: number; usuarioId: string }): Promise<ReservaGuardada | null> {
     try {
       return await this.en(async (tx) => {
+        await enFilaPorCancha(tx, datos.canchaId);
+
         const [cambiada] = await tx
           .update(reserva)
           .set({

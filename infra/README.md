@@ -144,6 +144,18 @@ Si Zero Trust pide un medio de pago para el plan gratis, deja este paso para la 
 | R2 Class A Operations | 500 000 |
 | R2 Class B Operations | 5 000 000 |
 
+## 13 · Redis para separar turnos (feature 006)
+
+Redis frena en milisegundos al segundo cliente que pide el mismo turno. Es opcional: sin él, la base de datos decide igual.
+
+- **console.upstash.com › Redis › Create Database** › nombre `pichangaflow`, región **São Paulo (sa-east-1)**, sin regiones de lectura, plan **Free**. No pide tarjeta.
+- En **Conectar › REST** están la URL y el token. Cárgalos como secretos (el comando pide el valor y no lo muestra):
+
+```bash
+npx wrangler secret put UPSTASH_REDIS_REST_URL -c apps/api/wrangler.jsonc --env production
+npx wrangler secret put UPSTASH_REDIS_REST_TOKEN -c apps/api/wrangler.jsonc --env production
+```
+
 ## Publicar
 
 Con los pasos 1 a 8 y 11 listos, unir un pull request a `main` publica todo: GitHub Actions corre las pruebas, aplica las migraciones, publica el back y el front, y hace una prueba de humo.

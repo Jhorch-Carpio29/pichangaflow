@@ -1,0 +1,72 @@
+import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { esquemaDatosCaptura, esquemaNuevaReserva, esquemaReserva } from "@pichangaflow/shared";
+import type { Context } from "hono";
+import { exigirRol, type SesionActual } from "../../../application/casos-de-uso/acceso/sesion";
+import type { ContextoReserva } from "../../../application/casos-de-uso/reservas/comun";
+import { obtenerReserva, subirCaptura, verCaptura } from "../../../application/casos-de-uso/reservas/pagar";
+import { separarTurnos } from "../../../application/casos-de-uso/reservas/separar";
+import type { Empresa } from "../../../domain/empresa/empresa";
+import { ErrorDeNegocio } from "../../../domain/errores";
+import type { EntornoApp } from "../contexto";
+import { exigirSesion } from "../middleware/peticion";
+
+/** Una reserva siempre se pide en la dirección de un complejo, así que la sesión trae su empresa. */
+function contextoDe(sesion: SesionActual): ContextoReserva {
+  if (!sesion.empresa) throw new ErrorDeNegocio("sin_permiso", "Las reservas se hacen en la página de un complejo.");
+  return { empresa: sesion.empresa as Empresa, usuario: sesion.usuario, rol: sesion.rol };
+}
+
+const parametroId = z.object({ id: z.uuid() });
+
+function idDe<Env extends object>(c: Context<EntornoApp<Env>>): string {
+  const parametro = parametroId.safeParse({ id: c.req.param("id") });
+  if (!parametro.success) throw new ErrorDeNegocio("recurso_no_encontrado", "No encontramos esa reserva.");
+  return parametro.data.id;
+}
+
+const rutaSeparar = createRoute({
+  method: "post",
+  path: "/api/reservas",
+  summary: "Separa uno o varios turnos seguidos de una cancha",
+  request: { body: { content: { "application/json": { schema: esquemaNuevaReserva } } } },
+  responses: { 201: { description: "Reserva separada", content: { "application/json": { schema: esquemaReserva } } } },
+});
+
+const rutaReserva = createRoute({
+  method: "get",
+  path: "/api/reservas/{id}",
+  summary: "Una reserva: su dueño, el cajero y el admin",
+  request: { params: parametroId },
+  responses: { 200: { description: "Reserva", content: { "application/json": { schema: esquemaReserva } } } },
+});
+
+export function registrarRutasReservas<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
+  for (const ruta of ["/api/reservas", "/api/reservas/*"]) app.use(ruta, exigirSesion<Env>());
+
+  app.openapi(rutaSeparar, async (c) => {
+    const sesion = c.get("sesion");
+    exigirRol(sesion, ["cliente"]);
+    return c.json(await separarTurnos(c.req.valid("json"), contextoDe(sesion), c.get("deps")), 201);
+  });
+
+  app.openapi(rutaReserva, async (c) => c.json(await obtenerReserva(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("deps")), 200));
+
+  // La captura llega como bytes de imagen; el medio y el número de operación, en la dirección.
+  app.put("/api/reservas/:id/captura", async (c) => {
+    const datos = esquemaDatosCaptura.safeParse({ medio: c.req.query("medio"), operacion: c.req.query("operacion") ?? null });
+    if (!datos.success) throw new ErrorDeNegocio("datos_invalidos", datos.error.issues[0]?.message ?? "Revisa los datos del pago.");
+
+    const reserva = await subirCaptura(idDe(c), new Uint8Array(await c.req.arrayBuffer()), datos.data, contextoDe(c.get("sesion")), c.get("deps"));
+    return c.json(reserva, 200);
+  });
+
+  app.get("/api/reservas/:id/captura", async (c) => {
+    const archivo = await verCaptura(idDe(c), contextoDe(c.get("sesion")), c.get("deps"));
+    return c.body(archivo.cuerpo as ReadableStream, 200, {
+      "content-type": archivo.tipo,
+      // Dato sensible: nunca en cachés compartidas ni en el disco del navegador.
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+    });
+  });
+}

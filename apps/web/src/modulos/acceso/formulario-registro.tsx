@@ -7,6 +7,7 @@ import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { Casilla } from "@/components/ui/casilla";
+import { conVolver } from "@/lib/volver";
 import { useRegistrar } from "./api";
 import { AVISO_VERIFICACION, useVerificacionHumana } from "./verificacion-humana";
 
@@ -43,7 +44,7 @@ export function FormularioRegistro() {
     return (
       <Aviso tono="exito" titulo="Revisa tu correo">
         Te enviamos un enlace para confirmar tu cuenta. Vence en 24 horas.{" "}
-        <Link href="/ingresar" className="font-medium text-marca-fuerte underline">
+        <Link href={conVolver("/ingresar")} className="font-medium text-marca-fuerte underline">
           Ir a ingresar
         </Link>
       </Aviso>
@@ -65,7 +66,7 @@ export function FormularioRegistro() {
       </Boton>
       <p className="text-center text-sm text-texto-suave">
         ¿Ya tienes cuenta?{" "}
-        <Link href="/ingresar" className="font-medium text-marca-fuerte hover:underline">
+        <Link href={conVolver("/ingresar")} className="font-medium text-marca-fuerte hover:underline">
           Ingresa
         </Link>
       </p>

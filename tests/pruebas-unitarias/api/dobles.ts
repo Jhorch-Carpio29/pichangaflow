@@ -19,6 +19,8 @@ import type { Empresa } from "../../../apps/api/src/domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
 import { AlmacenEnMemoria } from "../../../apps/api/src/infrastructure/archivos/almacen-r2";
 import { CacheEnMemoria } from "../../../apps/api/src/infrastructure/cache/cache-kv";
+import { SalaEnMemoria } from "../../../apps/api/src/infrastructure/en-vivo/sala-empresa";
+import type { RepositorioReservas, ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
 
 const PLAN_ID = "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11";
 
@@ -38,6 +40,94 @@ export function usuarioDePrueba(correo: string, datos: Partial<Usuario> = {}): U
 }
 
 type Opciones = { usuarios?: Usuario[]; falloBase?: boolean };
+
+/**
+ * Reservas de una empresa en memoria, con la misma regla que el EXCLUDE de la base:
+ * dos reservas activas de la misma cancha no se cruzan. `reloj.ahora` permite simular el paso del tiempo.
+ */
+export function reservasEnMemoria(reloj: { ahora: Date }) {
+  const reservas: ReservaGuardada[] = [];
+  const historial: { reservaId: string; de: string | null; a: string; usuarioId: string | null; motivo: string | null }[] = [];
+  const devoluciones: { reservaId: string; monto: number }[] = [];
+
+  const activa = (reserva: ReservaGuardada) =>
+    reserva.estado === "por_verificar" || reserva.estado === "pagada" || (reserva.estado === "separada" && (reserva.venceEn ?? reloj.ahora) > reloj.ahora);
+  const cruza = (canchaId: string, inicio: Date, fin: Date, salvo?: string) =>
+    reservas.some((otra) => otra.id !== salvo && otra.canchaId === canchaId && activa(otra) && otra.inicio < fin && otra.fin > inicio);
+  const buscar = (id: string) => reservas.find((reserva) => reserva.id === id);
+  const cambiar = (reserva: ReservaGuardada, a: ReservaGuardada["estado"], usuarioId: string | null, motivo: string | null = null) => {
+    historial.push({ reservaId: reserva.id, de: reserva.estado, a, usuarioId, motivo });
+    reserva.estado = a;
+  };
+
+  const repositorio: RepositorioReservas = {
+    activasEntre: async (desde, hasta) =>
+      reservas
+        .filter((reserva) => activa(reserva) && reserva.inicio < hasta && reserva.fin > desde)
+        .map(({ canchaId, inicio, fin, estado }) => ({ canchaId, inicio, fin, estado: estado as "separada" | "por_verificar" | "pagada" })),
+    separar: async (nueva) => {
+      for (const vieja of reservas) if (vieja.estado === "separada" && vieja.canchaId === nueva.canchaId && !activa(vieja)) cambiar(vieja, "vencida", null);
+      if (cruza(nueva.canchaId, nueva.inicio, nueva.fin)) throw new ErrorDeNegocio("turno_ocupado", "Alguien acaba de tomar ese horario. Elige otro turno.");
+      const reserva: ReservaGuardada = {
+        ...nueva,
+        id: crypto.randomUUID(),
+        estado: "separada",
+        motivo: null,
+        reprogramada: false,
+        diferenciaPorCobrar: 0,
+        creadaEn: new Date(reloj.ahora),
+        pago: null,
+      };
+      reservas.push(reserva);
+      historial.push({ reservaId: reserva.id, de: null, a: "separada", usuarioId: nueva.cliente.usuarioId, motivo: null });
+      return structuredClone(reserva);
+    },
+    buscar: async (id) => structuredClone(buscar(id) ?? null),
+    deUsuario: async (usuarioId) => structuredClone(reservas.filter((reserva) => reserva.cliente.usuarioId === usuarioId).sort((a, b) => b.inicio.getTime() - a.inicio.getTime())),
+    separadasVigentesDe: async (usuarioId) => reservas.filter((reserva) => reserva.cliente.usuarioId === usuarioId && reserva.estado === "separada" && activa(reserva)).length,
+    registrarCaptura: async (id, datos, usuarioId) => {
+      const reserva = buscar(id);
+      if (!reserva || reserva.estado !== "separada" || !activa(reserva)) return null;
+      cambiar(reserva, "por_verificar", usuarioId);
+      reserva.venceEn = null;
+      reserva.pago = { ...datos, estado: "por_verificar", verificadoPor: null, verificadoEn: null, creadoEn: new Date(reloj.ahora) };
+      return structuredClone(reserva);
+    },
+    porVerificar: async () => structuredClone(reservas.filter((reserva) => reserva.estado === "por_verificar")),
+    decidir: async (id, { estado, usuarioId, motivo }) => {
+      const reserva = buscar(id);
+      if (!reserva || reserva.estado !== "por_verificar") return null;
+      cambiar(reserva, estado, usuarioId, motivo);
+      reserva.motivo = motivo;
+      if (reserva.pago) Object.assign(reserva.pago, { estado: estado === "pagada" ? "confirmado" : "rechazado", verificadoPor: usuarioId, verificadoEn: new Date(reloj.ahora) });
+      return structuredClone(reserva);
+    },
+    cancelar: async (id, { usuarioId, motivo, devolucion }) => {
+      const reserva = buscar(id);
+      if (!reserva || !["separada", "por_verificar", "pagada"].includes(reserva.estado)) return null;
+      cambiar(reserva, "cancelada", usuarioId, motivo);
+      reserva.motivo = motivo;
+      if (devolucion) devoluciones.push({ reservaId: id, monto: devolucion });
+      return structuredClone(reserva);
+    },
+    reprogramar: async (id, { canchaId, inicio, fin, diferencia, usuarioId }) => {
+      const reserva = buscar(id);
+      if (!reserva || reserva.estado !== "pagada" || reserva.reprogramada) return null;
+      if (cruza(canchaId, inicio, fin, id)) throw new ErrorDeNegocio("turno_ocupado", "Alguien acaba de tomar ese horario. Elige otro turno.");
+      Object.assign(reserva, { canchaId, inicio, fin, diferenciaPorCobrar: diferencia, reprogramada: true });
+      historial.push({ reservaId: id, de: "pagada", a: "pagada", usuarioId, motivo: "Reprogramada" });
+      return structuredClone(reserva);
+    },
+    vencerSeparaciones: async () => {
+      const vencidas = reservas.filter((reserva) => reserva.estado === "separada" && !activa(reserva));
+      for (const reserva of vencidas) cambiar(reserva, "vencida", null);
+      return vencidas.map(({ id, inicio }) => ({ id, inicio }));
+    },
+    delRango: async (desde, hasta) => structuredClone(reservas.filter((reserva) => activa(reserva) && reserva.inicio < hasta && reserva.fin > desde)),
+  };
+
+  return { reservas, historial, devoluciones, repositorio };
+}
 
 /** Políticas y medios de pago de una empresa en memoria. */
 export function politicasEnMemoria() {
@@ -189,6 +279,16 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     if (!horarios.has(empresa.id)) horarios.set(empresa.id, horarioEnMemoria());
     return horarios.get(empresa.id) as ReturnType<typeof horarioEnMemoria>;
   };
+  /** Reloj de las reservas: las pruebas lo adelantan para simular el vencimiento. */
+  const reloj = { ahora: new Date() };
+  const reservasPorEmpresa = new Map<string, ReturnType<typeof reservasEnMemoria>>();
+  const reservasDe = (empresa: Empresa) => {
+    if (!reservasPorEmpresa.has(empresa.id)) reservasPorEmpresa.set(empresa.id, reservasEnMemoria(reloj));
+    return reservasPorEmpresa.get(empresa.id) as ReturnType<typeof reservasEnMemoria>;
+  };
+  const candados = new Map<string, string>();
+  const disponibilidades = new Map<string, unknown>();
+  const sala = new SalaEnMemoria();
   const politicasPorEmpresa = new Map<string, ReturnType<typeof politicasEnMemoria>>();
   const politicasDe = (empresa: Empresa) => {
     if (!politicasPorEmpresa.has(empresa.id)) politicasPorEmpresa.set(empresa.id, politicasEnMemoria());
@@ -321,6 +421,25 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     canchasDe: (empresa) => canchasDe(empresa).repositorio,
     horarioDe: (empresa) => horarioDe(empresa).repositorio,
     politicasDe: (empresa) => politicasDe(empresa).repositorio,
+    reservasDe: (empresa) => reservasDe(empresa).repositorio,
+    candado: {
+      tomar: async (clave, duenio) => {
+        if (candados.has(clave) && candados.get(clave) !== duenio) return false;
+        candados.set(clave, duenio);
+        return true;
+      },
+      soltar: async (clave, duenio) => {
+        if (candados.get(clave) === duenio) candados.delete(clave);
+      },
+    },
+    cacheDisponibilidad: {
+      leer: async (empresaId, fecha) => disponibilidades.get(`${empresaId}:${fecha}`) ?? null,
+      guardar: async (empresaId, fecha, valor) => void disponibilidades.set(`${empresaId}:${fecha}`, valor),
+      olvidar: async (empresaId, fechas) => {
+        for (const fecha of fechas) disponibilidades.delete(`${empresaId}:${fecha}`);
+      },
+    },
+    sala,
     calendarioDe: () => ({
       diasEspecialesEntre: async (desde, hasta) => calendario.especiales.filter(({ fecha }) => fecha >= desde && fecha <= hasta),
       bloqueosEntre: async (desde, hasta) => calendario.bloqueos.filter(({ inicio, fin }) => inicio < hasta && fin > desde),
@@ -382,7 +501,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, calendario, feriadosNacionales, fuente, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

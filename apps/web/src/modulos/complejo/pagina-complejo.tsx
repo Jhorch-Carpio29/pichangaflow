@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarCheck, Clock, MapPin, MessageCircle, Navigation, Phone } from "lucide-react";
+import { Clock, MapPin, MessageCircle, Navigation, Phone } from "lucide-react";
 import { DEPORTES, DIAS_SEMANA, esquemaComplejoPublico, formatearSoles, SERVICIOS, SUPERFICIES, type CanchaPublica, type ComplejoPublico } from "@pichangaflow/shared";
 import { useQuery } from "@tanstack/react-query";
 import { LogoEmpresa } from "@/components/marca/logo-empresa";
@@ -11,7 +11,7 @@ import { Esqueleto } from "@/components/ui/esqueleto";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { pedirApi } from "@/lib/api";
-import { Plano } from "./canchas/plano";
+import { SeccionDisponibilidad } from "@/modulos/reservas/disponibilidad/seccion-disponibilidad";
 import { ConMarcaDelComplejo } from "./marca-del-complejo";
 import { MapaUbicacion } from "./perfil/mapa-ubicacion";
 
@@ -228,38 +228,24 @@ function PortadaDelComplejo({ nombre, logoUrl }: { nombre: string; logoUrl: stri
               </ul>
             )}
 
-            <Tarjeta className="flex flex-wrap items-center gap-4 p-5">
-              <span className="grid size-11 shrink-0 place-items-center rounded-control bg-marca text-white">
-                <CalendarCheck className="size-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-base font-semibold text-texto">Muy pronto podrás reservar en línea</h2>
-                <p className="mt-0.5 text-sm text-texto-suave">Mira las canchas y sus precios. Mientras tanto, reserva por WhatsApp o en el mostrador.</p>
-              </div>
-            </Tarjeta>
-
             {complejo.canchas.length > 0 && (
-              <section aria-labelledby="titulo-canchas" className="space-y-4">
-                <h2 id="titulo-canchas" className="font-titulo text-2xl font-semibold text-texto">
-                  Nuestras canchas
-                </h2>
-                <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {complejo.canchas.map((cancha) => (
-                    <li key={cancha.id}>
-                      <TarjetaCanchaPublica cancha={cancha} />
-                    </li>
-                  ))}
-                </ul>
-                <Tarjeta>
-                  <EncabezadoTarjeta titulo="Plano del complejo" descripcion="Así están ubicadas las canchas." />
-                  <CuerpoTarjeta>
-                    {/* En celular se desliza de lado; con tabIndex también se puede desplazar con el teclado. */}
-                    <div className="-mx-1 overflow-x-auto px-1 pb-1" tabIndex={0} role="region" aria-label="Plano, se desliza de lado">
-                      <Plano canchas={complejo.canchas} etiqueta={`Plano de ${complejo.nombre}`} className="min-w-[36rem]" />
-                    </div>
-                  </CuerpoTarjeta>
-                </Tarjeta>
-              </section>
+              <>
+                {/* Disponibilidad y mapa en vivo, sin cuenta (RF-RES-12). */}
+                <SeccionDisponibilidad canchas={complejo.canchas} />
+
+                <section aria-labelledby="titulo-canchas" className="space-y-4">
+                  <h2 id="titulo-canchas" className="font-titulo text-2xl font-semibold text-texto">
+                    Nuestras canchas
+                  </h2>
+                  <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {complejo.canchas.map((cancha) => (
+                      <li key={cancha.id}>
+                        <TarjetaCanchaPublica cancha={cancha} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </>
             )}
 
             {complejo.fotos.length > 1 && (

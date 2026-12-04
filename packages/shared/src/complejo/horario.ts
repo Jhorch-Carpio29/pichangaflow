@@ -60,7 +60,14 @@ export const esquemaTarifasCancha = z.object({
 
 export const esquemaCopiarTarifas = z.object({ destinos: z.array(z.uuid()).min(1, "Elige al menos una cancha.") });
 
-export const ESTADOS_TURNO = { disponible: "Disponible", sin_precio: "Sin precio", bloqueado: "Bloqueado", mantenimiento: "En mantenimiento" } as const;
+export const ESTADOS_TURNO = {
+  disponible: "Libre",
+  en_proceso: "En proceso",
+  reservado: "Reservado",
+  sin_precio: "Sin precio",
+  bloqueado: "Bloqueado",
+  mantenimiento: "En mantenimiento",
+} as const;
 
 export const esquemaTurno = z.object({
   canchaId: z.uuid(),

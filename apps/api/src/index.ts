@@ -19,3 +19,6 @@ const worker = {
 };
 
 export default worker;
+
+/** Cloudflare crea una instancia de esta clase por empresa: la sala en vivo. */
+export { SalaEmpresa } from "./infrastructure/en-vivo/sala-empresa";

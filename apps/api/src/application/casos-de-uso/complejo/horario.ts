@@ -6,7 +6,7 @@ import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
 import { registrarCambio, type Contexto } from "./cambios";
 
-type Deps = Pick<Dependencias, "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica">;
+type Deps = Pick<Dependencias, "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe">;
 
 const NO_ENCONTRADA = "No encontramos esa cancha.";
 
@@ -67,14 +67,18 @@ export async function copiarTarifas(origen: string, destinos: readonly string[],
  */
 export async function consultarTurnos(fecha: string, canchaId: string | undefined, empresa: Empresa, deps: Deps): Promise<DiaTurnos> {
   const manana = sumarDias(fecha, 1);
-  const [horario, canchas, tarifas, feriados, especiales, bloqueos] = await Promise.all([
+  // Hasta el final del día siguiente, por los horarios que cruzan la medianoche.
+  const desde = new Date(`${fecha}T00:00:00${DESFASE_LIMA}`);
+  const hasta = new Date(`${sumarDias(fecha, 2)}T00:00:00${DESFASE_LIMA}`);
+  const [horario, canchas, tarifas, feriados, especiales, bloqueos, reservas] = await Promise.all([
     deps.horarioDe(empresa).obtenerHorario(),
     deps.canchasDe(empresa).listar(),
     deps.horarioDe(empresa).todasLasTarifas(),
     deps.feriados.entre(fecha, manana),
     deps.calendarioDe(empresa).diasEspecialesEntre(fecha, manana),
-    // Hasta el final del día siguiente, por los horarios que cruzan la medianoche.
-    deps.calendarioDe(empresa).bloqueosEntre(new Date(`${fecha}T00:00:00${DESFASE_LIMA}`), new Date(`${sumarDias(fecha, 2)}T00:00:00${DESFASE_LIMA}`)),
+    deps.calendarioDe(empresa).bloqueosEntre(desde, hasta),
+    // Las reservas se leen siempre de la base principal (principio V).
+    deps.reservasDe(empresa).activasEntre(desde, hasta),
   ]);
 
   const elegidas = canchaId ? canchas.filter((cancha) => cancha.id === canchaId) : canchas;
@@ -100,5 +104,6 @@ export async function consultarTurnos(fecha: string, canchaId: string | undefine
     feriados: abiertos,
     cierres,
     bloqueos,
+    reservas,
   });
 }

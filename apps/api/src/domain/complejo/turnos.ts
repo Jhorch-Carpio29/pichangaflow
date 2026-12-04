@@ -15,6 +15,9 @@ export type CanchaParaTurnos = {
 
 export type BloqueoParaTurnos = { canchaId: string | null; inicio: Date; fin: Date; motivo: string };
 
+/** Una reserva que ocupa el horario: separada (vigente), por verificar o pagada. */
+export type ReservaParaTurnos = { canchaId: string; inicio: Date; fin: Date; estado: "separada" | "por_verificar" | "pagada" };
+
 export type EntradaTurnos = {
   /** Día a calcular, "AAAA-MM-DD", en hora de Lima. */
   fecha: string;
@@ -25,6 +28,8 @@ export type EntradaTurnos = {
   /** Días cerrados (feriado cerrado o cierre propio), con su motivo. */
   cierres: ReadonlyMap<string, string>;
   bloqueos: readonly BloqueoParaTurnos[];
+  /** Reservas activas del día. Sin ellas, todos los turnos con precio salen libres. */
+  reservas?: readonly ReservaParaTurnos[];
 };
 
 /** Suma días a una fecha "AAAA-MM-DD" sin depender de la zona horaria del servidor. */
@@ -59,9 +64,9 @@ function enLima(fecha: string, minutos: number): string {
  * - Si el cierre es igual o anterior a la apertura, el horario cruza la medianoche:
  *   el turno de las 00:00 es del día siguiente y usa su tarifa y su feriado.
  * - El último turno que no alcanza la duración completa no se ofrece.
- * - Estado por prioridad: en mantenimiento > bloqueado > sin precio > disponible.
+ * - Estado por prioridad: en mantenimiento > bloqueado > reservado > en proceso > sin precio > disponible.
  */
-export function calcularTurnos({ fecha, horario, canchas, feriados, cierres, bloqueos }: EntradaTurnos): DiaTurnos {
+export function calcularTurnos({ fecha, horario, canchas, feriados, cierres, bloqueos, reservas = [] }: EntradaTurnos): DiaTurnos {
   const jornada = horario.dias.find((dia) => dia.dia === diaDeLaSemana(fecha));
   const cierre = cierres.get(fecha);
   const feriado = feriados.get(fecha) ?? null;
@@ -86,7 +91,20 @@ export function calcularTurnos({ fecha, horario, canchas, feriados, cierres, blo
         (actual) => (actual.canchaId === null || actual.canchaId === cancha.id) && actual.inicio < new Date(fin) && actual.fin > new Date(inicio),
       );
 
-      const estado = cancha.estado === "mantenimiento" ? "mantenimiento" : bloqueo ? "bloqueado" : precio === null ? "sin_precio" : "disponible";
+      const reserva = reservas.find((actual) => actual.canchaId === cancha.id && actual.inicio < new Date(fin) && actual.fin > new Date(inicio));
+
+      const estado =
+        cancha.estado === "mantenimiento"
+          ? "mantenimiento"
+          : bloqueo
+            ? "bloqueado"
+            : reserva?.estado === "pagada"
+              ? "reservado"
+              : reserva
+                ? "en_proceso"
+                : precio === null
+                  ? "sin_precio"
+                  : "disponible";
 
       turnos.push({ canchaId: cancha.id, inicio, fin, precio, estado, motivo: estado === "bloqueado" ? (bloqueo?.motivo ?? null) : null });
     }

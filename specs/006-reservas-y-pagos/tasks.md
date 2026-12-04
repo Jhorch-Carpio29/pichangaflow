@@ -6,31 +6,31 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Sumar a `.specify/memory/base-de-datos.md` el historial de la reserva y los estados en español (`separada`, `por_verificar`, `pagada`, `vencida`, `cancelada`), y a `.specify/memory/arquitectura.md` las capturas en la carpeta privada `capturas/` servidas tras validar sesión
-- [ ] T002 [P] Instalar `@upstash/redis` en `apps/api/package.json`; agregar en `apps/api/wrangler.jsonc` el Durable Object `SalaEmpresa` (con su migración) y el Cron Trigger de cada minuto; sumar `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` y `SALA_EMPRESA` a `apps/api/src/infrastructure/config/entorno.ts` y a `apps/api/.dev.vars.example`
+- [X] T001 Sumar a `.specify/memory/base-de-datos.md` el historial de la reserva y los estados en español (`separada`, `por_verificar`, `pagada`, `vencida`, `cancelada`), y a `.specify/memory/arquitectura.md` las capturas en la carpeta privada `capturas/` servidas tras validar sesión
+- [X] T002 [P] Instalar `@upstash/redis` en `apps/api/package.json`; agregar en `apps/api/wrangler.jsonc` el Durable Object `SalaEmpresa` (con su migración) y el Cron Trigger de cada minuto; sumar `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` y `SALA_EMPRESA` a `apps/api/src/infrastructure/config/entorno.ts` y a `apps/api/.dev.vars.example`
 
 ## Phase 2: Base común (bloquea todas las historias)
 
-- [ ] T003 Crear la migración 3 de empresa (extensión `btree_gist`, `reserva` con `EXCLUDE`, `pago`, `devolucion`, `reserva_historial`, RLS y permisos de `pf_empresa`) en `db/migrations/tenant/index.ts` y su esquema Drizzle en `apps/api/src/infrastructure/base-de-datos/esquema-empresa.ts`
-- [ ] T004 [P] Crear los esquemas zod compartidos de reserva, pago, turno con disponibilidad y aviso en vivo en `packages/shared/src/reservas/`
-- [ ] T005 [P] Crear la máquina de estados y las reglas (turnos seguidos, límite de separaciones, plazo de cancelación y de reprogramación, anticipación) en `apps/api/src/domain/reservas/`
-- [ ] T006 [P] Pruebas del dominio de reservas en `tests/pruebas-unitarias/api/reglas-reservas.test.ts`
-- [ ] T007 Ampliar `calcularTurnos` con las reservas activas (`en_proceso`, `reservado`) en `apps/api/src/domain/complejo/turnos.ts` y sus pruebas en `tests/pruebas-unitarias/api/turnos.test.ts`
-- [ ] T008 Crear los puertos `RepositorioReservas`, `CandadoHorarios`, `SalaEnVivo` y `CacheDisponibilidad` en `apps/api/src/application/puertos/reservas.ts` y sumarlos a `apps/api/src/application/dependencias.ts`
-- [ ] T009 Crear el repositorio de reservas (separar con vencimiento en la misma transacción, traducir el choque de `EXCLUDE`, historial) en `apps/api/src/infrastructure/base-de-datos/repositorio-reservas.ts`
-- [ ] T010 [P] Crear los adaptadores de Upstash (candado `SET NX` y caché de disponibilidad, que no rompen si Redis falla) y sus versiones sin Redis en `apps/api/src/infrastructure/redis/`
-- [ ] T011 [P] Crear el Durable Object `SalaEmpresa` (WebSocket con hibernación) y el adaptador que publica avisos en `apps/api/src/infrastructure/en-vivo/`, y exportarlo en `apps/api/src/index.ts`
-- [ ] T012 Conectar todo en `apps/api/src/infrastructure/abrir-dependencias.ts`, sumar los dobles en `tests/pruebas-unitarias/api/dobles.ts` y la ruta `GET /api/en-vivo` en `apps/api/src/interface/http/rutas/en-vivo.ts`
-- [ ] T013 [P] Crear la conexión en vivo del navegador (reintento con espera creciente y recarga al volver) en `apps/web/src/modulos/reservas/en-vivo.ts`
-- [ ] T014 Pruebas de integración de la migración, la RLS y 50 separaciones simultáneas del mismo turno (SC-002) en `tests/pruebas-de-integracion/reservas.test.ts`
+- [X] T003 Crear la migración 3 de empresa (extensión `btree_gist`, `reserva` con `EXCLUDE`, `pago`, `devolucion`, `reserva_historial`, RLS y permisos de `pf_empresa`) en `db/migrations/tenant/index.ts` y su esquema Drizzle en `apps/api/src/infrastructure/base-de-datos/esquema-empresa.ts`
+- [X] T004 [P] Crear los esquemas zod compartidos de reserva, pago, turno con disponibilidad y aviso en vivo en `packages/shared/src/reservas/`
+- [X] T005 [P] Crear la máquina de estados y las reglas (turnos seguidos, límite de separaciones, plazo de cancelación y de reprogramación, anticipación) en `apps/api/src/domain/reservas/`
+- [X] T006 [P] Pruebas del dominio de reservas en `tests/pruebas-unitarias/api/reglas-reservas.test.ts`
+- [X] T007 Ampliar `calcularTurnos` con las reservas activas (`en_proceso`, `reservado`) en `apps/api/src/domain/complejo/turnos.ts` y sus pruebas en `tests/pruebas-unitarias/api/turnos.test.ts`
+- [X] T008 Crear los puertos `RepositorioReservas`, `CandadoHorarios`, `SalaEnVivo` y `CacheDisponibilidad` en `apps/api/src/application/puertos/reservas.ts` y sumarlos a `apps/api/src/application/dependencias.ts`
+- [X] T009 Crear el repositorio de reservas (separar con vencimiento en la misma transacción, traducir el choque de `EXCLUDE`, historial) en `apps/api/src/infrastructure/base-de-datos/repositorio-reservas.ts`
+- [X] T010 [P] Crear los adaptadores de Upstash (candado `SET NX` y caché de disponibilidad, que no rompen si Redis falla) y sus versiones sin Redis en `apps/api/src/infrastructure/redis/`
+- [X] T011 [P] Crear el Durable Object `SalaEmpresa` (WebSocket con hibernación) y el adaptador que publica avisos en `apps/api/src/infrastructure/en-vivo/`, y exportarlo en `apps/api/src/index.ts`
+- [X] T012 Conectar todo en `apps/api/src/infrastructure/abrir-dependencias.ts`, sumar los dobles en `tests/pruebas-unitarias/api/dobles.ts` y la ruta `GET /api/en-vivo` en `apps/api/src/interface/http/rutas/en-vivo.ts`
+- [X] T013 [P] Crear la conexión en vivo del navegador (reintento con espera creciente y recarga al volver) en `apps/web/src/modulos/reservas/en-vivo.ts`
+- [X] T014 Pruebas de integración de la migración, la RLS y 50 separaciones simultáneas del mismo turno (SC-002) en `tests/pruebas-de-integracion/reservas.test.ts`
 
 ## Phase 3: User Story 1 - Ver la disponibilidad sin cuenta (P1) 🎯 MVP
 
 **Prueba independiente**: sin ingresar, elegir una fecha y ver turnos con precio y el mapa en colores.
 
-- [ ] T015 [P] [US1] Pruebas del caso de uso de disponibilidad (estados, se puede separar, caché que se borra) en `tests/pruebas-unitarias/api/disponibilidad.test.ts`
-- [ ] T016 [US1] Crear el caso de uso de disponibilidad con caché corta en `apps/api/src/application/casos-de-uso/reservas/disponibilidad.ts` y la ruta `GET /api/publico/disponibilidad` en `apps/api/src/interface/http/rutas/publico.ts`
-- [ ] T017 [US1] Crear el calendario del día por cancha y el mapa en vivo por hora (plano en modo lectura con colores) en `apps/web/src/modulos/reservas/disponibilidad/` y ponerlo en la página del complejo `apps/web/src/modulos/complejo/pagina-complejo.tsx`
+- [X] T015 [P] [US1] Pruebas del caso de uso de disponibilidad (estados, se puede separar, caché que se borra) en `tests/pruebas-unitarias/api/disponibilidad.test.ts`
+- [X] T016 [US1] Crear el caso de uso de disponibilidad con caché corta en `apps/api/src/application/casos-de-uso/reservas/disponibilidad.ts` y la ruta `GET /api/publico/disponibilidad` en `apps/api/src/interface/http/rutas/publico.ts`
+- [X] T017 [US1] Crear el calendario del día por cancha y el mapa en vivo por hora (plano en modo lectura con colores) en `apps/web/src/modulos/reservas/disponibilidad/` y ponerlo en la página del complejo `apps/web/src/modulos/complejo/pagina-complejo.tsx`
 
 ## Phase 4: User Story 2 - Separar un turno y pagarlo (P1)
 

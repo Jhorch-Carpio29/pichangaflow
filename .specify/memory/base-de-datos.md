@@ -59,9 +59,10 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
 | Cliente | Persona que reserva en esta empresa, con o sin cuenta | Usuario (si tiene cuenta), DNI, nombre, celular |
-| Reserva | Un turno en una cancha | Cancha, cliente, rango de fecha y hora, estado, precio en céntimos, origen (web, mostrador o evento), creada por |
+| Reserva | Uno o varios turnos seguidos en una cancha | Cancha, cliente (usuario y copia de nombre, correo y celular), rango de fecha y hora, turnos, estado (`separada`, `por_verificar`, `pagada`, `vencida`, `cancelada`), vencimiento de la separación, monto en céntimos, motivo, reprogramada desde, diferencia por cobrar, origen (web, mostrador o evento) |
 | Pago | Cada pago de una reserva o de un evento | Reserva o evento, medio (Yape, Plin, efectivo, Culqi), monto, ruta de la captura en R2, número de operación, estado, verificado por y cuándo |
-| Devolución | Dinero devuelto | Pago, monto, motivo, quién la hizo |
+| Devolución | Dinero por devolver o devuelto | Reserva, monto, estado (pendiente o hecha), motivo, quién la hizo |
+| Historial de la reserva | Cada cambio de estado | Reserva, estado anterior y nuevo, usuario (o el sistema), motivo, fecha (solo inserción) |
 
 **Eventos y conciertos**
 

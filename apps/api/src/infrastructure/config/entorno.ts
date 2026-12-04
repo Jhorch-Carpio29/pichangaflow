@@ -1,5 +1,6 @@
 import type { CubetaR2 } from "../archivos/almacen-r2";
 import type { EspacioKV } from "../cache/cache-kv";
+import type { EspacioSalas } from "../en-vivo/sala-empresa";
 
 /** Variables y secretos que Cloudflare entrega al Worker. */
 export type Entorno = {
@@ -17,6 +18,11 @@ export type Entorno = {
   ARCHIVOS?: CubetaR2;
   /** Workers KV con la copia pública de cada complejo. */
   CONFIG?: EspacioKV;
+  /** Salas en vivo (Durable Object `SalaEmpresa`). `wrangler dev` las corre en local. */
+  SALA_EMPRESA?: EspacioSalas;
+  /** Upstash Redis: candado rápido y caché corta. Sin él, la base de datos decide sola (más lento). */
+  UPSTASH_REDIS_REST_URL?: string;
+  UPSTASH_REDIS_REST_TOKEN?: string;
 };
 
 /** Configuración ya validada que usan los adaptadores. */
@@ -31,11 +37,13 @@ export type Configuracion = {
   /** `null` solo en pruebas y scripts: se usan versiones en memoria. */
   cubeta: CubetaR2 | null;
   espacioKV: EspacioKV | null;
+  salas: EspacioSalas | null;
+  redis: { url: string; token: string } | null;
 };
 
 /** Configuración de desarrollo: una sola conexión, correo en consola y sin Turnstile. */
 export function configuracionLocal(cadena: string): Configuracion {
-  return { cadenaControl: cadena, cadenaDirecta: cadena, esLocal: true, resend: null, secretoTurnstile: null, cubeta: null, espacioKV: null };
+  return { cadenaControl: cadena, cadenaDirecta: cadena, esLocal: true, resend: null, secretoTurnstile: null, cubeta: null, espacioKV: null, salas: null, redis: null };
 }
 
 export function esEntornoLocal(entorno: Entorno): boolean {
@@ -57,7 +65,7 @@ export function leerCadenaDeControl(entorno: Entorno): string | undefined {
  */
 export function leerConfiguracion(entorno: Entorno): Configuracion {
   const esLocal = esEntornoLocal(entorno);
-  const faltantes = ["DATABASE_URL", "ARCHIVOS", "CONFIG", ...(esLocal ? [] : ["RESEND_API_KEY", "CORREO_REMITENTE", "TURNSTILE_SECRET_KEY"])].filter(
+  const faltantes = ["DATABASE_URL", "ARCHIVOS", "CONFIG", "SALA_EMPRESA", ...(esLocal ? [] : ["RESEND_API_KEY", "CORREO_REMITENTE", "TURNSTILE_SECRET_KEY"])].filter(
     (nombre) => !entorno[nombre as keyof Entorno],
   );
 
@@ -73,5 +81,7 @@ export function leerConfiguracion(entorno: Entorno): Configuracion {
     secretoTurnstile: entorno.TURNSTILE_SECRET_KEY ?? null,
     cubeta: entorno.ARCHIVOS ?? null,
     espacioKV: entorno.CONFIG ?? null,
+    salas: entorno.SALA_EMPRESA ?? null,
+    redis: entorno.UPSTASH_REDIS_REST_URL && entorno.UPSTASH_REDIS_REST_TOKEN ? { url: entorno.UPSTASH_REDIS_REST_URL, token: entorno.UPSTASH_REDIS_REST_TOKEN } : null,
   };
 }

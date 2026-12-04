@@ -154,4 +154,32 @@ describe("cálculo de turnos (SC-002)", () => {
     expect(new Set(turnos.map((turno) => turno.canchaId))).toEqual(new Set(["c2"]));
     expect(turnos.every((turno) => turno.estado === "mantenimiento" && turno.motivo === null)).toBe(true);
   });
+
+  it("las reservas activas marcan sus turnos: separada o por verificar en proceso, pagada reservado", () => {
+    const reservas = [
+      { canchaId: "c1", inicio: new Date("2026-12-07T19:00:00-05:00"), fin: new Date("2026-12-07T21:00:00-05:00"), estado: "pagada" as const },
+      { canchaId: "c1", inicio: new Date("2026-12-07T10:00:00-05:00"), fin: new Date("2026-12-07T11:00:00-05:00"), estado: "separada" as const },
+      { canchaId: "c1", inicio: new Date("2026-12-07T12:00:00-05:00"), fin: new Date("2026-12-07T13:00:00-05:00"), estado: "por_verificar" as const },
+      { canchaId: "otra", inicio: new Date("2026-12-07T08:00:00-05:00"), fin: new Date("2026-12-07T09:00:00-05:00"), estado: "pagada" as const },
+    ];
+    const { turnos } = calcularTurnos(entrada({ reservas }));
+    const estadoA = (inicio: string) => turnos.find((turno) => hora(turno.inicio) === inicio)?.estado;
+
+    expect([estadoA("08:00"), estadoA("10:00"), estadoA("12:00"), estadoA("19:00"), estadoA("20:00"), estadoA("21:00")]).toEqual([
+      "disponible",
+      "en_proceso",
+      "en_proceso",
+      "reservado",
+      "reservado",
+      "disponible",
+    ]);
+  });
+
+  it("un bloqueo o el mantenimiento pesan más que una reserva", () => {
+    const reservas = [{ canchaId: "c1", inicio: new Date("2026-12-07T14:00:00-05:00"), fin: new Date("2026-12-07T15:00:00-05:00"), estado: "pagada" as const }];
+    const bloqueos = [{ canchaId: null, inicio: new Date("2026-12-07T14:00:00-05:00"), fin: new Date("2026-12-07T15:00:00-05:00"), motivo: "Corte de luz" }];
+
+    expect(calcularTurnos(entrada({ reservas, bloqueos })).turnos.find((turno) => hora(turno.inicio) === "14:00")?.estado).toBe("bloqueado");
+    expect(calcularTurnos(entrada({ reservas, canchas: [{ ...CANCHA, estado: "mantenimiento" }] })).turnos[6]?.estado).toBe("mantenimiento");
+  });
 });

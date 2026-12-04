@@ -1,7 +1,8 @@
-import { createRoute, type OpenAPIHono } from "@hono/zod-openapi";
-import { esquemaComplejoPublico, esquemaErrorApi } from "@pichangaflow/shared";
+import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { esquemaComplejoPublico, esquemaDisponibilidad, esquemaErrorApi } from "@pichangaflow/shared";
 import { obtenerEmpresaActual } from "../../../application/casos-de-uso/empresas/consultar-empresas";
 import { obtenerVistaPublica } from "../../../application/casos-de-uso/complejo/publico";
+import { consultarDisponibilidad } from "../../../application/casos-de-uso/reservas/disponibilidad";
 import type { EntornoApp } from "../contexto";
 
 /** Un minuto en el navegador: lo mismo que tarda KV en propagar un cambio del admin. */
@@ -17,10 +18,28 @@ const rutaComplejoPublico = createRoute({
   },
 });
 
+const rutaDisponibilidad = createRoute({
+  method: "get",
+  path: "/api/publico/disponibilidad",
+  summary: "Turnos de un día con precio y estado (libre, en proceso, reservado…), sin cuenta",
+  request: { query: z.object({ fecha: z.iso.date("Indica la fecha como AAAA-MM-DD.") }) },
+  responses: {
+    200: { description: "Disponibilidad", content: { "application/json": { schema: esquemaDisponibilidad } } },
+    404: { description: "Complejo no encontrado", content: { "application/json": { schema: esquemaErrorApi } } },
+  },
+});
+
 export function registrarRutaPublico<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
   app.openapi(rutaComplejoPublico, async (c) => {
     const empresa = await obtenerEmpresaActual(c.get("subdominio"), c.get("deps"));
     c.header("cache-control", CACHE_PUBLICA);
     return c.json(await obtenerVistaPublica(empresa, c.get("deps")), 200);
+  });
+
+  // La disponibilidad cambia en segundos: nunca se guarda en el navegador; se avisa en vivo.
+  app.openapi(rutaDisponibilidad, async (c) => {
+    const empresa = await obtenerEmpresaActual(c.get("subdominio"), c.get("deps"));
+    c.header("cache-control", "no-store");
+    return c.json(await consultarDisponibilidad(c.req.valid("query").fecha, empresa, c.get("deps")), 200);
   });
 }

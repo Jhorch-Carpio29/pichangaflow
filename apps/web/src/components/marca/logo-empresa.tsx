@@ -29,7 +29,8 @@ export function LogoEmpresa({ nombre, logoUrl, claro = false, tamano = "md", cla
       className={cn(
         "grid shrink-0 place-items-center rounded-tarjeta font-titulo font-semibold tracking-tight",
         TAMANOS[tamano],
-        claro ? "bg-white/15 text-white ring-1 ring-white/25" : "bg-marca text-white",
+        // Sobre el color de la marca se oscurece (no se aclara): así el texto blanco siempre se lee.
+        claro ? "bg-black/20 text-white ring-1 ring-white/25" : "bg-marca text-white",
         className,
       )}
     >

@@ -8,19 +8,23 @@
 
 ## Escenarios
 
-| # | Pasos | Resultado esperado |
-|---|---|---|
-| 1 | Sin ingresar, abrir el complejo y elegir mañana | Turnos con precio y mapa en colores |
-| 2 | Pulsar "Separar" en un turno sin sesión | Pide ingresar y vuelve al mismo turno |
-| 3 | Separar 2 turnos seguidos | Una reserva con la suma de precios y la cuenta regresiva |
-| 4 | En otro navegador mirar el mismo día | El turno se ve amarillo sin recargar |
-| 5 | Subir la captura | La reserva queda "por verificar" y aparece en "Pagos por verificar" del cajero |
-| 6 | El cajero confirma | La reserva queda pagada, el turno rojo y llega el correo |
-| 7 | Separar otra y esperar el tiempo de separación | Vence y el turno vuelve a verde |
-| 8 | Rechazar un pago con motivo | Reserva cancelada, turno libre y correo con el motivo |
-| 9 | Cancelar una reserva pagada dentro del plazo | Cancelada con devolución pendiente |
-| 10 | Reprogramar una reserva pagada | Cambia de horario; no se puede reprogramar de nuevo |
-| 11 | Abrir la captura de otro cliente | 404 |
+| # | Pasos | Resultado esperado | Prueba automática |
+|---|---|---|---|
+| 1 | Sin ingresar, abrir el complejo y elegir mañana | Turnos con precio y mapa en colores | `disponibilidad.spec.ts` |
+| 2 | Pulsar "Separar" en un turno sin sesión | Pide ingresar y vuelve al mismo turno | `disponibilidad.spec.ts` |
+| 3 | Separar 2 turnos seguidos | Una reserva con la suma de precios y la cuenta regresiva | `separar.test.ts`, `disponibilidad.spec.ts` |
+| 4 | En otro navegador mirar el mismo día | El turno se ve amarillo sin recargar | `reservas.spec.ts` |
+| 5 | Subir la captura | La reserva queda "por verificar" y aparece en "Pagos por verificar" del cajero | `reservas.spec.ts` |
+| 6 | El cajero confirma | La reserva queda pagada, el turno rojo y llega el correo | `reservas.spec.ts`, `verificar.test.ts` |
+| 7 | Separar otra y esperar el tiempo de separación | Vence y el turno vuelve a verde | `disponibilidad.test.ts`, `mis-reservas.spec.ts` |
+| 8 | Rechazar un pago con motivo | Reserva cancelada, turno libre y correo con el motivo | `verificar.test.ts`, `caja.spec.ts` |
+| 9 | Cancelar una reserva pagada dentro del plazo | Cancelada con devolución pendiente | `mis-reservas.test.ts`, `mis-reservas.spec.ts` |
+| 10 | Reprogramar una reserva pagada | Cambia de horario; no se puede reprogramar de nuevo | `mis-reservas.test.ts`, `mis-reservas.spec.ts` |
+| 11 | Abrir la captura de otro cliente | 404 | `rutas-reservas.test.ts` |
+| 12 | El admin bloquea un turno de hoy con el mapa abierto en otra ventana | El turno se ve gris sin recargar | `calendario.test.ts` |
+| 13 | Cortar la conexión (modo avión) y volver | La pantalla muestra el estado actual sin recargar la página | `mis-reservas.spec.ts` |
+
+Para probar varios roles a la vez, usa una ventana de incógnito u otro perfil del navegador: la sesión es una por navegador.
 
 ## Pruebas
 

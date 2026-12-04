@@ -84,16 +84,16 @@
 
 **Prueba independiente**: sin ingresar, abrir la dirección del complejo y ver lo configurado sin datos privados.
 
-- [ ] T046 [P] [US6] Pruebas de la vista pública (sin datos privados, armado desde la caché) en `tests/pruebas-unitarias/api/publico.test.ts`
-- [ ] T047 [US6] Crear el caso de uso que arma y guarda la vista pública en `apps/api/src/application/casos-de-uso/complejo/publico.ts` y la ruta en `apps/api/src/interface/http/rutas/publico.ts`
-- [ ] T048 [US6] Crear la página pública con fotos, mapa, "cómo llegar", servicios, horario, plano en modo lectura y precio desde en `apps/web/src/modulos/complejo/publico/` y `apps/web/src/app/complejo/[subdominio]/page.tsx`
+- [X] T046 [P] [US6] Pruebas de la vista pública (sin datos privados, armado desde la caché) en `tests/pruebas-unitarias/api/publico.test.ts`
+- [X] T047 [US6] Crear el caso de uso que arma y guarda la vista pública en `apps/api/src/application/casos-de-uso/complejo/publico.ts` y la ruta en `apps/api/src/interface/http/rutas/publico.ts`
+- [X] T048 [US6] Crear la página pública con fotos, mapa, "cómo llegar", servicios, horario, plano en modo lectura y precio desde en `apps/web/src/modulos/complejo/publico/` y `apps/web/src/app/complejo/[subdominio]/page.tsx`
 
 ## Phase 9: Polish y despliegue
 
-- [ ] T049 Pruebas de integración de repositorios y de cada rol contra cada ruta nueva en `tests/pruebas-de-integracion/complejo.test.ts`
-- [ ] T050 Pruebas end-to-end con axe en computadora y celular en `tests/pruebas-end-to-end/complejo.spec.ts`
-- [ ] T051 [MANUAL] Cloudflare: crear el bucket R2 `pichangaflow-archivos` y el espacio KV `pichangaflow-config`, y anotar el id del KV en `apps/api/wrangler.jsonc`, según `infra/README.md`
-- [ ] T052 Documentar el paso manual en `infra/README.md` y revisar cada escenario de `specs/005-configuracion-complejo/quickstart.md`
+- [X] T049 Pruebas de integración de repositorios y de cada rol contra cada ruta nueva en `tests/pruebas-de-integracion/complejo.test.ts`
+- [X] T050 Pruebas end-to-end con axe en computadora y celular en `tests/pruebas-end-to-end/complejo.spec.ts`
+- [X] T051 [MANUAL] Cloudflare: crear el bucket R2 `pichangaflow-archivos` y el espacio KV `pichangaflow-config`, y anotar el id del KV en `apps/api/wrangler.jsonc`, según `infra/README.md`
+- [X] T052 Documentar el paso manual en `infra/README.md` y revisar cada escenario de `specs/005-configuracion-complejo/quickstart.md`
 - [ ] T053 Publicar y probar en `pichangaflow.online`
 
 ## Dependencies

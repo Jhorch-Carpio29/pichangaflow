@@ -130,6 +130,26 @@ test.describe("página de cada complejo", () => {
 
   test("muestra la empresa activa", async ({ page }) => {
     await responder(page, 200, { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#1b5da6" });
+    await page.route("**/api/publico/complejo", (ruta) =>
+      ruta.fulfill({
+        json: {
+          nombre: "Canchas Lima",
+          descripcion: null,
+          direccion: null,
+          latitud: null,
+          longitud: null,
+          telefono: null,
+          whatsapp: null,
+          horarioAtencion: null,
+          servicios: [],
+          colorMarca: "#1b5da6",
+          logoUrl: null,
+          fotos: [],
+          horario: { duracionTurno: 60, dias: [] },
+          canchas: [],
+        },
+      }),
+    );
     await page.goto(COMPLEJO);
 
     await expect(page.getByRole("heading", { name: "Canchas Lima" })).toBeVisible();

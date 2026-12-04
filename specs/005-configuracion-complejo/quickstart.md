@@ -16,13 +16,13 @@
 | 3 | Subir un PDF como logo | Mensaje claro y nada cambia |
 | 4 | Crear 3 canchas y moverlas en el plano; recargar | Siguen en su lugar |
 | 5 | Mover una cancha solo con el teclado | Se mueve y se guarda |
-| 6 | Lunes 08:00–23:00, turnos de 60 min; tarifas S/ 60 hasta 18:00 y S/ 90 después | `GET /api/turnos` del lunes: 15 turnos, el de 19:00 cuesta S/ 90 |
+| 6 | En `/panel/tarifas`: lunes 08:00–23:00, turnos de 60 min; tarifas S/ 60 hasta 18:00 y S/ 90 después | "Turnos del día" del lunes: 15 turnos, el de 19:00 cuesta S/ 90 |
 | 7 | Guardar dos franjas que se cruzan | Error que marca el cruce |
 | 8 | Marcar un feriado como cerrado | Ese día no tiene turnos |
 | 9 | Bloquear la cancha 1 de 14:00 a 16:00 | Esos turnos salen bloqueados con su motivo |
 | 10 | Subir el QR de Yape con número y titular y activarlo | Queda activo |
 | 11 | Sin ingresar, abrir `http://pruebalocal.localhost:3000` | Perfil, fotos, mapa, canchas y precio desde; sin datos privados |
-| 12 | Ingresar como Cajero y abrir la configuración | Ve canchas y horarios, pero no puede cambiarlos |
+| 12 | Ingresar como Cajero y abrir `/panel/canchas` | Vuelve a su inicio; el back le deja consultar canchas, horario y turnos, pero responde 403 si intenta cambiarlos |
 
 ## Pruebas
 

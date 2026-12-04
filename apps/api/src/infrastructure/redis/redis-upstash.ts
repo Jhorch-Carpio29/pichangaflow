@@ -4,8 +4,17 @@ import type { CacheDisponibilidad, CandadoHorarios } from "../../application/pue
 /** La disponibilidad pública se guarda solo 2 segundos: protege la base en horas punta sin mostrar datos viejos. */
 const SEGUNDOS_DISPONIBILIDAD = 2;
 
-export function abrirRedis(url: string, token: string): Redis {
-  return new Redis({ url, token, retry: false });
+/**
+ * Abre el cliente de Upstash. Redis es opcional: si sus datos están mal (por ejemplo, una URL
+ * pegada con comillas), se avisa en los logs y la app sigue sin él, nunca se cae.
+ */
+export function abrirRedis(url: string, token: string): Redis | null {
+  try {
+    return new Redis({ url, token, retry: false });
+  } catch (error) {
+    console.error("Los datos de Upstash Redis no son válidos; se sigue sin Redis", error);
+    return null;
+  }
 }
 
 /**

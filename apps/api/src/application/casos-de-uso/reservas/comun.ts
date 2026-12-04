@@ -69,17 +69,19 @@ export async function vistaDeReserva(
   reserva: ReservaGuardada,
   contexto: ContextoReserva,
   deps: Pick<Dependencias, "canchasDe" | "politicasDe">,
+  /** Para listas: los nombres de las canchas ya leídos, así no se busca una por una. */
+  nombresDeCanchas?: Map<string, string>,
 ): Promise<Reserva> {
   const esDueno = reserva.cliente.usuarioId === contexto.usuario.id;
-  const [cancha, medios] = await Promise.all([
-    deps.canchasDe(contexto.empresa).buscar(reserva.canchaId),
+  const [nombre, medios] = await Promise.all([
+    nombresDeCanchas ? nombresDeCanchas.get(reserva.canchaId) : deps.canchasDe(contexto.empresa).buscar(reserva.canchaId).then((cancha) => cancha?.nombre),
     esDueno && reserva.estado === "separada" ? deps.politicasDe(contexto.empresa).mediosDePago() : Promise.resolve([]),
   ]);
 
   return {
     id: reserva.id,
     canchaId: reserva.canchaId,
-    canchaNombre: cancha?.nombre ?? "Cancha",
+    canchaNombre: nombre ?? "Cancha",
     inicio: reserva.inicio.toISOString(),
     fin: reserva.fin.toISOString(),
     turnos: reserva.turnos,
@@ -99,4 +101,17 @@ export async function vistaDeReserva(
     ),
     cliente: esPersonalDeCaja(contexto.rol) ? { nombre: reserva.cliente.nombre, correo: reserva.cliente.correo, celular: reserva.cliente.celular } : null,
   };
+}
+
+/** Los nombres de las canchas de la empresa, para armar listas de reservas. */
+export async function nombresDeCanchas(contexto: ContextoReserva, deps: Pick<Dependencias, "canchasDe">): Promise<Map<string, string>> {
+  return new Map((await deps.canchasDe(contexto.empresa).listar()).map((cancha) => [cancha.id, cancha.nombre]));
+}
+
+const formatoDia = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Lima" });
+const formatoHora = new Intl.DateTimeFormat("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
+
+/** "sábado, 5 de diciembre de 19:00 a 20:00", en hora de Lima, para los correos. */
+export function horarioEnTexto(reserva: Pick<ReservaGuardada, "inicio" | "fin">): string {
+  return `${formatoDia.format(reserva.inicio)} de ${formatoHora.format(reserva.inicio)} a ${formatoHora.format(reserva.fin)}`;
 }

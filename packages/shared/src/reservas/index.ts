@@ -83,6 +83,24 @@ export const esquemaReserva = z.object({
   cliente: z.object({ nombre: z.string(), correo: z.string(), celular: z.string().nullable() }).nullable(),
 });
 
+/** Un pago que espera al cajero, con cuánto lleva esperando (RF-CAJ-02, RF-PAG-04). */
+export const esquemaPagoPorVerificar = z.object({
+  reserva: esquemaReserva,
+  subidoEn: z.string(),
+  minutos: z.number().int(),
+  /** Lleva más minutos que el aviso de la política: se resalta. */
+  atrasado: z.boolean(),
+});
+
+export const esquemaPagosPorVerificar = z.object({ avisoMin: z.number().int(), pagos: z.array(esquemaPagoPorVerificar) });
+
+export const esquemaRechazoPago = z.object({
+  motivo: z.string().trim().min(5, "Explica el motivo en pocas palabras.").max(200, "El motivo es muy largo."),
+});
+
+/** Las reservas activas de un día, para la agenda del personal. */
+export const esquemaAgenda = z.object({ fecha: z.iso.date(), reservas: z.array(esquemaReserva) });
+
 /** Datos de la captura que acompañan a la imagen. */
 export const esquemaDatosCaptura = z.object({
   medio: z.enum(["yape", "plin"], "Elige con qué pagaste."),
@@ -100,3 +118,6 @@ export type Reserva = z.infer<typeof esquemaReserva>;
 export type MedioParaPagar = z.infer<typeof esquemaMedioParaPagar>;
 export type Disponibilidad = z.infer<typeof esquemaDisponibilidad>;
 export type AvisoEnVivo = z.infer<typeof esquemaAvisoEnVivo>;
+export type PagoPorVerificar = z.infer<typeof esquemaPagoPorVerificar>;
+export type PagosPorVerificar = z.infer<typeof esquemaPagosPorVerificar>;
+export type Agenda = z.infer<typeof esquemaAgenda>;

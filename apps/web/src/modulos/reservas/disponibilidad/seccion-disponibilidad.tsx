@@ -54,7 +54,7 @@ function nombreChip(fecha: string, hoy: string) {
 }
 
 /** Fechas de la semana y "otra fecha" para ir más lejos. */
-function SelectorFecha({ fecha, alCambiar }: { fecha: string; alCambiar: (fecha: string) => void }) {
+export function SelectorFecha({ fecha, alCambiar }: { fecha: string; alCambiar: (fecha: string) => void }) {
   const hoy = hoyEnLima();
   const dias = Array.from({ length: DIAS_VISIBLES }, (_, indice) => sumarDias(hoy, indice));
 
@@ -105,7 +105,7 @@ function Leyenda() {
 }
 
 /** El mapa del complejo a una hora: cada cancha con el color del estado de su turno (RF-RES-02). */
-function MapaEnVivo({ canchas, dia }: { canchas: CanchaPublica[]; dia: Disponibilidad }) {
+export function MapaEnVivo({ canchas, dia }: { canchas: CanchaPublica[]; dia: Disponibilidad }) {
   const horas = useMemo(() => [...new Set(dia.turnos.map(horaDe))].sort(), [dia.turnos]);
   const primeraLibre = dia.turnos.find((turno) => turno.estado === "disponible");
   const [elegida, setElegida] = useState<string | null>(null);

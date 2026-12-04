@@ -77,6 +77,8 @@ export const MENUS: Record<Rol, MenuRol> = {
         titulo: "General",
         opciones: [
           { nombre: "Dashboard", icono: LayoutDashboard, destino: "/panel" },
+          { nombre: "Agenda del día", icono: CalendarDays, destino: "/panel/agenda" },
+          { nombre: "Pagos por verificar", icono: BadgeCheck, destino: "/panel/pagos" },
           { nombre: "Reportes", icono: ChartColumn, destino: "/panel/reportes" },
           { nombre: "Clientes", icono: Users, destino: "/panel/clientes" },
           { nombre: "Cierres de caja", icono: ReceiptText, destino: "/panel/cierres" },

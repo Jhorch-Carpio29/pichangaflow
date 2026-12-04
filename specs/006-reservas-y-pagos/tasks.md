@@ -46,10 +46,10 @@
 
 **Prueba independiente**: con una reserva por verificar, confirmarla y rechazar otra con motivo.
 
-- [ ] T023 [P] [US3] Pruebas de verificar (confirmar, rechazar con motivo, doble decisión, correo con la marca, aviso por tiempo) en `tests/pruebas-unitarias/api/verificar.test.ts`
-- [ ] T024 [US3] Crear los casos de uso de pagos por verificar, confirmar y rechazar, y la agenda del día en `apps/api/src/application/casos-de-uso/reservas/verificar.ts` y `agenda.ts`
-- [ ] T025 [US3] Crear las rutas de pagos y agenda en `apps/api/src/interface/http/rutas/pagos.ts`
-- [ ] T026 [US3] Crear "Pagos por verificar" (captura ampliable, resaltado por tiempo) y "Agenda del día" (mapa en vivo y lista) en `apps/web/src/modulos/reservas/caja/` y sus páginas en `apps/web/src/app/complejo/[subdominio]/panel/pagos` y `panel/agenda`; sumar "Pagos por verificar" al menú del admin en `apps/web/src/config/menus.ts`
+- [X] T023 [P] [US3] Pruebas de verificar (confirmar, rechazar con motivo, doble decisión, correo con la marca, aviso por tiempo) en `tests/pruebas-unitarias/api/verificar.test.ts`
+- [X] T024 [US3] Crear los casos de uso de pagos por verificar, confirmar y rechazar, y la agenda del día en `apps/api/src/application/casos-de-uso/reservas/verificar.ts` y `agenda.ts`
+- [X] T025 [US3] Crear las rutas de pagos y agenda en `apps/api/src/interface/http/rutas/pagos.ts`
+- [X] T026 [US3] Crear "Pagos por verificar" (captura ampliable, resaltado por tiempo) y "Agenda del día" (mapa en vivo y lista) en `apps/web/src/modulos/reservas/caja/` y sus páginas en `apps/web/src/app/complejo/[subdominio]/panel/pagos` y `panel/agenda`; sumar "Pagos por verificar" al menú del admin en `apps/web/src/config/menus.ts`
 
 ## Phase 6: User Story 4 - Mis reservas (P2)
 

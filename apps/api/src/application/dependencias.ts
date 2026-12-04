@@ -46,6 +46,8 @@ export type Dependencias = {
   calendarioDe(empresa: Empresa): RepositorioCalendario;
   politicasDe(empresa: Empresa): RepositorioPoliticas;
   reservasDe(empresa: Empresa): RepositorioReservas;
+  /** Junta varias lecturas de la base de la empresa en una sola transacción (más rápido). Solo para leer. */
+  leerJunto<Resultado>(empresa: Empresa, trabajo: () => Promise<Resultado>): Promise<Resultado>;
   candado: CandadoHorarios;
   cacheDisponibilidad: CacheDisponibilidad;
   sala: SalaEnVivo;

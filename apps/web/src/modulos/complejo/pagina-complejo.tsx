@@ -15,7 +15,7 @@ import { SeccionDisponibilidad } from "@/modulos/reservas/disponibilidad/seccion
 import { ConMarcaDelComplejo } from "./marca-del-complejo";
 import { MapaUbicacion } from "./perfil/mapa-ubicacion";
 
-function useComplejoPublico() {
+export function useComplejoPublico() {
   return useQuery({ queryKey: ["complejo-publico"], queryFn: () => pedirApi("/api/publico/complejo", { esquema: esquemaComplejoPublico }), staleTime: 60_000 });
 }
 

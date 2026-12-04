@@ -11,7 +11,7 @@ import type { EntornoApp } from "../contexto";
 import { exigirSesion } from "../middleware/peticion";
 
 /** Una reserva siempre se pide en la dirección de un complejo, así que la sesión trae su empresa. */
-function contextoDe(sesion: SesionActual): ContextoReserva {
+export function contextoDe(sesion: SesionActual): ContextoReserva {
   if (!sesion.empresa) throw new ErrorDeNegocio("sin_permiso", "Las reservas se hacen en la página de un complejo.");
   return { empresa: sesion.empresa as Empresa, usuario: sesion.usuario, rol: sesion.rol };
 }

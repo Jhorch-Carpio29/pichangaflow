@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { Plano } from "@/modulos/complejo/canchas/plano";
 import { hoyEnLima, sumarDias } from "@/modulos/complejo/calendario/fechas";
 import { useDisponibilidad } from "./api";
-import { ESTILO_TURNO, LEYENDA } from "./estados";
+import { ESTILO_TURNO, estadoVisible, LEYENDA } from "./estados";
 
 const DIAS_VISIBLES = 7;
 
@@ -22,16 +22,9 @@ const formatoChip = new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "n
 const horaDe = (turno: Turno) => turno.inicio.slice(11, 16);
 const instante = (fecha: string) => new Date(fecha).getTime();
 
-/** Un turno se puede elegir si está libre, tiene precio, el complejo vende en línea y entra en la anticipación. */
+/** Un turno se puede elegir si se ve libre (no pasó y entra en la anticipación), tiene precio y el complejo vende en línea. */
 function esElegible(turno: Turno, dia: Disponibilidad) {
-  const inicio = instante(turno.inicio);
-  return (
-    dia.seVendeEnLinea &&
-    turno.estado === "disponible" &&
-    turno.precio !== null &&
-    inicio >= instante(dia.separableDesde) &&
-    inicio <= instante(dia.separableHasta)
-  );
+  return dia.seVendeEnLinea && turno.precio !== null && estadoVisible(turno, dia) === "disponible";
 }
 
 /**
@@ -107,13 +100,13 @@ function Leyenda() {
 /** El mapa del complejo a una hora: cada cancha con el color del estado de su turno (RF-RES-02). */
 export function MapaEnVivo({ canchas, dia }: { canchas: CanchaPublica[]; dia: Disponibilidad }) {
   const horas = useMemo(() => [...new Set(dia.turnos.map(horaDe))].sort(), [dia.turnos]);
-  const primeraLibre = dia.turnos.find((turno) => turno.estado === "disponible");
+  const primeraLibre = dia.turnos.find((turno) => estadoVisible(turno, dia) === "disponible");
   const [elegida, setElegida] = useState<string | null>(null);
   const hora = elegida && horas.includes(elegida) ? elegida : (primeraLibre ? horaDe(primeraLibre) : horas[0]) ?? null;
 
   const enPlano = canchas.map((cancha) => {
     const turno = dia.turnos.find((actual) => actual.canchaId === cancha.id && horaDe(actual) === hora);
-    const estilo = turno ? ESTILO_TURNO[turno.estado] : ESTILO_TURNO.bloqueado;
+    const estilo = turno ? ESTILO_TURNO[estadoVisible(turno, dia)] : ESTILO_TURNO.bloqueado;
     return { ...cancha, color: estilo.color, detalle: `${estilo.nombre} a las ${hora}` };
   });
 
@@ -165,11 +158,12 @@ function TurnosDeCancha({ cancha, turnos, dia, elegidos, alElegir }: TurnosDeCan
       ) : (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {turnos.map((turno) => {
-            const estilo = ESTILO_TURNO[turno.estado];
+            const visible = estadoVisible(turno, dia);
+            const estilo = ESTILO_TURNO[visible];
             const contenido = (
               <>
                 <p className="text-sm font-semibold tabular-nums">{horaDe(turno)}</p>
-                <p className="text-xs tabular-nums">{turno.estado === "disponible" && turno.precio !== null ? formatearSoles(turno.precio) : estilo.nombre}</p>
+                <p className="text-xs tabular-nums">{visible === "disponible" && turno.precio !== null ? formatearSoles(turno.precio) : estilo.nombre}</p>
               </>
             );
 

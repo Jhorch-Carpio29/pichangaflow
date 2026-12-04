@@ -1,8 +1,9 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { esquemaDatosCaptura, esquemaNuevaReserva, esquemaReserva } from "@pichangaflow/shared";
+import { esquemaCancelacion, esquemaDatosCaptura, esquemaMisReservas, esquemaNuevaReserva, esquemaReprogramacion, esquemaReserva } from "@pichangaflow/shared";
 import type { Context } from "hono";
 import { exigirRol, type SesionActual } from "../../../application/casos-de-uso/acceso/sesion";
 import type { ContextoReserva } from "../../../application/casos-de-uso/reservas/comun";
+import { cancelarReserva, misReservas, reprogramarReserva } from "../../../application/casos-de-uso/reservas/mis-reservas";
 import { obtenerReserva, subirCaptura, verCaptura } from "../../../application/casos-de-uso/reservas/pagar";
 import { separarTurnos } from "../../../application/casos-de-uso/reservas/separar";
 import type { Empresa } from "../../../domain/empresa/empresa";
@@ -40,6 +41,29 @@ const rutaReserva = createRoute({
   responses: { 200: { description: "Reserva", content: { "application/json": { schema: esquemaReserva } } } },
 });
 
+const rutaMias = createRoute({
+  method: "get",
+  path: "/api/reservas/mias",
+  summary: "Las reservas del cliente en este complejo: próximas primero",
+  responses: { 200: { description: "Mis reservas", content: { "application/json": { schema: esquemaMisReservas } } } },
+});
+
+const rutaCancelar = createRoute({
+  method: "post",
+  path: "/api/reservas/{id}/cancelar",
+  summary: "El cliente cancela su reserva; si corresponde, queda una devolución pendiente",
+  request: { params: parametroId },
+  responses: { 200: { description: "Reserva cancelada", content: { "application/json": { schema: esquemaCancelacion } } } },
+});
+
+const rutaReprogramar = createRoute({
+  method: "post",
+  path: "/api/reservas/{id}/reprogramar",
+  summary: "Mueve una reserva pagada a otros turnos libres, una sola vez",
+  request: { params: parametroId, body: { content: { "application/json": { schema: esquemaReprogramacion } } } },
+  responses: { 200: { description: "Reserva reprogramada", content: { "application/json": { schema: esquemaReserva } } } },
+});
+
 export function registrarRutasReservas<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
   for (const ruta of ["/api/reservas", "/api/reservas/*"]) app.use(ruta, exigirSesion<Env>());
 
@@ -47,6 +71,22 @@ export function registrarRutasReservas<Env extends object>(app: OpenAPIHono<Ento
     const sesion = c.get("sesion");
     exigirRol(sesion, ["cliente"]);
     return c.json(await separarTurnos(c.req.valid("json"), contextoDe(sesion), c.get("deps")), 201);
+  });
+
+  // Antes que `/api/reservas/{id}`: "mias" no es un id.
+  app.openapi(rutaMias, async (c) => {
+    exigirRol(c.get("sesion"), ["cliente"]);
+    return c.json(await misReservas(contextoDe(c.get("sesion")), c.get("deps")), 200);
+  });
+
+  app.openapi(rutaCancelar, async (c) => {
+    exigirRol(c.get("sesion"), ["cliente"]);
+    return c.json(await cancelarReserva(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("deps")), 200);
+  });
+
+  app.openapi(rutaReprogramar, async (c) => {
+    exigirRol(c.get("sesion"), ["cliente"]);
+    return c.json(await reprogramarReserva(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 200);
   });
 
   app.openapi(rutaReserva, async (c) => c.json(await obtenerReserva(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("deps")), 200));

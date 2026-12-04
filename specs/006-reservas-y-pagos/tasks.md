@@ -55,9 +55,9 @@
 
 **Prueba independiente**: cancelar dentro del plazo y ver la devolución pendiente; intentarlo fuera del plazo.
 
-- [ ] T027 [P] [US4] Pruebas de mis reservas, cancelar (con y sin devolución) y reprogramar (una vez, diferencia por cobrar, ocupado) en `tests/pruebas-unitarias/api/mis-reservas.test.ts`
-- [ ] T028 [US4] Crear los casos de uso de mis reservas, cancelar y reprogramar en `apps/api/src/application/casos-de-uso/reservas/mis-reservas.ts` y sus rutas en `apps/api/src/interface/http/rutas/reservas.ts`
-- [ ] T029 [US4] Crear "Mis reservas" con estados, retomar el pago, cancelar, reprogramar, Google Calendar, WhatsApp y Cómo llegar en `apps/web/src/modulos/reservas/mis-reservas/` y `apps/web/src/app/complejo/[subdominio]/cuenta/reservas/`
+- [X] T027 [P] [US4] Pruebas de mis reservas, cancelar (con y sin devolución) y reprogramar (una vez, diferencia por cobrar, ocupado) en `tests/pruebas-unitarias/api/mis-reservas.test.ts`
+- [X] T028 [US4] Crear los casos de uso de mis reservas, cancelar y reprogramar en `apps/api/src/application/casos-de-uso/reservas/mis-reservas.ts` y sus rutas en `apps/api/src/interface/http/rutas/reservas.ts`
+- [X] T029 [US4] Crear "Mis reservas" con estados, retomar el pago, cancelar, reprogramar, Google Calendar, WhatsApp y Cómo llegar en `apps/web/src/modulos/reservas/mis-reservas/` y `apps/web/src/app/complejo/[subdominio]/cuenta/reservas/`
 
 ## Phase 7: User Story 5 - Todo en vivo (P2)
 

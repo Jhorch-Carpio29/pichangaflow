@@ -81,7 +81,28 @@ export const esquemaReserva = z.object({
   mediosPago: z.array(esquemaMedioParaPagar),
   /** Solo lo ven el cajero y el admin. */
   cliente: z.object({ nombre: z.string(), correo: z.string(), celular: z.string().nullable() }).nullable(),
+  /** Solo en "Mis reservas": qué puede hacer el cliente hoy según la política del complejo. */
+  acciones: z
+    .object({
+      cancelar: z.boolean(),
+      /** Lo que se le devolvería si cancela ahora; `null` si no corresponde devolución. */
+      devolucion: z.number().int().nullable(),
+      reprogramar: z.boolean(),
+      /** Hasta cuándo aplica la devolución o se puede reprogramar. */
+      plazoHasta: z.string(),
+    })
+    .nullable()
+    .default(null),
 });
+
+export const esquemaMisReservas = z.array(esquemaReserva);
+
+export const esquemaReprogramacion = z.object({
+  canchaId: z.uuid("Elige una cancha."),
+  inicio: z.iso.datetime({ offset: true, message: "Elige un turno." }),
+});
+
+export const esquemaCancelacion = z.object({ reserva: esquemaReserva, devolucion: z.number().int().nullable() });
 
 /** Un pago que espera al cajero, con cuánto lleva esperando (RF-CAJ-02, RF-PAG-04). */
 export const esquemaPagoPorVerificar = z.object({
@@ -121,3 +142,5 @@ export type AvisoEnVivo = z.infer<typeof esquemaAvisoEnVivo>;
 export type PagoPorVerificar = z.infer<typeof esquemaPagoPorVerificar>;
 export type PagosPorVerificar = z.infer<typeof esquemaPagosPorVerificar>;
 export type Agenda = z.infer<typeof esquemaAgenda>;
+export type Reprogramacion = z.infer<typeof esquemaReprogramacion>;
+export type Cancelacion = z.infer<typeof esquemaCancelacion>;

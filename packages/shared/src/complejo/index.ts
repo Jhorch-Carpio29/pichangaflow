@@ -81,6 +81,7 @@ export const esquemaPerfilCompleto = z.object({
 export type PerfilComplejo = z.infer<typeof esquemaPerfilComplejo>;
 export type PerfilCompleto = z.infer<typeof esquemaPerfilCompleto>;
 
+export * from "./calendario";
 export * from "./canchas";
 export * from "./foto";
 export * from "./horario";

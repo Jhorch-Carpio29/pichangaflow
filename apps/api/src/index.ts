@@ -2,10 +2,20 @@ import { abrirDependencias } from "./infrastructure/abrir-dependencias";
 import { VerificadorPostgres } from "./infrastructure/base-de-datos/verificador-postgres";
 import { esEntornoLocal, leerCadenaDeControl, leerConfiguracion, type Entorno } from "./infrastructure/config/entorno";
 import { crearApp } from "./interface/http/app";
+import { crearTareasProgramadas } from "./interface/programadas";
 
-/** Punto de entrada: aquí se unen las capas. */
-export default crearApp<Entorno>({
+const abrirConEntorno = (entorno: Entorno) => abrirDependencias(leerConfiguracion(entorno));
+
+const app = crearApp<Entorno>({
   verificadorPara: (entorno) => new VerificadorPostgres(leerCadenaDeControl(entorno)),
-  abrirDependencias: (entorno) => abrirDependencias(leerConfiguracion(entorno)),
+  abrirDependencias: abrirConEntorno,
   confiaHostReenviado: esEntornoLocal,
 });
+
+/** Punto de entrada: aquí se unen las capas. `fetch` atiende la web y `scheduled`, las tareas programadas. */
+const worker = {
+  fetch: app.fetch,
+  scheduled: crearTareasProgramadas<Entorno>(abrirConEntorno),
+};
+
+export default worker;

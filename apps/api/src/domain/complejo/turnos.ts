@@ -34,6 +34,11 @@ export function sumarDias(fecha: string, dias: number): string {
   return dia.toISOString().slice(0, 10);
 }
 
+/** La fecha de hoy en Lima, "AAAA-MM-DD", sin depender de la zona horaria del servidor. */
+export function hoyEnLima(ahora: Date): string {
+  return new Date(ahora.getTime() - 5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
 /** Día de la semana ISO: 1 = lunes … 7 = domingo. */
 export function diaDeLaSemana(fecha: string): DiaSemana {
   const dia = new Date(`${fecha}T00:00:00Z`).getUTCDay();

@@ -17,6 +17,7 @@ import type {
   RepositorioCanchas,
   RepositorioComplejo,
   RepositorioFeriados,
+  FuenteFeriados,
   RepositorioHorario,
 } from "./puertos/complejo";
 import type { AprovisionadorBases, Auditoria, RepositorioEmpresas, RepositorioPlanes } from "./puertos/empresas";
@@ -43,6 +44,7 @@ export type Dependencias = {
   calendarioDe(empresa: Empresa): RepositorioCalendario;
   /** Feriados nacionales, en la base de control. */
   feriados: RepositorioFeriados;
+  fuenteFeriados: FuenteFeriados;
   archivos: AlmacenArchivos;
   cachePublica: CachePublica;
   /** Libera las conexiones abiertas para la petición. */

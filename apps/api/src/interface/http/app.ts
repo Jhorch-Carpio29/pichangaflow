@@ -6,6 +6,7 @@ import type { EntornoApp, OpcionesApp } from "./contexto";
 import { prepararPeticion } from "./middleware/peticion";
 import { registrarRutasAcceso } from "./rutas/acceso";
 import { registrarRutaArchivos } from "./rutas/archivos";
+import { registrarRutasCalendario } from "./rutas/calendario";
 import { registrarRutasCanchas } from "./rutas/canchas";
 import { registrarRutasComplejo } from "./rutas/complejo";
 import { registrarRutaEmpresaActual } from "./rutas/empresa-actual";
@@ -53,7 +54,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
-  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/archivos/*"]) {
+  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/archivos/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
 
@@ -64,6 +65,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
   registrarRutasComplejo(app);
   registrarRutasCanchas(app);
   registrarRutasHorario(app);
+  registrarRutasCalendario(app);
   registrarRutaArchivos(app);
 
   app.doc31("/api/openapi.json", {

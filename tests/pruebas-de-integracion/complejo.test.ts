@@ -218,4 +218,52 @@ describe("configuración del complejo con PostgreSQL real", () => {
       expect(await feriados.entre("2027-07-01", "2027-07-31")).toEqual([{ fecha: "2027-07-28", nombre: "Fiestas Patrias" }]);
     });
   });
+
+  describe("cierres, bloqueos y feriados (escritura)", () => {
+    const calendario = () => new CalendarioPostgres(conexiones.base(baseEmpresa), EMPRESA);
+
+    it("cierra y abre un feriado sin duplicar la marca", async () => {
+      await calendario().marcarFeriado("2027-07-28", false);
+      await calendario().marcarFeriado("2027-07-28", false);
+      expect(await calendario().diasEspecialesEntre("2027-07-28", "2027-07-28")).toEqual([{ fecha: "2027-07-28", tipo: "feriado_cerrado", motivo: null }]);
+
+      await calendario().marcarFeriado("2027-07-28", true);
+      expect(await calendario().diasEspecialesEntre("2027-07-28", "2027-07-28")).toEqual([]);
+    });
+
+    it("agrega un cierre propio una sola vez y lo quita", async () => {
+      await calendario().agregarCierre("2027-01-02", "Inventario");
+      await expect(calendario().agregarCierre("2027-01-02", "Otra vez")).rejects.toMatchObject({ codigo: "accion_no_permitida" });
+
+      expect(await calendario().quitarCierre("2027-01-02")).toBe(true);
+      expect(await calendario().quitarCierre("2027-01-02")).toBe(false);
+    });
+
+    it("crea un bloqueo con su rango y lo quita", async () => {
+      const creado = await calendario().crearBloqueo({
+        canchaId: null,
+        inicio: new Date("2027-03-02T14:00:00-05:00"),
+        fin: new Date("2027-03-02T16:00:00-05:00"),
+        motivo: "Pintura",
+        creadoPor: USUARIO,
+      });
+
+      expect(creado).toMatchObject({ canchaId: null, motivo: "Pintura" });
+      expect(creado.inicio.toISOString()).toBe("2027-03-02T19:00:00.000Z");
+      expect(await calendario().quitarBloqueo(creado.id)).toBe(true);
+      expect(await calendario().quitarBloqueo(creado.id)).toBe(false);
+    });
+
+    it("guarda feriados nacionales sin duplicarlos", async () => {
+      const feriados = new FeriadosPostgres(drizzle(control));
+      const nuevos = [
+        { fecha: "2028-07-28", nombre: "Fiestas Patrias" },
+        { fecha: "2028-07-29", nombre: "Fiestas Patrias" },
+      ];
+
+      expect(await feriados.guardar(nuevos)).toBe(2);
+      expect(await feriados.guardar(nuevos)).toBe(0);
+      expect(await feriados.guardar([])).toBe(0);
+    });
+  });
 });

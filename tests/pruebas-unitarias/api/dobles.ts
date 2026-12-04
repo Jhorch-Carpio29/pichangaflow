@@ -165,6 +165,8 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   };
   const calendario = { especiales: [] as DiaEspecial[], bloqueos: [] as BloqueoGuardado[] };
   const feriadosNacionales: FeriadoNacional[] = [];
+  /** Nager.Date simulado: anota los años pedidos y puede fallar. */
+  const fuente = { falla: false, pedidos: [] as number[] };
   const canchasPorEmpresa = new Map<string, ReturnType<typeof canchasEnMemoria>>();
   const canchasDe = (empresa: Empresa) => {
     if (!canchasPorEmpresa.has(empresa.id)) canchasPorEmpresa.set(empresa.id, canchasEnMemoria());
@@ -290,8 +292,48 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     calendarioDe: () => ({
       diasEspecialesEntre: async (desde, hasta) => calendario.especiales.filter(({ fecha }) => fecha >= desde && fecha <= hasta),
       bloqueosEntre: async (desde, hasta) => calendario.bloqueos.filter(({ inicio, fin }) => inicio < hasta && fin > desde),
+      marcarFeriado: async (fecha, abre) => {
+        calendario.especiales = calendario.especiales.filter((dia) => !(dia.fecha === fecha && dia.tipo === "feriado_cerrado"));
+        if (!abre) calendario.especiales.push({ fecha, tipo: "feriado_cerrado", motivo: null });
+      },
+      agregarCierre: async (fecha, motivo) => {
+        if (calendario.especiales.some((dia) => dia.fecha === fecha)) throw new ErrorDeNegocio("accion_no_permitida", "Ese día ya está cerrado.");
+        calendario.especiales.push({ fecha, tipo: "cierre_propio", motivo });
+      },
+      quitarCierre: async (fecha) => {
+        const antes = calendario.especiales.length;
+        calendario.especiales = calendario.especiales.filter((dia) => !(dia.fecha === fecha && dia.tipo === "cierre_propio"));
+        return calendario.especiales.length < antes;
+      },
+      crearBloqueo: async ({ canchaId, inicio, fin, motivo }) => {
+        const bloqueo = { canchaId, inicio, fin, motivo, id: crypto.randomUUID() };
+        calendario.bloqueos.push(bloqueo);
+        return bloqueo;
+      },
+      quitarBloqueo: async (id) => {
+        const antes = calendario.bloqueos.length;
+        calendario.bloqueos = calendario.bloqueos.filter((bloqueo) => bloqueo.id !== id);
+        return calendario.bloqueos.length < antes;
+      },
     }),
-    feriados: { entre: async (desde, hasta) => feriadosNacionales.filter(({ fecha }) => fecha >= desde && fecha <= hasta) },
+    feriados: {
+      entre: async (desde, hasta) => feriadosNacionales.filter(({ fecha }) => fecha >= desde && fecha <= hasta),
+      guardar: async (nuevos) => {
+        const libres = nuevos.filter((nuevo) => !feriadosNacionales.some(({ fecha }) => fecha === nuevo.fecha));
+        feriadosNacionales.push(...libres);
+        return libres.length;
+      },
+    },
+    fuenteFeriados: {
+      delAnio: async (anio) => {
+        fuente.pedidos.push(anio);
+        if (fuente.falla) throw new Error("Nager.Date no responde");
+        return [
+          { fecha: `${anio}-07-28`, nombre: "Fiestas Patrias" },
+          { fecha: `${anio}-12-08`, nombre: "Inmaculada Concepción" },
+        ];
+      },
+    },
     archivos,
     cachePublica,
     cerrar: async () => {
@@ -308,7 +350,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, calendario, feriadosNacionales, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, calendario, feriadosNacionales, fuente, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

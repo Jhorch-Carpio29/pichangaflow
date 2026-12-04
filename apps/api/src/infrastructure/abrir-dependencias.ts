@@ -8,6 +8,7 @@ import { CalendarioPostgres, FeriadosPostgres } from "./base-de-datos/repositori
 import { CanchasPostgres } from "./base-de-datos/repositorio-canchas";
 import { ComplejoPostgres } from "./base-de-datos/repositorio-complejo";
 import { HorarioPostgres } from "./base-de-datos/repositorio-horario";
+import { PoliticasPostgres } from "./base-de-datos/repositorio-politicas";
 import { EnlacesPostgres, IntentosPostgres, MembresiasPostgres, SesionesPostgres, UsuariosPostgres } from "./base-de-datos/repositorios-acceso";
 import { AuditoriaPostgres, EmpresasPostgres, PlanesPostgres } from "./base-de-datos/repositorios-empresas";
 import { CacheEnMemoria, CacheKV } from "./cache/cache-kv";
@@ -44,6 +45,7 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     canchasDe: (empresa) => new CanchasPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     horarioDe: (empresa) => new HorarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     calendarioDe: (empresa) => new CalendarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    politicasDe: (empresa) => new PoliticasPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     feriados: new FeriadosPostgres(db),
     fuenteFeriados: new FeriadosNagerDate(),
     archivos: cubeta ? new AlmacenR2(cubeta) : new AlmacenEnMemoria(),

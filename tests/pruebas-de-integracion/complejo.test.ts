@@ -6,6 +6,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import { CalendarioPostgres, FeriadosPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-calendario";
 import { CanchasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-canchas";
 import { HorarioPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-horario";
+import { PoliticasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-politicas";
 import { ComplejoPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-complejo";
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
@@ -264,6 +265,30 @@ describe("configuración del complejo con PostgreSQL real", () => {
       expect(await feriados.guardar(nuevos)).toBe(2);
       expect(await feriados.guardar(nuevos)).toBe(0);
       expect(await feriados.guardar([])).toBe(0);
+    });
+  });
+
+  describe("políticas y medios de pago", () => {
+    const politicas = () => new PoliticasPostgres(conexiones.base(baseEmpresa), EMPRESA);
+
+    it("las políticas guardadas reemplazan a las anteriores", async () => {
+      const nuevas = { separacionMin: 8, avisoPagoMin: 20, anticipacionMinHoras: 2, anticipacionMaxDias: 15, cancelacionHoras: 12, adelantoEventoPct: 40, plazoAdelantoDias: 5 };
+
+      await politicas().guardar(nuevas);
+      await politicas().guardar({ ...nuevas, separacionMin: 6 });
+
+      expect(await politicas().obtener()).toEqual({ ...nuevas, separacionMin: 6 });
+    });
+
+    it("guarda el QR y los datos de Yape, y siempre lista los tres medios", async () => {
+      await politicas().guardarQr("yape", "qr-yape.png");
+      await politicas().guardarMedio("yape", { numero: "987654321", titular: "Canchas Prueba", activo: true });
+
+      expect(await politicas().mediosDePago()).toEqual([
+        { tipo: "yape", numero: "987654321", titular: "Canchas Prueba", qrClave: "qr-yape.png", activo: true },
+        { tipo: "plin", numero: null, titular: null, qrClave: null, activo: false },
+        { tipo: "culqi", numero: null, titular: null, qrClave: null, activo: false },
+      ]);
     });
   });
 });

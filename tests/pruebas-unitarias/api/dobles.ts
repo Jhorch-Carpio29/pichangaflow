@@ -1,4 +1,4 @@
-import type { EstadoEmpresa, Horario, PerfilComplejo, TarifasCancha } from "@pichangaflow/shared";
+import { POLITICAS_POR_DEFECTO, type EstadoEmpresa, type Horario, type PerfilComplejo, type Politicas, type TarifasCancha } from "@pichangaflow/shared";
 import type { Dependencias } from "../../../apps/api/src/application/dependencias";
 import type { Correo, EnlaceGuardado } from "../../../apps/api/src/application/puertos/acceso";
 import type {
@@ -8,9 +8,11 @@ import type {
   DiaEspecial,
   FeriadoNacional,
   FotoGuardada,
+  MedioPagoGuardado,
   RepositorioCanchas,
   RepositorioComplejo,
   RepositorioHorario,
+  RepositorioPoliticas,
 } from "../../../apps/api/src/application/puertos/complejo";
 import type { Membresia, Usuario } from "../../../apps/api/src/domain/acceso/reglas";
 import type { Empresa } from "../../../apps/api/src/domain/empresa/empresa";
@@ -36,6 +38,30 @@ export function usuarioDePrueba(correo: string, datos: Partial<Usuario> = {}): U
 }
 
 type Opciones = { usuarios?: Usuario[]; falloBase?: boolean };
+
+/** Políticas y medios de pago de una empresa en memoria. */
+export function politicasEnMemoria() {
+  const datos = {
+    politicas: { ...POLITICAS_POR_DEFECTO } as Politicas,
+    medios: (["yape", "plin", "culqi"] as const).map((tipo): MedioPagoGuardado => ({ tipo, numero: null, titular: null, qrClave: null, activo: false })),
+  };
+
+  const repositorio: RepositorioPoliticas = {
+    obtener: async () => ({ ...datos.politicas }),
+    guardar: async (politicas) => {
+      datos.politicas = { ...politicas };
+    },
+    mediosDePago: async () => structuredClone(datos.medios),
+    guardarMedio: async (tipo, cambios) => {
+      Object.assign(datos.medios.find((medio) => medio.tipo === tipo) ?? {}, cambios);
+    },
+    guardarQr: async (tipo, qrClave) => {
+      Object.assign(datos.medios.find((medio) => medio.tipo === tipo) ?? {}, { qrClave });
+    },
+  };
+
+  return { datos, repositorio };
+}
 
 /** Horario y tarifas de una empresa en memoria. Empieza con el horario por defecto. */
 export function horarioEnMemoria() {
@@ -163,6 +189,11 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     if (!horarios.has(empresa.id)) horarios.set(empresa.id, horarioEnMemoria());
     return horarios.get(empresa.id) as ReturnType<typeof horarioEnMemoria>;
   };
+  const politicasPorEmpresa = new Map<string, ReturnType<typeof politicasEnMemoria>>();
+  const politicasDe = (empresa: Empresa) => {
+    if (!politicasPorEmpresa.has(empresa.id)) politicasPorEmpresa.set(empresa.id, politicasEnMemoria());
+    return politicasPorEmpresa.get(empresa.id) as ReturnType<typeof politicasEnMemoria>;
+  };
   const calendario = { especiales: [] as DiaEspecial[], bloqueos: [] as BloqueoGuardado[] };
   const feriadosNacionales: FeriadoNacional[] = [];
   /** Nager.Date simulado: anota los años pedidos y puede fallar. */
@@ -289,6 +320,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     complejoDe: (empresa) => complejoDe(empresa).repositorio,
     canchasDe: (empresa) => canchasDe(empresa).repositorio,
     horarioDe: (empresa) => horarioDe(empresa).repositorio,
+    politicasDe: (empresa) => politicasDe(empresa).repositorio,
     calendarioDe: () => ({
       diasEspecialesEntre: async (desde, hasta) => calendario.especiales.filter(({ fecha }) => fecha >= desde && fecha <= hasta),
       bloqueosEntre: async (desde, hasta) => calendario.bloqueos.filter(({ inicio, fin }) => inicio < hasta && fin > desde),
@@ -350,7 +382,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, calendario, feriadosNacionales, fuente, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, calendario, feriadosNacionales, fuente, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

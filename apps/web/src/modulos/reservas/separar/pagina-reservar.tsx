@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { esquemaNuevaReserva } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
@@ -12,12 +12,16 @@ import { useSesion } from "@/modulos/acceso/api";
 import { AccesoDelComplejo } from "@/modulos/complejo/acceso-del-complejo";
 import { useSepararReserva } from "../api";
 
-/** El pedido que llega desde la disponibilidad: `?cancha=&inicio=&turnos=`. */
-function pedidoDeLaDireccion() {
-  if (typeof window === "undefined") return null;
-  const parametros = new URLSearchParams(window.location.search);
-  const pedido = esquemaNuevaReserva.safeParse({ canchaId: parametros.get("cancha"), inicio: parametros.get("inicio"), turnos: parametros.get("turnos") });
-  return pedido.success ? pedido.data : null;
+/**
+ * El pedido que llega desde la disponibilidad: `?cancha=&inicio=&turnos=`. Se lee con Next y no con
+ * `window.location`: al volver de ingresar, la página se arma antes de que cambie la dirección.
+ */
+function usePedidoDeLaDireccion() {
+  const parametros = useSearchParams();
+  return useMemo(() => {
+    const pedido = esquemaNuevaReserva.safeParse({ canchaId: parametros.get("cancha"), inicio: parametros.get("inicio"), turnos: parametros.get("turnos") });
+    return pedido.success ? pedido.data : null;
+  }, [parametros]);
 }
 
 function VolverALaDisponibilidad({ texto = "Elegir otro turno" }: { texto?: string }) {
@@ -37,7 +41,7 @@ function Separando() {
   const sesion = useSesion();
   const separar = useSepararReserva();
   const yaPidio = useRef(false);
-  const pedido = pedidoDeLaDireccion();
+  const pedido = usePedidoDeLaDireccion();
 
   const sinSesion = sesion.error instanceof ErrorApi && sesion.error.estado === 401;
   const usuario = sesion.data;
@@ -101,7 +105,9 @@ function Separando() {
 export function PaginaReservar() {
   return (
     <AccesoDelComplejo titulo="Separando tu turno" descripcion="Un momento: lo guardamos a tu nombre en {complejo}.">
-      <Separando />
+      <Suspense fallback={<Esqueleto className="h-10" />}>
+        <Separando />
+      </Suspense>
     </AccesoDelComplejo>
   );
 }

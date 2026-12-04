@@ -201,6 +201,45 @@ test.describe("Separar y pagar", () => {
     expect(pedidos.captura[0]).toContain("medio=plin&operacion=00123");
   });
 
+  test("sin sesión: elige, ingresa y vuelve a separar el mismo turno hasta la página de pago", async ({ page }) => {
+    const pedidos = await comoCliente(page);
+    let conectado = false;
+    const ana = { nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado: true };
+    await page.route("**/api/acceso/sesion", (ruta) => (conectado ? ruta.fulfill({ json: ana }) : ruta.fulfill({ status: 401, json: { codigo: "no_autenticado", mensaje: "Ingresa." } })));
+    await page.route("**/api/acceso/ingresar", (ruta) => {
+      conectado = true;
+      return ruta.fulfill({ json: ana });
+    });
+
+    await page.goto(COMPLEJO);
+    await page.getByRole("button", { name: "Cancha 1 a las 19:00" }).click();
+    await page.getByRole("link", { name: "Separar" }).click();
+    await expect(page).toHaveURL(/\/ingresar\?volver=/);
+
+    await page.getByLabel("Correo").fill("ana@ejemplo.pe");
+    await page.getByLabel("Contraseña").fill("clave-correcta");
+    await page.getByRole("button", { name: "Ingresar" }).click();
+
+    await expect(page).toHaveURL(new RegExp(`/cuenta/reservas/${RESERVA_ID}$`));
+    expect(pedidos.separar).toEqual([{ canchaId: UNO, inicio: "2030-01-07T19:00:00-05:00", turnos: 1 }]);
+  });
+
+  test("los turnos libres que ya pasaron o están fuera de plazo se ven en gris y no se eligen", async ({ page }) => {
+    // Hasta las 18:30 de Lima del 7: el turno de las 19:00 queda fuera de la anticipación máxima.
+    await comoVisitante(page, [
+      dia("disponible", {
+        separableHasta: "2030-01-07T23:30:00.000Z",
+        turnos: [{ ...turno(UNO, "18:00"), inicio: "2020-01-07T18:00:00-05:00", fin: "2020-01-07T19:00:00-05:00" }, turno(UNO, "19:00")],
+      }),
+    ]);
+    await page.goto(COMPLEJO);
+
+    const disponibilidad = page.locator("section").filter({ has: page.getByRole("heading", { name: "Disponibilidad" }) });
+    await expect(disponibilidad.locator('li[title="Ya pasó"]')).toBeVisible();
+    await expect(disponibilidad.locator('li[title="Fuera de plazo"]')).toBeVisible();
+    await expect(disponibilidad.getByRole("button", { name: /Cancha 1 a las/ })).toHaveCount(0);
+  });
+
   test("sin el correo confirmado no separa y lo explica", async ({ page }) => {
     const pedidos = await comoCliente(page, { correoConfirmado: false });
     await page.goto(`${COMPLEJO}/reservar?cancha=${UNO}&inicio=${encodeURIComponent("2030-01-07T19:00:00-05:00")}&turnos=1`);

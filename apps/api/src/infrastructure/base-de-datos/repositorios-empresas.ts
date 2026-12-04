@@ -18,6 +18,7 @@ const CAMPOS_EMPRESA = {
   estado: empresa.estado,
   planId: empresa.planId,
   plan: plan.nombre,
+  maxCanchas: plan.maxCanchas,
   nombreBase: empresa.nombreBase,
   colorMarca: empresa.colorMarca,
   logoClave: empresa.logoClave,

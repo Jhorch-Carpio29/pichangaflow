@@ -1,7 +1,7 @@
 import type { EstadoEmpresa, PerfilComplejo } from "@pichangaflow/shared";
 import type { Dependencias } from "../../../apps/api/src/application/dependencias";
 import type { Correo, EnlaceGuardado } from "../../../apps/api/src/application/puertos/acceso";
-import type { CambioAuditado, FotoGuardada, RepositorioComplejo } from "../../../apps/api/src/application/puertos/complejo";
+import type { CambioAuditado, CanchaGuardada, FotoGuardada, RepositorioCanchas, RepositorioComplejo } from "../../../apps/api/src/application/puertos/complejo";
 import type { Membresia, Usuario } from "../../../apps/api/src/domain/acceso/reglas";
 import type { Empresa } from "../../../apps/api/src/domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
@@ -26,6 +26,55 @@ export function usuarioDePrueba(correo: string, datos: Partial<Usuario> = {}): U
 }
 
 type Opciones = { usuarios?: Usuario[]; falloBase?: boolean };
+
+/** Las canchas de una empresa en memoria, con la misma regla de nombre único que la base. */
+export function canchasEnMemoria() {
+  const canchas: CanchaGuardada[] = [];
+  const buscar = (id: string) => canchas.find((cancha) => cancha.id === id);
+  const exigirNombreLibre = (nombre: string, id?: string) => {
+    if (canchas.some((cancha) => cancha.id !== id && cancha.nombre.toLowerCase() === nombre.toLowerCase())) {
+      throw new ErrorDeNegocio("cancha_duplicada", "Ya tienes una cancha con ese nombre. Usa otro.");
+    }
+  };
+
+  const repositorio: RepositorioCanchas = {
+    listar: async () => structuredClone(canchas),
+    buscar: async (id) => structuredClone(buscar(id) ?? null),
+    crear: async (datos, plano) => {
+      exigirNombreLibre(datos.nombre);
+      const cancha: CanchaGuardada = { ...datos, id: crypto.randomUUID(), estado: "activa", plano, fotos: [] };
+      canchas.push(cancha);
+      return structuredClone(cancha);
+    },
+    editar: async (id, datos) => {
+      exigirNombreLibre(datos.nombre, id);
+      Object.assign(buscar(id) ?? {}, datos);
+    },
+    cambiarEstado: async (id, estado) => {
+      const cancha = buscar(id);
+      if (cancha) cancha.estado = estado;
+    },
+    guardarPlano: async (posiciones) => {
+      for (const { id, ...plano } of posiciones) {
+        const cancha = buscar(id);
+        if (cancha) cancha.plano = plano;
+      }
+    },
+    agregarFoto: async (canchaId, clave) => {
+      const cancha = buscar(canchaId) as CanchaGuardada;
+      const foto = { id: crypto.randomUUID(), clave, orden: cancha.fotos.length + 1 };
+      cancha.fotos.push(foto);
+      return foto;
+    },
+    quitarFoto: async (canchaId, fotoId) => {
+      const fotos = buscar(canchaId)?.fotos ?? [];
+      const indice = fotos.findIndex((foto) => foto.id === fotoId);
+      return indice < 0 ? null : (fotos.splice(indice, 1)[0]?.clave ?? null);
+    },
+  };
+
+  return { canchas, repositorio };
+}
 
 /** La base de una empresa en memoria: perfil, fotos y auditoría. */
 export function complejoEnMemoria(nombre: string) {
@@ -77,6 +126,11 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   const complejoDe = (empresa: Empresa) => {
     if (!complejos.has(empresa.id)) complejos.set(empresa.id, complejoEnMemoria(empresa.nombre));
     return complejos.get(empresa.id) as ReturnType<typeof complejoEnMemoria>;
+  };
+  const canchasPorEmpresa = new Map<string, ReturnType<typeof canchasEnMemoria>>();
+  const canchasDe = (empresa: Empresa) => {
+    if (!canchasPorEmpresa.has(empresa.id)) canchasPorEmpresa.set(empresa.id, canchasEnMemoria());
+    return canchasPorEmpresa.get(empresa.id) as ReturnType<typeof canchasEnMemoria>;
   };
 
   const clave = (usuarioId: string, empresaId: string) => `${usuarioId}|${empresaId}`;
@@ -178,7 +232,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
         if (lista.some((empresa) => empresa.ruc === datos.ruc)) {
           throw new ErrorDeNegocio("ruc_duplicado", "Ya existe una empresa con ese RUC.");
         }
-        return guardarEmpresa({ ...datos, id: crypto.randomUUID(), estado: "preparando", plan: "Básico", logoClave: null, creadoEn: new Date("2026-11-05T15:00:00.000Z") });
+        return guardarEmpresa({ ...datos, id: crypto.randomUUID(), estado: "preparando", plan: "Básico", maxCanchas: 3, logoClave: null, creadoEn: new Date("2026-11-05T15:00:00.000Z") });
       },
       actualizar: async (id, cambios) => guardarEmpresa({ ...(empresas.get(id) as Empresa), ...cambios } as Empresa),
       cambiarEstado: async (id, nuevo: EstadoEmpresa) => guardarEmpresa({ ...(empresas.get(id) as Empresa), estado: nuevo }),
@@ -193,6 +247,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     },
     auditoria: { registrar: async ({ accion }) => void auditoria.push({ accion }) },
     complejoDe: (empresa) => complejoDe(empresa).repositorio,
+    canchasDe: (empresa) => canchasDe(empresa).repositorio,
     archivos,
     cachePublica,
     cerrar: async () => {
@@ -209,7 +264,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

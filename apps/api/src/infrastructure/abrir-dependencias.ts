@@ -4,6 +4,7 @@ import { AlmacenEnMemoria, AlmacenR2 } from "./archivos/almacen-r2";
 import { AprovisionadorPostgres } from "./base-de-datos/aprovisionador-postgres";
 import { abrirConexion } from "./base-de-datos/conexion";
 import { ConexionesDeEmpresa } from "./base-de-datos/conexion-empresa";
+import { CanchasPostgres } from "./base-de-datos/repositorio-canchas";
 import { ComplejoPostgres } from "./base-de-datos/repositorio-complejo";
 import { EnlacesPostgres, IntentosPostgres, MembresiasPostgres, SesionesPostgres, UsuariosPostgres } from "./base-de-datos/repositorios-acceso";
 import { AuditoriaPostgres, EmpresasPostgres, PlanesPostgres } from "./base-de-datos/repositorios-empresas";
@@ -37,6 +38,7 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     aprovisionador: new AprovisionadorPostgres(configuracion.cadenaDirecta),
     auditoria: new AuditoriaPostgres(db),
     complejoDe: (empresa) => new ComplejoPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    canchasDe: (empresa) => new CanchasPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     archivos: cubeta ? new AlmacenR2(cubeta) : new AlmacenEnMemoria(),
     cachePublica: espacioKV ? new CacheKV(espacioKV) : new CacheEnMemoria(),
     cerrar: async () => {

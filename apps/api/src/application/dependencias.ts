@@ -10,7 +10,7 @@ import type {
   VerificadorHumano,
 } from "./puertos/acceso";
 import type { Empresa } from "../domain/empresa/empresa";
-import type { AlmacenArchivos, CachePublica, RepositorioComplejo } from "./puertos/complejo";
+import type { AlmacenArchivos, CachePublica, RepositorioCanchas, RepositorioComplejo } from "./puertos/complejo";
 import type { AprovisionadorBases, Auditoria, RepositorioEmpresas, RepositorioPlanes } from "./puertos/empresas";
 
 /** Todo lo que los casos de uso necesitan del exterior. */
@@ -30,6 +30,7 @@ export type Dependencias = {
   auditoria: Auditoria;
   /** Configuración guardada en la base de la empresa. La conexión se abre solo si se usa. */
   complejoDe(empresa: Empresa): RepositorioComplejo;
+  canchasDe(empresa: Empresa): RepositorioCanchas;
   archivos: AlmacenArchivos;
   cachePublica: CachePublica;
   /** Libera las conexiones abiertas para la petición. */

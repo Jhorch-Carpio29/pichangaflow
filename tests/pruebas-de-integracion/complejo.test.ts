@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/src/infrastructure/base-de-datos/conexion";
 import { ConexionesDeEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/conexion-empresa";
 import { migrarBaseControl, migrarBaseEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
+import { CanchasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-canchas";
 import { ComplejoPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-complejo";
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
@@ -129,5 +130,37 @@ describe("configuración del complejo con PostgreSQL real", () => {
     });
 
     expect(politica).toEqual({ separacion_min: 5, aviso_pago_min: 30 });
+  });
+
+  describe("canchas", () => {
+    const DATOS = { nombre: "Cancha 1", deporte: "futbol" as const, superficie: "grass_sintetico" as const, techada: false, capacidad: 14 };
+    const canchas = () => new CanchasPostgres(conexiones.base(baseEmpresa), EMPRESA);
+
+    it("crea, edita, mueve y cambia de estado", async () => {
+      const creada = await canchas().crear(DATOS, { x: 14, y: 18, giro: 0 });
+
+      await canchas().editar(creada.id, { ...DATOS, techada: true });
+      await canchas().guardarPlano([{ id: creada.id, x: 62.5, y: 40, giro: 90 }]);
+      await canchas().cambiarEstado(creada.id, "mantenimiento");
+
+      expect(await canchas().buscar(creada.id)).toMatchObject({ techada: true, estado: "mantenimiento", plano: { x: 62.5, y: 40, giro: 90 }, fotos: [] });
+    });
+
+    it("no repite nombres, sin importar mayúsculas", async () => {
+      await expect(canchas().crear({ ...DATOS, nombre: "CANCHA 1" }, { x: 10, y: 10, giro: 0 })).rejects.toMatchObject({ codigo: "cancha_duplicada" });
+    });
+
+    it("las fotos pertenecen a su cancha", async () => {
+      const [cancha] = await canchas().listar();
+      const foto = await canchas().agregarFoto(cancha?.id ?? "", "f1.webp");
+
+      expect(await canchas().quitarFoto(crypto.randomUUID(), foto.id)).toBeNull();
+      expect((await canchas().listar())[0]?.fotos.map((f) => f.clave)).toEqual(["f1.webp"]);
+      expect(await canchas().quitarFoto(cancha?.id ?? "", foto.id)).toBe("f1.webp");
+    });
+
+    it("otra empresa no ve las canchas", async () => {
+      expect(await new CanchasPostgres(conexiones.base(baseEmpresa), OTRA).listar()).toEqual([]);
+    });
   });
 });

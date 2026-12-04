@@ -59,7 +59,13 @@ jobs:
   end-to-end:
     name: End-to-end y accesibilidad
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
+    # Imagen oficial con el navegador y sus dependencias ya instalados: instalarlos en cada
+    # ejecución dependía de los espejos de apt y llegó a tardar 13 minutos.
+    # Su versión debe ser la misma de @playwright/test en package-lock.json.
+    container:
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+      options: --ipc=host
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,7 +73,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
 
   # Publica solo al unir a main, con todas las pruebas en verde.

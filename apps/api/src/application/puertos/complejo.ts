@@ -1,4 +1,4 @@
-import type { PerfilComplejo } from "@pichangaflow/shared";
+import type { DatosCancha, EstadoCancha, PerfilComplejo, Posicion } from "@pichangaflow/shared";
 
 export type FotoGuardada = { id: string; clave: string; orden: number };
 
@@ -20,6 +20,27 @@ export interface RepositorioComplejo {
   ordenarFotos(ids: readonly string[]): Promise<void>;
   /** Auditoría de solo inserción de la empresa. */
   auditar(cambio: CambioAuditado): Promise<void>;
+}
+
+export type CanchaGuardada = DatosCancha & {
+  id: string;
+  estado: EstadoCancha;
+  plano: Posicion;
+  fotos: FotoGuardada[];
+};
+
+/** Canchas de un complejo, en la base de su empresa. */
+export interface RepositorioCanchas {
+  listar(): Promise<CanchaGuardada[]>;
+  buscar(id: string): Promise<CanchaGuardada | null>;
+  /** Lanza `ErrorDeNegocio` con `cancha_duplicada` si el nombre ya existe. */
+  crear(datos: DatosCancha, plano: Posicion): Promise<CanchaGuardada>;
+  editar(id: string, datos: DatosCancha): Promise<void>;
+  cambiarEstado(id: string, estado: EstadoCancha): Promise<void>;
+  guardarPlano(posiciones: readonly (Posicion & { id: string })[]): Promise<void>;
+  agregarFoto(canchaId: string, clave: string): Promise<FotoGuardada>;
+  /** Devuelve la clave de la foto quitada, o `null` si no era de esa cancha. */
+  quitarFoto(canchaId: string, fotoId: string): Promise<string | null>;
 }
 
 export type ArchivoGuardado = {

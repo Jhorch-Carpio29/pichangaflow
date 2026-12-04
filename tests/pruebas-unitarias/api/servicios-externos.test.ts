@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { leerConfiguracion } from "../../../apps/api/src/infrastructure/config/entorno";
+import { abrirRedis } from "../../../apps/api/src/infrastructure/redis/redis-upstash";
 import { CorreoResend } from "../../../apps/api/src/infrastructure/correo/correo-resend";
 import { htmlConMarca, textoPlano } from "../../../apps/api/src/infrastructure/correo/plantilla";
 import { TurnstileCloudflare } from "../../../apps/api/src/infrastructure/seguridad/turnstile";
@@ -119,6 +120,17 @@ describe("configuración", () => {
       resend: { clave: "clave", remitente: "a@b.pe" },
       secretoTurnstile: "secreto",
     });
+  });
+});
+
+describe("Upstash Redis", () => {
+  it("con una URL mal pegada (entre comillas) sigue sin Redis en vez de caerse", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(abrirRedis("'https://ejemplo.upstash.io'", "token")).toBeNull();
+    expect(error).toHaveBeenCalledOnce();
+    expect(abrirRedis("https://ejemplo.upstash.io", "token")).not.toBeNull();
+    error.mockRestore();
   });
 });
 

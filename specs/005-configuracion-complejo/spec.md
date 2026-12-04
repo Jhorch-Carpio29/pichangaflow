@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-03
 
-**Status**: Draft
+**Status**: Implementada
 
 **Input**: User description: "005 Configuración del complejo y canchas (módulo M2, Admin de empresa): perfil y marca, canchas, plano, horarios, tarifas, feriados, bloqueos, políticas y medios de pago. Los datos quedan listos para la página pública sin cuenta (RF-RES-12)."
 

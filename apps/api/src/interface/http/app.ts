@@ -6,6 +6,7 @@ import type { EntornoApp, OpcionesApp } from "./contexto";
 import { prepararPeticion } from "./middleware/peticion";
 import { registrarRutasAcceso } from "./rutas/acceso";
 import { registrarRutaArchivos } from "./rutas/archivos";
+import { registrarRutasCanchas } from "./rutas/canchas";
 import { registrarRutasComplejo } from "./rutas/complejo";
 import { registrarRutaEmpresaActual } from "./rutas/empresa-actual";
 import { registrarRutasEmpresas } from "./rutas/empresas";
@@ -16,6 +17,7 @@ const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
   acceso_bloqueado: 429,
   accion_no_permitida: 409,
   archivo_muy_pesado: 413,
+  cancha_duplicada: 409,
   correo_no_enviado: 502,
   credenciales_invalidas: 401,
   datos_invalidos: 422,
@@ -50,7 +52,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
-  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/archivos/*"]) {
+  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/archivos/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
 
@@ -59,6 +61,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
   registrarRutaEmpresaActual(app);
   registrarRutasPersonal(app);
   registrarRutasComplejo(app);
+  registrarRutasCanchas(app);
   registrarRutaArchivos(app);
 
   app.doc31("/api/openapi.json", {

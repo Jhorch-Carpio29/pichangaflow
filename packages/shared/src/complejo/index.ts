@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { esquemaColorLibre, esquemaNombre } from "../empresa";
+import { esquemaFoto, LIMITES_IMAGEN } from "./foto";
 
 /** Servicios que un complejo puede ofrecer, con su nombre para mostrar. */
 export const SERVICIOS = {
@@ -14,15 +15,6 @@ export const SERVICIOS = {
 export type Servicio = keyof typeof SERVICIOS;
 
 const CLAVES_SERVICIO = Object.keys(SERVICIOS) as [Servicio, ...Servicio[]];
-
-/** Límites de las imágenes. Las fotos se reducen en el navegador antes de subirlas. */
-export const LIMITES_IMAGEN = {
-  pesoLogo: 2 * 1024 * 1024,
-  pesoFoto: 5 * 1024 * 1024,
-  fotosComplejo: 8,
-  fotosCancha: 4,
-  ladoMaximo: 1600,
-} as const;
 
 /** Un texto opcional: vacío equivale a no tenerlo. */
 const textoOpcional = (maximo: number, mensaje: string) =>
@@ -66,8 +58,6 @@ export const esquemaPerfilComplejo = z
 
 export const esquemaMarca = z.object({ colorMarca: esquemaColorLibre });
 
-export const esquemaFoto = z.object({ id: z.uuid(), url: z.string() });
-
 export const esquemaOrdenFotos = z.object({
   ids: z.array(z.uuid()).max(LIMITES_IMAGEN.fotosComplejo),
 });
@@ -90,4 +80,6 @@ export const esquemaPerfilCompleto = z.object({
 
 export type PerfilComplejo = z.infer<typeof esquemaPerfilComplejo>;
 export type PerfilCompleto = z.infer<typeof esquemaPerfilCompleto>;
-export type FotoPublica = z.infer<typeof esquemaFoto>;
+
+export * from "./canchas";
+export * from "./foto";

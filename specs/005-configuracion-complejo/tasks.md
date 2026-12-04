@@ -41,13 +41,13 @@
 
 **Prueba independiente**: crear 3 canchas, ubicarlas en el plano, recargar y verlas en su lugar.
 
-- [ ] T023 [P] [US2] Pruebas de canchas (nombre único, límite del plan, estados, máximo 4 fotos) en `tests/pruebas-unitarias/api/canchas.test.ts`
-- [ ] T024 [P] [US2] Crear la entidad cancha y sus estados en `apps/api/src/domain/complejo/cancha.ts`
-- [ ] T025 [US2] Crear los casos de uso de canchas, fotos y plano en `apps/api/src/application/casos-de-uso/complejo/canchas.ts`
-- [ ] T026 [US2] Sumar canchas y plano al repositorio en `apps/api/src/infrastructure/base-de-datos/repositorio-complejo.ts`
-- [ ] T027 [US2] Crear las rutas de canchas y plano en `apps/api/src/interface/http/rutas/canchas.ts`
-- [ ] T028 [US2] Crear el plano SVG con modo edición y lectura (puntero, flechas y R para girar) en `apps/web/src/modulos/complejo/canchas/plano.tsx`
-- [ ] T029 [US2] Crear la lista y el formulario de canchas en `apps/web/src/modulos/complejo/canchas/` y `apps/web/src/app/complejo/[subdominio]/panel/canchas/page.tsx`
+- [X] T023 [P] [US2] Pruebas de canchas (nombre único, límite del plan, estados, máximo 4 fotos) en `tests/pruebas-unitarias/api/canchas.test.ts`
+- [X] T024 [P] [US2] Crear la entidad cancha y sus estados en `apps/api/src/domain/complejo/cancha.ts`
+- [X] T025 [US2] Crear los casos de uso de canchas, fotos y plano en `apps/api/src/application/casos-de-uso/complejo/canchas.ts`
+- [X] T026 [US2] Crear el repositorio de canchas, plano y fotos en `apps/api/src/infrastructure/base-de-datos/repositorio-canchas.ts`
+- [X] T027 [US2] Crear las rutas de canchas y plano en `apps/api/src/interface/http/rutas/canchas.ts`
+- [X] T028 [US2] Crear el plano SVG con modo edición y lectura (puntero, flechas y R para girar) en `apps/web/src/modulos/complejo/canchas/plano.tsx`
+- [X] T029 [US2] Crear la lista y el formulario de canchas en `apps/web/src/modulos/complejo/canchas/` y `apps/web/src/app/complejo/[subdominio]/panel/canchas/page.tsx`
 
 ## Phase 5: User Story 3 - Horarios y tarifas (P1)
 

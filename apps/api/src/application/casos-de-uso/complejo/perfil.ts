@@ -1,19 +1,11 @@
 import { ajustarContraste, LIMITES_IMAGEN, type PerfilComplejo, type PerfilCompleto } from "@pichangaflow/shared";
-import type { Usuario } from "../../../domain/acceso/reglas";
 import { claveDeArchivo, urlDeArchivo, validarImagen } from "../../../domain/complejo/imagenes";
 import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
+import { registrarCambio, type Contexto } from "./cambios";
 
 type Deps = Pick<Dependencias, "complejoDe" | "empresas" | "archivos" | "cachePublica">;
-
-/** Quién cambia qué: cada cambio queda en la auditoría de la empresa y renueva la copia pública. */
-type Contexto = { empresa: Empresa; usuario: Usuario };
-
-async function registrarCambio({ empresa, usuario }: Contexto, accion: string, cambio: { antes?: unknown; despues?: unknown }, deps: Deps) {
-  await deps.complejoDe(empresa).auditar({ usuarioId: usuario.id, accion, ...cambio });
-  await deps.cachePublica.olvidar(empresa.id);
-}
 
 export async function obtenerPerfil(empresa: Empresa, deps: Pick<Deps, "complejoDe">): Promise<PerfilCompleto> {
   const repositorio = deps.complejoDe(empresa);

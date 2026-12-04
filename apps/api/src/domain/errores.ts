@@ -1,6 +1,7 @@
 export type CodigoError =
   | "acceso_bloqueado"
   | "accion_no_permitida"
+  | "cancha_duplicada"
   | "archivo_muy_pesado"
   | "correo_no_enviado"
   | "credenciales_invalidas"

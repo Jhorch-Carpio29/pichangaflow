@@ -60,9 +60,9 @@ El horario vive en `/api/horario` y no en `/api/complejo/*`, porque todo el pers
 | Ruta | Quién | Éxito | Errores |
 |---|---|---|---|
 | `GET /api/complejo/politicas` | AE | 200 | — |
-| `PUT /api/complejo/politicas` | AE | 200 | 422 |
+| `PUT /api/complejo/politicas` | AE | 204 | 422 |
 | `GET /api/medios-pago` | AE | 200 con Yape, Plin y Culqi | — |
-| `PUT /api/medios-pago/:tipo` | AE | 200 con `{ numero, titular, activo }` | 422 · 409 activar sin QR |
+| `PUT /api/medios-pago/:tipo` | AE | 204 (cuerpo `{ numero, titular, activo }`) | 422 · 409 activar sin QR, número o titular, o la tarjeta antes de la demo |
 | `PUT /api/medios-pago/:tipo/qr` | AE | 200 con `{ qrUrl }` (imagen en el cuerpo) | 413 · 415 |
 
 ## Público

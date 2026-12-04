@@ -85,3 +85,4 @@ export * from "./calendario";
 export * from "./canchas";
 export * from "./foto";
 export * from "./horario";
+export * from "./politicas";

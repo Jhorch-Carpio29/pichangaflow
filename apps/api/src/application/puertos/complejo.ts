@@ -1,4 +1,4 @@
-import type { DatosCancha, EstadoCancha, Horario, PerfilComplejo, Posicion, TarifasCancha } from "@pichangaflow/shared";
+import type { DatosCancha, DatosMedioPago, EstadoCancha, Horario, PerfilComplejo, Politicas, Posicion, TarifasCancha, TipoMedioPago } from "@pichangaflow/shared";
 
 export type FotoGuardada = { id: string; clave: string; orden: number };
 
@@ -52,6 +52,19 @@ export interface RepositorioHorario {
   /** Reemplaza todas las franjas de la cancha y su precio de feriado. */
   guardarTarifas(canchaId: string, tarifas: TarifasCancha): Promise<void>;
   todasLasTarifas(): Promise<Map<string, TarifasCancha>>;
+}
+
+export type MedioPagoGuardado = DatosMedioPago & { tipo: TipoMedioPago; qrClave: string | null };
+
+/** Políticas de reserva y medios de pago de la empresa. */
+export interface RepositorioPoliticas {
+  /** Si nunca se guardaron, devuelve los valores por defecto. */
+  obtener(): Promise<Politicas>;
+  guardar(politicas: Politicas): Promise<void>;
+  /** Siempre devuelve Yape, Plin y Culqi, aunque no se hayan configurado. */
+  mediosDePago(): Promise<MedioPagoGuardado[]>;
+  guardarMedio(tipo: TipoMedioPago, datos: DatosMedioPago): Promise<void>;
+  guardarQr(tipo: TipoMedioPago, qrClave: string): Promise<void>;
 }
 
 export type DiaEspecial = { fecha: string; tipo: "feriado_cerrado" | "cierre_propio"; motivo: string | null };

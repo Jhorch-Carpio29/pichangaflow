@@ -74,11 +74,11 @@
 
 **Prueba independiente**: cambiar las políticas y activar Yape con su QR.
 
-- [ ] T041 [P] [US5] Pruebas de políticas (valores por defecto y límites) y medios de pago (no activar sin QR) en `tests/pruebas-unitarias/api/politicas.test.ts`
-- [ ] T042 [P] [US5] Crear las reglas de políticas en `apps/api/src/domain/complejo/politicas.ts`
-- [ ] T043 [US5] Crear los casos de uso de políticas y medios de pago en `apps/api/src/application/casos-de-uso/complejo/politicas.ts`
-- [ ] T044 [US5] Sumarlos al repositorio y crear las rutas en `apps/api/src/interface/http/rutas/politicas.ts`
-- [ ] T045 [US5] Crear la pantalla de políticas y medios de pago en `apps/web/src/modulos/complejo/politicas/` y `apps/web/src/app/complejo/[subdominio]/panel/politicas/page.tsx`
+- [X] T041 [P] [US5] Pruebas de políticas (valores por defecto y límites) y medios de pago (no activar sin QR) en `tests/pruebas-unitarias/api/politicas.test.ts`
+- [X] T042 [P] [US5] Crear las reglas de políticas en `apps/api/src/domain/complejo/politicas.ts`
+- [X] T043 [US5] Crear los casos de uso de políticas y medios de pago en `apps/api/src/application/casos-de-uso/complejo/politicas.ts`
+- [X] T044 [US5] Sumarlos al repositorio y crear las rutas en `apps/api/src/interface/http/rutas/politicas.ts`
+- [X] T045 [US5] Crear la pantalla de políticas y medios de pago en `apps/web/src/modulos/complejo/politicas/` y `apps/web/src/app/complejo/[subdominio]/panel/politicas/page.tsx`
 
 ## Phase 8: User Story 6 - Página pública (P3)
 

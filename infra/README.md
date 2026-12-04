@@ -156,6 +156,9 @@ npx wrangler secret put UPSTASH_REDIS_REST_URL -c apps/api/wrangler.jsonc --env 
 npx wrangler secret put UPSTASH_REDIS_REST_TOKEN -c apps/api/wrangler.jsonc --env production
 ```
 
+- Pega el valor **sin comillas**. Si la URL no es válida, el back sigue funcionando sin Redis y lo anota en el registro.
+- Para comprobarlo: en **Upstash › Data Browser** aparecen claves `candado:…` y `disponibilidad:…` mientras alguien separa o mira el mapa; `npx wrangler tail -c apps/api/wrangler.jsonc --env production` no debe mostrar errores de Redis.
+
 ## Publicar
 
 Con los pasos 1 a 8 y 11 listos, unir un pull request a `main` publica todo: GitHub Actions corre las pruebas, aplica las migraciones, publica el back y el front, y hace una prueba de humo.

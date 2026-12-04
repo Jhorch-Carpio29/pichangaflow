@@ -4,9 +4,9 @@ import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
 import type { BloqueoGuardado } from "../../puertos/complejo";
-import { registrarCambio, type Contexto } from "./cambios";
+import { avisarDisponibilidad, diasDelRango, registrarCambio, type Contexto } from "./cambios";
 
-type Deps = Pick<Dependencias, "calendarioDe" | "feriados" | "canchasDe" | "complejoDe" | "cachePublica">;
+type Deps = Pick<Dependencias, "calendarioDe" | "feriados" | "canchasDe" | "complejoDe" | "cachePublica" | "cacheDisponibilidad" | "sala">;
 
 export type ResultadoCarga = { anio: number; nuevos: number; error: string | null };
 
@@ -69,6 +69,7 @@ export async function cambiarFeriado(fecha: string, abre: boolean, contexto: Con
 
   await deps.calendarioDe(contexto.empresa).marcarFeriado(fecha, abre);
   await registrarCambio(contexto, abre ? "feriado.abrir" : "feriado.cerrar", { despues: { fecha, nombre: feriado.nombre } }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps, [fecha]);
 }
 
 export async function agregarCierre(fecha: string, motivo: string, contexto: Contexto, deps: Deps, ahora = new Date()): Promise<void> {
@@ -76,6 +77,7 @@ export async function agregarCierre(fecha: string, motivo: string, contexto: Con
 
   await deps.calendarioDe(contexto.empresa).agregarCierre(fecha, motivo);
   await registrarCambio(contexto, "cierre.agregar", { despues: { fecha, motivo } }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps, [fecha]);
 }
 
 export async function quitarCierre(fecha: string, contexto: Contexto, deps: Deps): Promise<void> {
@@ -84,6 +86,7 @@ export async function quitarCierre(fecha: string, contexto: Contexto, deps: Deps
   }
 
   await registrarCambio(contexto, "cierre.quitar", { antes: { fecha } }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps, [fecha]);
 }
 
 function aBloqueo({ id, canchaId, inicio, fin, motivo }: BloqueoGuardado): Bloqueo {
@@ -109,6 +112,7 @@ export async function crearBloqueo(datos: NuevoBloqueo, contexto: Contexto, deps
 
   const creado = await deps.calendarioDe(contexto.empresa).crearBloqueo({ canchaId: datos.canchaId, inicio, fin, motivo: datos.motivo, creadoPor: contexto.usuario.id });
   await registrarCambio(contexto, "bloqueo.crear", { despues: datos }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps, diasDelRango(inicio, fin));
 
   return aBloqueo(creado);
 }
@@ -119,4 +123,5 @@ export async function quitarBloqueo(id: string, contexto: Contexto, deps: Deps):
   }
 
   await registrarCambio(contexto, "bloqueo.quitar", { antes: { id } }, deps);
+  await avisarDisponibilidad(contexto.empresa, deps);
 }

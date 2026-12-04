@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type WebSocketRoute } from "@playwright/test";
 
 const puerto = process.env.PUERTO_E2E ?? "3100";
 const COMPLEJO = `http://canchas.localhost:${puerto}`;
@@ -55,13 +55,19 @@ async function sinErroresDeAccesibilidad(page: Page) {
   expect(violations.map((falla) => `${falla.id}: ${falla.nodes[0]?.target}`)).toEqual([]);
 }
 
+/** La sala en vivo simulada y la lista que devuelve el back, para cambiarlas en la prueba. */
+type Simulado = { conexion: WebSocketRoute | null; mias: object[] };
+
 /** Ana con sesión y el back simulado. Devuelve lo que envió. */
-async function comoAna(page: Page) {
+async function comoAna(page: Page, simulado: Simulado = { conexion: null, mias: MIAS }) {
   const enviados: { ruta: string; cuerpo: unknown }[] = [];
+  await page.routeWebSocket(/\/api\/en-vivo/, (conexion) => {
+    simulado.conexion = conexion;
+  });
   await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado: true } }));
   await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
   await page.route("**/api/publico/complejo", (ruta) => ruta.fulfill({ json: COMPLEJO_PUBLICO }));
-  await page.route("**/api/reservas/mias", (ruta) => ruta.fulfill({ json: MIAS }));
+  await page.route("**/api/reservas/mias", (ruta) => ruta.fulfill({ json: simulado.mias }));
   await page.route("**/api/publico/disponibilidad?**", (ruta) =>
     ruta.fulfill({
       json: {
@@ -82,6 +88,29 @@ async function comoAna(page: Page) {
 }
 
 test.describe("Mis reservas", () => {
+  test("se actualiza en vivo cuando vence una separación y recarga al volver la conexión (US5)", async ({ page }) => {
+    const simulado: Simulado = { conexion: null, mias: MIAS };
+    await comoAna(page, simulado);
+    await page.goto(`${COMPLEJO}/cuenta/reservas`);
+
+    const proximas = page.locator("section").filter({ has: page.getByRole("heading", { name: "Próximas" }) });
+    await expect(proximas.getByRole("listitem")).toHaveCount(2);
+    await expect.poll(() => simulado.conexion !== null).toBe(true);
+
+    // La separación vence: el aviso no trae datos, solo el id; la pantalla vuelve a pedir la lista.
+    simulado.mias = [{ ...MIAS[0], estado: "vencida", acciones: null }, ...MIAS.slice(1)];
+    simulado.conexion?.send(JSON.stringify({ tipo: "reserva", reservaId: SEPARADA }));
+    await expect(proximas.getByRole("listitem")).toHaveCount(1);
+    await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Historial" }) })).toContainText("Vencida");
+
+    // Se corta la conexión y, al volver, recarga lo que cambió mientras tanto.
+    const antes = simulado.conexion;
+    simulado.mias = MIAS.slice(1).map((otra) => ({ ...otra, estado: "cancelada", acciones: null }));
+    await antes?.close();
+    await expect.poll(() => simulado.conexion !== antes, { timeout: 5_000 }).toBe(true);
+    await expect(proximas.getByText("No tienes reservas próximas")).toBeVisible();
+  });
+
   test("próximas primero con sus acciones e historial aparte, sin errores de accesibilidad", async ({ page }) => {
     await comoAna(page);
     await page.goto(`${COMPLEJO}/cuenta/reservas`);

@@ -63,14 +63,14 @@
 
 **Prueba independiente**: con dos pestañas abiertas, separar en una y verlo amarillo en la otra sin recargar.
 
-- [ ] T030 [US5] Publicar un aviso en vivo en cada cambio de estado (separar, captura, confirmar, rechazar, vencer, cancelar, reprogramar, bloquear) y recargar al recibirlo en las pantallas de disponibilidad, pago, mis reservas, pagos por verificar y agenda
+- [X] T030 [US5] Publicar un aviso en vivo en cada cambio de estado (separar, captura, confirmar, rechazar, vencer, cancelar, reprogramar, bloquear) y recargar al recibirlo en las pantallas de disponibilidad, pago, mis reservas, pagos por verificar y agenda
 
 ## Phase 8: Polish y despliegue
 
-- [ ] T031 Pruebas de cada rol contra cada ruta nueva y de capturas ajenas (SC-006) en `tests/pruebas-unitarias/api/rutas-reservas.test.ts`
-- [ ] T032 Pruebas end-to-end con axe (reservar sin cuenta, pagar, verificar, mis reservas y en vivo entre dos pestañas) en `tests/pruebas-end-to-end/reservas.spec.ts`
+- [X] T031 Pruebas de cada rol contra cada ruta nueva y de capturas ajenas (SC-006) en `tests/pruebas-unitarias/api/rutas-reservas.test.ts`
+- [X] T032 Pruebas end-to-end con axe (reservar sin cuenta, pagar, verificar, mis reservas y en vivo entre dos pestañas) en `tests/pruebas-end-to-end/reservas.spec.ts`
 - [X] T033 [MANUAL] Upstash: crear la base gratuita y cargar `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` como secretos del back, según `infra/README.md`
-- [ ] T034 Documentar el paso manual en `infra/README.md` y revisar cada escenario de `specs/006-reservas-y-pagos/quickstart.md`
+- [X] T034 Documentar el paso manual en `infra/README.md` y revisar cada escenario de `specs/006-reservas-y-pagos/quickstart.md`
 - [ ] T035 Publicar y probar en `pichangaflow.online`
 
 ## Dependencies

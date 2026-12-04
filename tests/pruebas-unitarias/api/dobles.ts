@@ -1,7 +1,17 @@
-import type { EstadoEmpresa, PerfilComplejo } from "@pichangaflow/shared";
+import type { EstadoEmpresa, Horario, PerfilComplejo, TarifasCancha } from "@pichangaflow/shared";
 import type { Dependencias } from "../../../apps/api/src/application/dependencias";
 import type { Correo, EnlaceGuardado } from "../../../apps/api/src/application/puertos/acceso";
-import type { CambioAuditado, CanchaGuardada, FotoGuardada, RepositorioCanchas, RepositorioComplejo } from "../../../apps/api/src/application/puertos/complejo";
+import type {
+  BloqueoGuardado,
+  CambioAuditado,
+  CanchaGuardada,
+  DiaEspecial,
+  FeriadoNacional,
+  FotoGuardada,
+  RepositorioCanchas,
+  RepositorioComplejo,
+  RepositorioHorario,
+} from "../../../apps/api/src/application/puertos/complejo";
 import type { Membresia, Usuario } from "../../../apps/api/src/domain/acceso/reglas";
 import type { Empresa } from "../../../apps/api/src/domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
@@ -26,6 +36,27 @@ export function usuarioDePrueba(correo: string, datos: Partial<Usuario> = {}): U
 }
 
 type Opciones = { usuarios?: Usuario[]; falloBase?: boolean };
+
+/** Horario y tarifas de una empresa en memoria. Empieza con el horario por defecto. */
+export function horarioEnMemoria() {
+  const datos = {
+    horario: { duracionTurno: 60, dias: ([1, 2, 3, 4, 5, 6, 7] as const).map((dia) => ({ dia, abre: true, apertura: "08:00", cierre: "23:00" })) } as Horario,
+    tarifas: new Map<string, TarifasCancha>(),
+  };
+  const vacias: TarifasCancha = { tarifas: [], precioFeriado: null };
+
+  const repositorio: RepositorioHorario = {
+    obtenerHorario: async () => structuredClone(datos.horario),
+    guardarHorario: async (horario) => {
+      datos.horario = structuredClone(horario);
+    },
+    tarifasDe: async (canchaId) => structuredClone(datos.tarifas.get(canchaId) ?? vacias),
+    guardarTarifas: async (canchaId, tarifas) => void datos.tarifas.set(canchaId, structuredClone(tarifas)),
+    todasLasTarifas: async () => structuredClone(datos.tarifas),
+  };
+
+  return { datos, repositorio };
+}
 
 /** Las canchas de una empresa en memoria, con la misma regla de nombre único que la base. */
 export function canchasEnMemoria() {
@@ -127,6 +158,13 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     if (!complejos.has(empresa.id)) complejos.set(empresa.id, complejoEnMemoria(empresa.nombre));
     return complejos.get(empresa.id) as ReturnType<typeof complejoEnMemoria>;
   };
+  const horarios = new Map<string, ReturnType<typeof horarioEnMemoria>>();
+  const horarioDe = (empresa: Empresa) => {
+    if (!horarios.has(empresa.id)) horarios.set(empresa.id, horarioEnMemoria());
+    return horarios.get(empresa.id) as ReturnType<typeof horarioEnMemoria>;
+  };
+  const calendario = { especiales: [] as DiaEspecial[], bloqueos: [] as BloqueoGuardado[] };
+  const feriadosNacionales: FeriadoNacional[] = [];
   const canchasPorEmpresa = new Map<string, ReturnType<typeof canchasEnMemoria>>();
   const canchasDe = (empresa: Empresa) => {
     if (!canchasPorEmpresa.has(empresa.id)) canchasPorEmpresa.set(empresa.id, canchasEnMemoria());
@@ -248,6 +286,12 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     auditoria: { registrar: async ({ accion }) => void auditoria.push({ accion }) },
     complejoDe: (empresa) => complejoDe(empresa).repositorio,
     canchasDe: (empresa) => canchasDe(empresa).repositorio,
+    horarioDe: (empresa) => horarioDe(empresa).repositorio,
+    calendarioDe: () => ({
+      diasEspecialesEntre: async (desde, hasta) => calendario.especiales.filter(({ fecha }) => fecha >= desde && fecha <= hasta),
+      bloqueosEntre: async (desde, hasta) => calendario.bloqueos.filter(({ inicio, fin }) => inicio < hasta && fin > desde),
+    }),
+    feriados: { entre: async (desde, hasta) => feriadosNacionales.filter(({ fecha }) => fecha >= desde && fecha <= hasta) },
     archivos,
     cachePublica,
     cerrar: async () => {
@@ -264,7 +308,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, calendario, feriadosNacionales, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

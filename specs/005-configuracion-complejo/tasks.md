@@ -53,12 +53,12 @@
 
 **Prueba independiente**: lunes 08:00–23:00 con turnos de 60 min da 15 turnos y el de 19:00 cuesta S/ 90.
 
-- [ ] T030 [P] [US3] Pruebas del cálculo de turnos (medianoche, último turno incompleto, cruces, sin precio, feriado, cerrado, bloqueado, mantenimiento) en `tests/pruebas-unitarias/api/turnos.test.ts`
-- [ ] T031 [P] [US3] Crear la validación de franjas sin cruces en `apps/api/src/domain/complejo/tarifas.ts`
-- [ ] T032 [US3] Crear la función pura `calcularTurnos` en `apps/api/src/domain/complejo/turnos.ts`
-- [ ] T033 [US3] Crear los casos de uso de horario, tarifas, copia de tarifas y turnos en `apps/api/src/application/casos-de-uso/complejo/horario.ts`
-- [ ] T034 [US3] Sumar horario y tarifas al repositorio y crear las rutas en `apps/api/src/interface/http/rutas/horario.ts`
-- [ ] T035 [US3] Crear la pantalla de horario por día y tarifas por cancha con vista de turnos en `apps/web/src/modulos/complejo/horarios/` y `apps/web/src/app/complejo/[subdominio]/panel/horarios/page.tsx`
+- [X] T030 [P] [US3] Pruebas del cálculo de turnos (medianoche, último turno incompleto, cruces, sin precio, feriado, cerrado, bloqueado, mantenimiento) en `tests/pruebas-unitarias/api/turnos.test.ts`
+- [X] T031 [P] [US3] Crear la validación de franjas sin cruces en `apps/api/src/domain/complejo/tarifas.ts`
+- [X] T032 [US3] Crear la función pura `calcularTurnos` en `apps/api/src/domain/complejo/turnos.ts`
+- [X] T033 [US3] Crear los casos de uso de horario, tarifas, copia de tarifas y turnos en `apps/api/src/application/casos-de-uso/complejo/horario.ts`
+- [X] T034 [US3] Sumar horario y tarifas al repositorio (`repositorio-horario.ts` y `repositorio-calendario.ts`, con los feriados nacionales en lectura) y crear las rutas en `apps/api/src/interface/http/rutas/horario.ts`
+- [X] T035 [US3] Crear la pantalla de horario por día y tarifas por cancha con vista de turnos en `apps/web/src/modulos/complejo/horarios/` y `apps/web/src/app/complejo/[subdominio]/panel/horarios/page.tsx`
 
 ## Phase 6: User Story 4 - Feriados, cierres y bloqueos (P2)
 

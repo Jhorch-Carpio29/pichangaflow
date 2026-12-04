@@ -61,6 +61,17 @@ export function exigirSesion<Env extends object>(roles?: readonly Rol[]) {
   });
 }
 
+/** Los roles del personal de un complejo. */
+export const PERSONAL: readonly Rol[] = ["admin_empresa", "cajero", "garitero"];
+
+/** Todo el personal puede consultar; solo el Admin de empresa cambia la configuración (FR-017). */
+export function soloAdminParaCambiar<Env extends object>() {
+  return createMiddleware<EntornoApp<Env>>(async (c, next) => {
+    if (c.req.method !== "GET") exigirRol(c.get("sesion"), ["admin_empresa"]);
+    await next();
+  });
+}
+
 /** Exige pasar la verificación anti-bots antes de un formulario público. */
 export function exigirVerificacionHumana<Env extends object>() {
   return createMiddleware<EntornoApp<Env>>(async (c, next) => {

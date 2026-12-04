@@ -2,7 +2,10 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/src/infrastructure/base-de-datos/conexion";
 import { ConexionesDeEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/conexion-empresa";
 import { migrarBaseControl, migrarBaseEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
+import { drizzle } from "drizzle-orm/postgres-js";
+import { CalendarioPostgres, FeriadosPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-calendario";
 import { CanchasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-canchas";
+import { HorarioPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-horario";
 import { ComplejoPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-complejo";
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
@@ -161,6 +164,58 @@ describe("configuración del complejo con PostgreSQL real", () => {
 
     it("otra empresa no ve las canchas", async () => {
       expect(await new CanchasPostgres(conexiones.base(baseEmpresa), OTRA).listar()).toEqual([]);
+    });
+  });
+
+  describe("horario, tarifas y calendario", () => {
+    const horario = () => new HorarioPostgres(conexiones.base(baseEmpresa), EMPRESA);
+    const calendario = () => new CalendarioPostgres(conexiones.base(baseEmpresa), EMPRESA);
+
+    it("el horario empieza por defecto y se guarda con su duración", async () => {
+      const inicial = await horario().obtenerHorario();
+      expect(inicial.duracionTurno).toBe(60);
+      expect(inicial.dias).toHaveLength(7);
+
+      const nuevo = { duracionTurno: 90 as const, dias: inicial.dias.map((dia) => (dia.dia === 5 ? { ...dia, apertura: "18:00", cierre: "01:00" } : dia)) };
+      await horario().guardarHorario(nuevo);
+      await horario().guardarHorario(nuevo);
+
+      expect(await horario().obtenerHorario()).toEqual(nuevo);
+    });
+
+    it("guarda tarifas hasta las 24:00 y el precio de feriado, y las reemplaza", async () => {
+      const [cancha] = await new CanchasPostgres(conexiones.base(baseEmpresa), EMPRESA).listar();
+      const id = cancha?.id ?? "";
+      const tarifas = [
+        { dias: [1, 2, 3] as (1 | 2 | 3)[], desde: "08:00", hasta: "18:00", precio: 6000 },
+        { dias: [1, 2, 3] as (1 | 2 | 3)[], desde: "18:00", hasta: "24:00", precio: 9000 },
+      ];
+
+      await horario().guardarTarifas(id, { tarifas, precioFeriado: 12000 });
+      expect(await horario().tarifasDe(id)).toEqual({ tarifas, precioFeriado: 12000 });
+
+      await horario().guardarTarifas(id, { tarifas: tarifas.slice(1), precioFeriado: null });
+      expect((await horario().todasLasTarifas()).get(id)).toEqual({ tarifas: tarifas.slice(1), precioFeriado: null });
+    });
+
+    it("lee días especiales y bloqueos que tocan el rango", async () => {
+      await empresa.begin(async (tx) => {
+        await tx`select set_config('app.empresa_id', ${EMPRESA}, true)`;
+        await tx`insert into dia_especial (empresa_id, fecha, tipo, motivo) values (${EMPRESA}, '2026-12-25', 'cierre_propio', 'Navidad')`;
+        await tx`insert into bloqueo (rango, motivo, creado_por) values (tstzrange('2026-12-07 14:00-05', '2026-12-07 16:00-05'), 'Riego', ${USUARIO})`;
+      });
+
+      expect(await calendario().diasEspecialesEntre("2026-12-24", "2026-12-26")).toEqual([{ fecha: "2026-12-25", tipo: "cierre_propio", motivo: "Navidad" }]);
+
+      const bloqueos = await calendario().bloqueosEntre(new Date("2026-12-07T15:00:00-05:00"), new Date("2026-12-07T15:30:00-05:00"));
+      expect(bloqueos).toMatchObject([{ canchaId: null, motivo: "Riego" }]);
+      expect(bloqueos[0]?.inicio.toISOString()).toBe("2026-12-07T19:00:00.000Z");
+      expect(await calendario().bloqueosEntre(new Date("2026-12-07T16:00:00-05:00"), new Date("2026-12-07T17:00:00-05:00"))).toEqual([]);
+    });
+
+    it("lee los feriados nacionales de la base de control", async () => {
+      const feriados = new FeriadosPostgres(drizzle(control));
+      expect(await feriados.entre("2027-07-01", "2027-07-31")).toEqual([{ fecha: "2027-07-28", nombre: "Fiestas Patrias" }]);
     });
   });
 });

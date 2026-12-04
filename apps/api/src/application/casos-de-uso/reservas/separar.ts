@@ -11,11 +11,13 @@ type Deps = Pick<
   "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe" | "politicasDe" | "candado" | "cacheDisponibilidad" | "sala"
 >;
 
+type DepsTurnos = Pick<Deps, "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe">;
+
 /**
  * Los turnos de la cancha que pueden contener `inicio`: los del día de Lima y los del día anterior,
  * porque un horario que cruza la medianoche pertenece a la jornada del día anterior.
  */
-async function turnosDeLaCancha(canchaId: string, inicio: Date, contexto: ContextoReserva, deps: Deps): Promise<Turno[]> {
+export async function turnosDeLaCancha(canchaId: string, inicio: Date, contexto: ContextoReserva, deps: DepsTurnos): Promise<Turno[]> {
   const fecha = hoyEnLima(inicio);
   const [anterior, mismo] = await Promise.all([
     consultarTurnos(sumarDias(fecha, -1), canchaId, contexto.empresa, deps),

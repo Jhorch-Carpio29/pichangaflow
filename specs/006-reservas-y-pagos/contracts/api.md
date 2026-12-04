@@ -16,11 +16,11 @@ Se suma a [la API de la 005](../../005-configuracion-complejo/contracts/api.md).
 | Ruta | Quién | Éxito | Errores |
 |---|---|---|---|
 | `POST /api/reservas` | CL | 201 con la reserva separada (cuerpo `{ canchaId, inicio, turnos }`) | 409 turno ocupado · 409 límite de separaciones · 403 correo sin confirmar · 422 fuera de anticipación o sin precio |
-| `GET /api/reservas/mias` | CL | 200 con sus reservas del complejo | — |
+| `GET /api/reservas/mias` | CL | 200 con sus reservas del complejo, próximas primero; cada una con `acciones` (cancelar, devolución, reprogramar, plazo) | — |
 | `GET /api/reservas/:id` | CL dueño, CJ, AE | 200 con la reserva; al dueño de una separada le suma los medios de pago activos (QR, número, titular) | 404 |
 | `PUT /api/reservas/:id/captura?medio=&operacion=` | CL dueño | 200; la reserva pasa a `por_verificar` (imagen en el cuerpo) | 409 venció o ya no está separada · 413 · 415 |
 | `GET /api/reservas/:id/captura` | CL dueño, CJ, AE | 200 con la imagen, `private, no-store` | 404 |
-| `POST /api/reservas/:id/cancelar` | CL dueño | 200 con `{ devolucion: monto \| null }` | 409 estado que no se cancela |
+| `POST /api/reservas/:id/cancelar` | CL dueño | 200 con `{ reserva, devolucion: monto \| null }` | 409 estado que no se cancela o turno ya empezado |
 | `POST /api/reservas/:id/reprogramar` | CL dueño | 200 con la reserva (cuerpo `{ canchaId, inicio }`) | 409 fuera de plazo, ya reprogramada u ocupado · 422 |
 
 ## Verificación de pagos

@@ -45,7 +45,7 @@ function Encabezado({ nombre, logoUrl }: { nombre: string; logoUrl: string | nul
   );
 }
 
-function enlaceComoLlegar({ latitud, longitud, direccion }: ComplejoPublico) {
+export function enlaceComoLlegar({ latitud, longitud, direccion }: ComplejoPublico) {
   if (latitud !== null && longitud !== null) return `https://www.google.com/maps/dir/?api=1&destination=${latitud},${longitud}`;
   return direccion ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(direccion)}` : null;
 }

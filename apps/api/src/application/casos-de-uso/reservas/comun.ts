@@ -100,6 +100,7 @@ export async function vistaDeReserva(
         : [],
     ),
     cliente: esPersonalDeCaja(contexto.rol) ? { nombre: reserva.cliente.nombre, correo: reserva.cliente.correo, celular: reserva.cliente.celular } : null,
+    acciones: null,
   };
 }
 

@@ -422,6 +422,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     horarioDe: (empresa) => horarioDe(empresa).repositorio,
     politicasDe: (empresa) => politicasDe(empresa).repositorio,
     reservasDe: (empresa) => reservasDe(empresa).repositorio,
+    leerJunto: (_empresa, trabajo) => trabajo(),
     candado: {
       tomar: async (clave, duenio) => {
         if (candados.has(clave) && candados.get(clave) !== duenio) return false;

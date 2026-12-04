@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { NuevaReservaGuardada } from "../../apps/api/src/application/puertos/reservas";
 import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/src/infrastructure/base-de-datos/conexion";
-import { ConexionesDeEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/conexion-empresa";
+import { sql } from "drizzle-orm";
+import { ConexionesDeEmpresa, enEmpresa, enUnaLectura } from "../../apps/api/src/infrastructure/base-de-datos/conexion-empresa";
 import { migrarBaseControl, migrarBaseEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
 import { CanchasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-canchas";
 import { ReservasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-reservas";
@@ -158,6 +159,22 @@ describe("reservas con PostgreSQL real", () => {
   it("la agenda trae las reservas activas con su cliente", async () => {
     const agenda = await reservas().delRango(turno(3, 0).inicio, turno(4, 0).inicio);
     expect(agenda.map(({ cliente, estado }) => ({ nombre: cliente.nombre, estado }))).toEqual([{ nombre: "Ana Jugadora", estado: "pagada" }]);
+  });
+
+  it("una lectura agrupada usa una sola transacción y mantiene la RLS", async () => {
+    const db = conexiones.base(baseEmpresa);
+    const transaccion = () => enEmpresa(db, EMPRESA, async (tx) => (await tx.execute(sql`select txid_current()::text as id, current_user as rol`))[0]);
+
+    const [primera, segunda, activas] = await enUnaLectura(db, EMPRESA, () =>
+      Promise.all([transaccion(), transaccion(), reservas().activasEntre(turno(0, 0).inicio, turno(1, 0).inicio)]),
+    );
+    expect(primera).toEqual(segunda);
+    expect(primera).toMatchObject({ rol: "pf_empresa" });
+    expect(activas.length).toBeGreaterThan(0);
+
+    // Otra empresa, aunque agrupe sus lecturas, sigue sin ver nada de esta.
+    const intrusa = new ReservasPostgres(db, OTRA);
+    expect(await enUnaLectura(db, OTRA, () => intrusa.activasEntre(turno(0, 0).inicio, turno(9, 0).inicio))).toEqual([]);
   });
 
   it("otra empresa no ve ni toca las reservas, y el historial es de solo inserción", async () => {

@@ -71,8 +71,12 @@ export class SalaDurable implements SalaEnVivo {
     }
   }
 
-  conectar(empresaId: string, peticion: Request): Promise<Response> {
-    return this.sala(empresaId).fetch(peticion);
+  async conectar(empresaId: string, peticion: Request): Promise<Response> {
+    const respuesta = await this.sala(empresaId).fetch(peticion);
+    // La respuesta del Durable Object trae cabeceras de solo lectura; se copia para que las
+    // cabeceras de seguridad de la app se puedan sumar sin romper la conexión.
+    const { webSocket } = respuesta as Response & { webSocket?: unknown };
+    return new Response(respuesta.body, { status: respuesta.status, headers: new Headers(respuesta.headers), webSocket } as ResponseInit);
   }
 }
 

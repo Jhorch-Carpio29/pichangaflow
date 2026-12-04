@@ -9,14 +9,9 @@ import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { INICIO_DE_ROL } from "@/config/menus";
 import { useParametroDeLaDireccion } from "@/lib/parametro-de-la-direccion";
+import { conVolver, destinoPedido } from "@/lib/volver";
 import { useIngresar } from "./api";
 import { AVISO_VERIFICACION, useVerificacionHumana } from "./verificacion-humana";
-
-/** Solo acepta rutas internas, para no redirigir a sitios externos. */
-function destinoPedido() {
-  const volver = new URLSearchParams(window.location.search).get("volver");
-  return volver?.startsWith("/") && !volver.startsWith("//") ? volver : null;
-}
 
 export function FormularioIngreso({ conRegistro = false }: { conRegistro?: boolean }) {
   const router = useRouter();
@@ -65,7 +60,7 @@ export function FormularioIngreso({ conRegistro = false }: { conRegistro?: boole
       {conRegistro && (
         <p className="text-center text-sm text-texto-suave">
           ¿No tienes cuenta?{" "}
-          <Link href="/registrarse" className="font-medium text-marca-fuerte hover:underline">
+          <Link href={conVolver("/registrarse")} className="font-medium text-marca-fuerte hover:underline">
             Créala gratis
           </Link>
         </p>

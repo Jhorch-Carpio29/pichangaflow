@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { CalendarX2, MessageCircle } from "lucide-react";
-import { formatearSoles, type CanchaPublica, type Disponibilidad, type Turno } from "@pichangaflow/shared";
+import { formatearSoles, LIMITES_RESERVA, type CanchaPublica, type Disponibilidad, type Turno } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Esqueleto } from "@/components/ui/esqueleto";
@@ -19,6 +20,32 @@ const DIAS_VISIBLES = 7;
 const formatoChip = new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", timeZone: "UTC" });
 
 const horaDe = (turno: Turno) => turno.inicio.slice(11, 16);
+const instante = (fecha: string) => new Date(fecha).getTime();
+
+/** Un turno se puede elegir si está libre, tiene precio, el complejo vende en línea y entra en la anticipación. */
+function esElegible(turno: Turno, dia: Disponibilidad) {
+  const inicio = instante(turno.inicio);
+  return (
+    dia.seVendeEnLinea &&
+    turno.estado === "disponible" &&
+    turno.precio !== null &&
+    inicio >= instante(dia.separableDesde) &&
+    inicio <= instante(dia.separableHasta)
+  );
+}
+
+/**
+ * Elegir turnos seguidos de una misma cancha (RF-RES-07): un toque en el turno que sigue lo suma,
+ * en uno ya elegido recorta hasta ahí, y en cualquier otro empieza de nuevo.
+ */
+function siguienteSeleccion(actual: Turno[], turno: Turno): Turno[] {
+  const indice = actual.findIndex((elegido) => elegido.inicio === turno.inicio && elegido.canchaId === turno.canchaId);
+  if (indice >= 0) return actual.slice(0, indice);
+
+  const ultimo = actual.at(-1);
+  const esSeguido = ultimo && ultimo.canchaId === turno.canchaId && instante(ultimo.fin) === instante(turno.inicio);
+  return esSeguido && actual.length < LIMITES_RESERVA.turnosSeguidos ? [...actual, turno] : [turno];
+}
 
 function nombreChip(fecha: string, hoy: string) {
   if (fecha === hoy) return "Hoy";
@@ -119,7 +146,15 @@ function MapaEnVivo({ canchas, dia }: { canchas: CanchaPublica[]; dia: Disponibi
 }
 
 /** Los turnos del día de una cancha, con su hora, su precio y su estado (RF-RES-03). */
-function TurnosDeCancha({ cancha, turnos }: { cancha: CanchaPublica; turnos: Turno[] }) {
+type TurnosDeCanchaProps = {
+  cancha: CanchaPublica;
+  turnos: Turno[];
+  dia: Disponibilidad;
+  elegidos: Turno[];
+  alElegir: (turno: Turno) => void;
+};
+
+function TurnosDeCancha({ cancha, turnos, dia, elegidos, alElegir }: TurnosDeCanchaProps) {
   return (
     <section aria-labelledby={`turnos-${cancha.id}`} className="space-y-2">
       <h3 id={`turnos-${cancha.id}`} className="text-sm font-semibold text-texto">
@@ -131,14 +166,40 @@ function TurnosDeCancha({ cancha, turnos }: { cancha: CanchaPublica; turnos: Tur
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {turnos.map((turno) => {
             const estilo = ESTILO_TURNO[turno.estado];
-            return (
-              <li
-                key={turno.inicio}
-                className={cn("rounded-control border px-2 py-1.5 text-center", estilo.clases)}
-                title={turno.motivo ? `${estilo.nombre}: ${turno.motivo}` : estilo.nombre}
-              >
+            const contenido = (
+              <>
                 <p className="text-sm font-semibold tabular-nums">{horaDe(turno)}</p>
                 <p className="text-xs tabular-nums">{turno.estado === "disponible" && turno.precio !== null ? formatearSoles(turno.precio) : estilo.nombre}</p>
+              </>
+            );
+
+            if (!esElegible(turno, dia)) {
+              return (
+                <li
+                  key={turno.inicio}
+                  className={cn("rounded-control border px-2 py-1.5 text-center", estilo.clases)}
+                  title={turno.motivo ? `${estilo.nombre}: ${turno.motivo}` : estilo.nombre}
+                >
+                  {contenido}
+                </li>
+              );
+            }
+
+            const elegido = elegidos.some((actual) => actual.inicio === turno.inicio && actual.canchaId === turno.canchaId);
+            return (
+              <li key={turno.inicio}>
+                <button
+                  type="button"
+                  aria-pressed={elegido}
+                  aria-label={`${cancha.nombre} a las ${horaDe(turno)}`}
+                  onClick={() => alElegir(turno)}
+                  className={cn(
+                    "w-full rounded-control border px-2 py-1.5 text-center transition-colors",
+                    elegido ? "border-marca bg-marca text-white" : estilo.clases,
+                  )}
+                >
+                  {contenido}
+                </button>
               </li>
             );
           })}
@@ -149,9 +210,39 @@ function TurnosDeCancha({ cancha, turnos }: { cancha: CanchaPublica; turnos: Tur
 }
 
 /** Disponibilidad del complejo sin cuenta: fecha, mapa en vivo y turnos con precio (RF-RES-12). */
+/** Barra fija con lo elegido y el botón para separar. */
+function BarraSeparar({ elegidos, cancha }: { elegidos: Turno[]; cancha?: CanchaPublica }) {
+  const primero = elegidos[0];
+  const ultimo = elegidos.at(-1);
+  if (!primero || !ultimo) return null;
+
+  const total = elegidos.reduce((suma, turno) => suma + (turno.precio ?? 0), 0);
+  const destino = `/reservar?cancha=${primero.canchaId}&inicio=${encodeURIComponent(primero.inicio)}&turnos=${elegidos.length}`;
+
+  return (
+    <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-tarjeta border border-borde bg-superficie p-3 shadow-lg" role="status">
+      <p className="text-sm text-texto">
+        <span className="font-semibold">{cancha?.nombre}</span> · {horaDe(primero)} – {ultimo.fin.slice(11, 16)} ·{" "}
+        <span className="font-semibold tabular-nums">{formatearSoles(total)}</span>
+      </p>
+      <Boton comoHijo>
+        <Link href={destino}>Separar</Link>
+      </Boton>
+    </div>
+  );
+}
+
 export function SeccionDisponibilidad({ canchas }: { canchas: CanchaPublica[] }) {
-  const [fecha, setFecha] = useState(hoyEnLima);
+  const [fecha, setFechaElegida] = useState(hoyEnLima);
+  const [seleccion, setSeleccion] = useState<Turno[]>([]);
   const { data: dia, error, isFetching } = useDisponibilidad(fecha);
+  const setFecha = (nueva: string) => {
+    setFechaElegida(nueva);
+    setSeleccion([]);
+  };
+
+  // Si en vivo alguien ocupa un turno elegido, deja de estar elegido.
+  const elegidos = dia ? seleccion.filter((turno) => dia.turnos.some((actual) => actual.inicio === turno.inicio && actual.canchaId === turno.canchaId && esElegible(actual, dia))) : [];
 
   return (
     <Tarjeta>
@@ -182,9 +273,17 @@ export function SeccionDisponibilidad({ canchas }: { canchas: CanchaPublica[] })
             <MapaEnVivo canchas={canchas} dia={dia} />
             <div className="space-y-5">
               {canchas.map((cancha) => (
-                <TurnosDeCancha key={cancha.id} cancha={cancha} turnos={dia.turnos.filter((turno) => turno.canchaId === cancha.id)} />
+                <TurnosDeCancha
+                  key={cancha.id}
+                  cancha={cancha}
+                  dia={dia}
+                  elegidos={elegidos}
+                  alElegir={(turno) => setSeleccion(siguienteSeleccion(elegidos, turno))}
+                  turnos={dia.turnos.filter((turno) => turno.canchaId === cancha.id)}
+                />
               ))}
             </div>
+            <BarraSeparar elegidos={elegidos} cancha={canchas.find((cancha) => cancha.id === elegidos[0]?.canchaId)} />
           </>
         )}
       </CuerpoTarjeta>

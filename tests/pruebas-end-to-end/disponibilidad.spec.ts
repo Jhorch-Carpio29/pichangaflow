@@ -40,7 +40,7 @@ const PUBLICO = {
 const turno = (canchaId: string, hora: string, estado = "disponible", precio: number | null = 6000) => ({
   canchaId,
   inicio: `2030-01-07T${hora}:00-05:00`,
-  fin: `2030-01-07T${hora}:00-05:00`,
+  fin: `2030-01-07T${String(Number(hora.slice(0, 2)) + 1).padStart(2, "0")}:00:00-05:00`,
   precio,
   estado,
   motivo: null,
@@ -119,5 +119,93 @@ test.describe("Disponibilidad sin cuenta", () => {
 
     await page.getByRole("radio", { name: "Mañana" }).click();
     await expect(page.getByRole("link", { name: "Reservar por WhatsApp" })).toHaveAttribute("href", "https://wa.me/51987654321");
+  });
+});
+
+const RESERVA_ID = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+const reserva = (extra: object = {}) => ({
+  id: RESERVA_ID,
+  canchaId: UNO,
+  canchaNombre: "Cancha 1",
+  inicio: "2030-01-08T00:00:00.000Z",
+  fin: "2030-01-08T01:00:00.000Z",
+  turnos: 1,
+  monto: 9000,
+  estado: "separada",
+  venceEn: new Date(Date.now() + 5 * 60_000).toISOString(),
+  motivo: null,
+  reprogramada: false,
+  diferenciaPorCobrar: 0,
+  pago: null,
+  mediosPago: [
+    { tipo: "yape", numero: "987654321", titular: "Canchas Lima SAC", qrUrl: "/api/archivos/e/pagos/yape.png" },
+    { tipo: "plin", numero: "912345678", titular: "Canchas Lima SAC", qrUrl: "/api/archivos/e/pagos/plin.png" },
+  ],
+  cliente: null,
+  ...extra,
+});
+
+/** Un cliente con sesión: la sesión, el separar, la reserva y la captura simulados. */
+async function comoCliente(page: Page, { correoConfirmado = true } = {}) {
+  await comoVisitante(page, [dia("disponible")]);
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado } }));
+  await page.route("**/api/archivos/**", (ruta) => ruta.fulfill({ body: PNG, contentType: "image/png" }));
+
+  const pedidos: { separar: unknown[]; captura: string[] } = { separar: [], captura: [] };
+  await page.route("**/api/reservas", (ruta) => {
+    pedidos.separar.push(ruta.request().postDataJSON());
+    return ruta.fulfill({ status: 201, json: reserva() });
+  });
+  await page.route(`**/api/reservas/${RESERVA_ID}`, (ruta) => ruta.fulfill({ json: reserva() }));
+  await page.route(`**/api/reservas/${RESERVA_ID}/captura?**`, (ruta) => {
+    pedidos.captura.push(ruta.request().url());
+    return ruta.fulfill({ json: reserva({ estado: "por_verificar", venceEn: null, mediosPago: [], pago: { medio: "plin", numeroOperacion: "00123", estado: "por_verificar", tieneCaptura: true } }) });
+  });
+  return pedidos;
+}
+
+test.describe("Separar y pagar", () => {
+  test("elige dos turnos seguidos y, sin sesión, va a ingresar sin perder el turno", async ({ page }) => {
+    await comoVisitante(page, [dia("disponible")]);
+    await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ status: 401, json: { codigo: "sin_sesion", mensaje: "Ingresa a tu cuenta." } }));
+    await page.goto(COMPLEJO);
+
+    await page.getByRole("button", { name: "Cancha 1 a las 18:00" }).click();
+    await page.getByRole("button", { name: "Cancha 1 a las 19:00" }).click();
+    await expect(page.getByRole("button", { name: "Cancha 1 a las 19:00" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("status").filter({ hasText: "18:00 – 20:00" })).toContainText("S/ 150.00");
+    await sinErroresDeAccesibilidad(page);
+
+    await page.getByRole("link", { name: "Separar" }).click();
+    await expect(page).toHaveURL(/\/ingresar\?volver=%2Freservar%3Fcancha%3D.*turnos%3D2/);
+  });
+
+  test("separa, paga con el QR y sube la captura", async ({ page }) => {
+    const pedidos = await comoCliente(page);
+    await page.goto(`${COMPLEJO}/reservar?cancha=${UNO}&inicio=${encodeURIComponent("2030-01-07T19:00:00-05:00")}&turnos=1`);
+
+    await expect(page).toHaveURL(new RegExp(`/cuenta/reservas/${RESERVA_ID}$`));
+    expect(pedidos.separar).toEqual([{ canchaId: UNO, inicio: "2030-01-07T19:00:00-05:00", turnos: 1 }]);
+    await expect(page.getByText(/Te quedan \d:\d\d para pagar/)).toBeVisible();
+    await expect(page.getByRole("img", { name: "Código QR de Yape" })).toBeVisible();
+    await sinErroresDeAccesibilidad(page);
+
+    await page.getByRole("radio", { name: "Plin" }).click();
+    await expect(page.getByText("912345678")).toBeVisible();
+    await page.getByLabel("Número de operación (opcional)").fill("00123");
+    await page.locator('input[type="file"]').setInputFiles({ name: "pago.png", mimeType: "image/png", buffer: PNG });
+
+    await expect(page.getByText("Recibimos tu captura")).toBeVisible();
+    expect(pedidos.captura[0]).toContain("medio=plin&operacion=00123");
+  });
+
+  test("sin el correo confirmado no separa y lo explica", async ({ page }) => {
+    const pedidos = await comoCliente(page, { correoConfirmado: false });
+    await page.goto(`${COMPLEJO}/reservar?cancha=${UNO}&inicio=${encodeURIComponent("2030-01-07T19:00:00-05:00")}&turnos=1`);
+
+    await expect(page.getByText("Confirma tu correo para reservar")).toBeVisible();
+    expect(pedidos.separar).toEqual([]);
   });
 });

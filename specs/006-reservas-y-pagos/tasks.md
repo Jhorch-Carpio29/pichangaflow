@@ -36,11 +36,11 @@
 
 **Prueba independiente**: separar dos turnos seguidos, subir la captura y verla "por verificar".
 
-- [ ] T018 [P] [US2] Pruebas de separar (sin sesión, correo sin confirmar, ocupado, límite, varios turnos, precio fijado) y de subir la captura (vencida, tipo, peso) en `tests/pruebas-unitarias/api/separar.test.ts`
-- [ ] T019 [US2] Crear los casos de uso de separar y subir captura en `apps/api/src/application/casos-de-uso/reservas/separar.ts` y `pagar.ts`
-- [ ] T020 [US2] Crear las rutas `POST /api/reservas`, `GET /api/reservas/:id`, `PUT/GET /api/reservas/:id/captura` en `apps/api/src/interface/http/rutas/reservas.ts`
-- [ ] T021 [US2] Crear la tarea de cada minuto que vence separaciones de todas las empresas y avisa en vivo en `apps/api/src/interface/programadas.ts`
-- [ ] T022 [US2] Crear la página `/reservar` (separa al volver de ingresar) y la pantalla de pago con QR, monto, cuenta regresiva y subida de captura en `apps/web/src/app/complejo/[subdominio]/reservar/` y `apps/web/src/modulos/reservas/pago/`
+- [X] T018 [P] [US2] Pruebas de separar (sin sesión, correo sin confirmar, ocupado, límite, varios turnos, precio fijado) y de subir la captura (vencida, tipo, peso) en `tests/pruebas-unitarias/api/separar.test.ts`
+- [X] T019 [US2] Crear los casos de uso de separar y subir captura en `apps/api/src/application/casos-de-uso/reservas/separar.ts` y `pagar.ts`
+- [X] T020 [US2] Crear las rutas `POST /api/reservas`, `GET /api/reservas/:id`, `PUT/GET /api/reservas/:id/captura` en `apps/api/src/interface/http/rutas/reservas.ts`
+- [X] T021 [US2] Crear la tarea de cada minuto que vence separaciones de todas las empresas y avisa en vivo en `apps/api/src/interface/programadas.ts`
+- [X] T022 [US2] Crear la página `/reservar` (separa al volver de ingresar) y la pantalla de pago con QR, monto, cuenta regresiva y subida de captura en `apps/web/src/app/complejo/[subdominio]/reservar/` y `apps/web/src/modulos/reservas/pago/`
 
 ## Phase 5: User Story 3 - El cajero verifica los pagos (P1)
 

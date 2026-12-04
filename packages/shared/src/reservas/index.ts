@@ -47,6 +47,56 @@ export const esquemaAvisoEnVivo = z.object({
   reservaId: z.uuid().optional(),
 });
 
+/** Cómo se pagó (o se intenta pagar) una reserva. La captura nunca viaja aquí: se pide aparte. */
+export const esquemaPagoDeReserva = z.object({
+  medio: z.enum(["yape", "plin", "efectivo", "culqi"]),
+  numeroOperacion: z.string().nullable(),
+  estado: z.enum(["por_verificar", "confirmado", "rechazado"]),
+  tieneCaptura: z.boolean(),
+});
+
+/** Medio con el que el cliente puede pagar: solo se muestra al dueño de una reserva separada. */
+export const esquemaMedioParaPagar = z.object({
+  tipo: z.enum(["yape", "plin"]),
+  numero: z.string(),
+  titular: z.string(),
+  qrUrl: z.string(),
+});
+
+export const esquemaReserva = z.object({
+  id: z.uuid(),
+  canchaId: z.uuid(),
+  canchaNombre: z.string(),
+  inicio: z.string(),
+  fin: z.string(),
+  turnos: z.number().int(),
+  monto: z.number().int(),
+  estado: esquemaEstadoReserva,
+  /** Hasta cuándo se puede subir la captura (solo si está separada). */
+  venceEn: z.string().nullable(),
+  motivo: z.string().nullable(),
+  reprogramada: z.boolean(),
+  diferenciaPorCobrar: z.number().int(),
+  pago: esquemaPagoDeReserva.nullable(),
+  mediosPago: z.array(esquemaMedioParaPagar),
+  /** Solo lo ven el cajero y el admin. */
+  cliente: z.object({ nombre: z.string(), correo: z.string(), celular: z.string().nullable() }).nullable(),
+});
+
+/** Datos de la captura que acompañan a la imagen. */
+export const esquemaDatosCaptura = z.object({
+  medio: z.enum(["yape", "plin"], "Elige con qué pagaste."),
+  operacion: z
+    .string()
+    .trim()
+    .regex(/^[0-9A-Za-z-]{0,30}$/, "El número de operación solo lleva letras y números.")
+    .transform((operacion) => operacion || null)
+    .nullable()
+    .optional(),
+});
+
 export type NuevaReserva = z.infer<typeof esquemaNuevaReserva>;
+export type Reserva = z.infer<typeof esquemaReserva>;
+export type MedioParaPagar = z.infer<typeof esquemaMedioParaPagar>;
 export type Disponibilidad = z.infer<typeof esquemaDisponibilidad>;
 export type AvisoEnVivo = z.infer<typeof esquemaAvisoEnVivo>;

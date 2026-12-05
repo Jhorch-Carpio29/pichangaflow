@@ -176,6 +176,8 @@ export const MIGRACIONES_EMPRESA: readonly Migracion[] = [
         if not exists (select 1 from pg_roles where rolname = 'pf_empresa') then
           create role pf_empresa nologin;
         end if;
+      -- El rol es de todo el servidor: si otra base lo creó en el mismo instante, ya está.
+      exception when duplicate_object or unique_violation then null;
       end;
       $$;
 

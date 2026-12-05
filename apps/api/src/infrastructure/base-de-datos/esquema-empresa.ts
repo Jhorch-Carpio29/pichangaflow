@@ -237,3 +237,30 @@ export const comprobante = pgTable("comprobante", {
   emitidoPor: uuid("emitido_por").notNull(),
   emitidoEn: timestamp("emitido_en", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const producto = pgTable("producto", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nombre: text("nombre").notNull(),
+  categoria: text("categoria", { enum: ["bebidas", "snacks", "golosinas", "cervezas", "otros"] }).notNull(),
+  codigo: text("codigo").notNull(),
+  precio: integer("precio").notNull(),
+  costo: integer("costo").notNull(),
+  fotoClave: text("foto_clave"),
+  stock: integer("stock").notNull(),
+  stockMinimo: integer("stock_minimo").notNull(),
+  activo: boolean("activo").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Solo se agregan filas: el historial de stock no se edita ni se borra. */
+export const movimientoInventario = pgTable("movimiento_inventario", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  productoId: uuid("producto_id").notNull(),
+  tipo: text("tipo", { enum: ["inicial", "entrada", "ajuste", "venta", "anulacion"] }).notNull(),
+  cantidad: integer("cantidad").notNull(),
+  stockDespues: integer("stock_despues").notNull(),
+  motivo: text("motivo"),
+  ventaId: uuid("venta_id"),
+  usuarioId: uuid("usuario_id").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});

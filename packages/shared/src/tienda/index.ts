@@ -53,6 +53,8 @@ export const esquemaMovimientoInventario = z.object({
   cantidad: z.number().int(),
   stockDespues: z.number().int(),
   motivo: z.string().nullable(),
+  /** Quién lo hizo (FR-016). */
+  usuarioNombre: z.string(),
   creadoEn: z.string(),
 });
 

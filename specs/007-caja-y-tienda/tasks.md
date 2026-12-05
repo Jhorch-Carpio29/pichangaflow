@@ -40,10 +40,10 @@
 
 **Prueba independiente**: crear "Agua 625 ml" stock 24, entrada 12, ajuste −1 y ver 35 con su historial.
 
-- [ ] T019 [P] [US3] Pruebas de productos (código repetido, desactivar, foto), inventario (filtro, valor, agotados) y movimientos (entrada, ajuste, nunca negativo, historial) en `tests/pruebas-unitarias/api/productos.test.ts`
-- [ ] T020 [US3] Crear los casos de uso de productos e inventario con auditoría y aviso `stock` en `apps/api/src/application/casos-de-uso/tienda/productos.ts` e `inventario.ts`
-- [ ] T021 [US3] Crear las rutas de productos e inventario en `apps/api/src/interface/http/rutas/productos.ts`
-- [ ] T022 [US3] Crear "Productos" (lista, formulario, foto, activar o desactivar) e "Inventario" (filtro por categoría, valor, agotados, entrada o ajuste, historial) en `apps/web/src/modulos/tienda/productos/` e `inventario/` y sus páginas `panel/productos` y `panel/inventario`
+- [X] T019 [P] [US3] Pruebas de productos (código repetido, desactivar, foto), inventario (filtro, valor, agotados) y movimientos (entrada, ajuste, nunca negativo, historial) en `tests/pruebas-unitarias/api/productos.test.ts`
+- [X] T020 [US3] Crear los casos de uso de productos e inventario con auditoría y aviso `stock` en `apps/api/src/application/casos-de-uso/tienda/productos.ts` e `inventario.ts`
+- [X] T021 [US3] Crear las rutas de productos e inventario en `apps/api/src/interface/http/rutas/productos.ts`
+- [X] T022 [US3] Crear "Productos" (lista, formulario, foto, activar o desactivar) e "Inventario" (filtro por categoría, valor, agotados, entrada o ajuste, historial) en `apps/web/src/modulos/tienda/` (`pantalla-productos.tsx`, `pantalla-inventario.tsx`) y sus páginas `panel/productos` y `panel/inventario`
 
 ## Phase 6: User Story 4 - Tienda con carrito (P1)
 

@@ -36,11 +36,11 @@ export function validarImagen(bytes: Uint8Array, pesoMaximo: number): { tipo: Ti
 }
 
 /** Las claves de archivos siempre empiezan con el id de la empresa: así nunca se cruzan. */
-export function claveDeArchivo(empresaId: string, carpeta: "logo" | "fotos" | "canchas" | "pagos" | "capturas", id: string, extension: string): string {
+export function claveDeArchivo(empresaId: string, carpeta: "logo" | "fotos" | "canchas" | "pagos" | "capturas" | "productos", id: string, extension: string): string {
   return `${empresaId}/${carpeta}/${id}.${extension}`;
 }
 
-const CLAVE_SEGURA = /^[0-9a-f-]{36}\/(logo|fotos|canchas|pagos)\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
+const CLAVE_SEGURA = /^[0-9a-f-]{36}\/(logo|fotos|canchas|pagos|productos)\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
 
 /** Solo se sirven claves con la forma que crea `claveDeArchivo`. */
 export function esClaveSegura(clave: string): boolean {

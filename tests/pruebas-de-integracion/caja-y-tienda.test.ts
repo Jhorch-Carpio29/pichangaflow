@@ -9,6 +9,7 @@ import { CajaPostgres } from "../../apps/api/src/infrastructure/base-de-datos/re
 import { CanchasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-canchas";
 import { MostradorPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-mostrador";
 import { ReservasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-reservas";
+import { TiendaPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-tienda";
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
 const sufijo = Date.now().toString(36);
@@ -27,6 +28,7 @@ describe("caja y tienda con PostgreSQL real", () => {
   const caja = () => new CajaPostgres(conexiones.base(baseEmpresa), EMPRESA);
   const mostrador = () => new MostradorPostgres(conexiones.base(baseEmpresa), EMPRESA);
   const reservas = () => new ReservasPostgres(conexiones.base(baseEmpresa), EMPRESA);
+  const tienda = (empresaId = EMPRESA) => new TiendaPostgres(conexiones.base(baseEmpresa), empresaId);
   let canchaId: string;
   const enLaEmpresa = <R>(empresaId: string, trabajo: Parameters<typeof enEmpresa<R>>[2]) => enEmpresa(conexiones.base(baseEmpresa), empresaId, trabajo);
 
@@ -206,6 +208,55 @@ describe("caja y tienda con PostgreSQL real", () => {
       expect(repetido.numero).toBe(uno.numero);
       expect(dos.numero).toBeGreaterThan(uno.numero);
       expect(await mostrador().comprobante(uno.numero)).toMatchObject({ documento: { tipo: "dni", numero: "45678912" }, detalle: [{ precio: 9_000 }], total: 9_000 });
+    });
+  });
+
+  describe("productos e inventario", () => {
+    const ADMIN = crypto.randomUUID();
+    const GASEOSA = { nombre: "Gaseosa 500 ml", categoria: "bebidas" as const, codigo: "GASEOSA-500", precio: 300, costo: 180, stockMinimo: 6 };
+
+    it("crea con su movimiento inicial y auditoría; el código no se repite ni al editar", async () => {
+      const gaseosa = await tienda().crear({ ...GASEOSA, stockInicial: 24 }, ADMIN);
+      const otra = await tienda().crear({ ...GASEOSA, codigo: "GASEOSA-1L", nombre: "Gaseosa 1 L", stockInicial: 0 }, ADMIN);
+
+      expect(gaseosa).toMatchObject({ stock: 24, activo: true, fotoClave: null });
+      expect(await tienda().movimientos(gaseosa.id)).toMatchObject([{ tipo: "inicial", cantidad: 24, stockDespues: 24, usuarioId: ADMIN }]);
+      expect(await tienda().movimientos(otra.id)).toEqual([]);
+      await expect(tienda().crear({ ...GASEOSA, stockInicial: 1 }, ADMIN)).rejects.toMatchObject({ codigo: "codigo_duplicado" });
+      await expect(tienda().editar(otra.id, GASEOSA, ADMIN)).rejects.toMatchObject({ codigo: "codigo_duplicado" });
+      expect(await tienda().listar({ buscar: "1 l" })).toMatchObject([{ codigo: "GASEOSA-1L" }]);
+      expect(await tienda().listar({ buscar: "%" })).toEqual([]);
+
+      const [{ n }] = (await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select count(*)::int as n from auditoria where accion = 'producto.crear'`))) as unknown as [{ n: number }];
+      expect(n).toBe(2);
+      expect(await tienda(OTRA).buscar(gaseosa.id)).toBeNull();
+    });
+
+    it("10 ajustes de −5 a la vez sobre 24 unidades: entran 4 y el stock queda en 4", async () => {
+      const [gaseosa] = await tienda().listar({ buscar: "GASEOSA-500" });
+      const intentos = await Promise.allSettled(Array.from({ length: 10 }, () => tienda().moverStock(gaseosa?.id as string, { tipo: "ajuste", cantidad: -5, motivo: "Conteo" }, ADMIN)));
+
+      expect(intentos.filter(({ status }) => status === "fulfilled")).toHaveLength(4);
+      expect(intentos.filter((intento) => intento.status === "rejected").map((intento) => ((intento as PromiseRejectedResult).reason as { codigo?: string }).codigo)).toEqual(Array(6).fill("sin_stock"));
+      expect((await tienda().buscar(gaseosa?.id as string))?.stock).toBe(4);
+
+      const historial = await tienda().movimientos(gaseosa?.id as string);
+      expect(historial.map(({ stockDespues }) => stockDespues)).toEqual([4, 9, 14, 19, 24]);
+      await expect(enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`delete from movimiento_inventario where producto_id = ${gaseosa?.id}`))).rejects.toThrow();
+    });
+
+    it("desactivar y cambiar la foto devuelven lo anterior; un id ajeno no existe", async () => {
+      const [gaseosa] = await tienda().listar({ buscar: "GASEOSA-500" });
+      const id = gaseosa?.id as string;
+      const clave = `${EMPRESA}/productos/${crypto.randomUUID()}.png`;
+
+      expect(await tienda().cambiarActivo(id, false, ADMIN)).toBe(true);
+      expect((await tienda().listar({ soloActivos: true })).map(({ codigo }) => codigo)).not.toContain("GASEOSA-500");
+      expect(await tienda().cambiarFoto(id, clave, ADMIN)).toBeNull();
+      expect(await tienda().cambiarFoto(id, `${EMPRESA}/productos/${crypto.randomUUID()}.png`, ADMIN)).toBe(clave);
+      expect(await tienda().cambiarFoto(crypto.randomUUID(), clave, ADMIN)).toBeUndefined();
+      expect(await tienda().moverStock(crypto.randomUUID(), { tipo: "entrada", cantidad: 1, motivo: "Compra" }, ADMIN)).toBeNull();
+      expect(await tienda(OTRA).cambiarActivo(id, true, ADMIN)).toBe(false);
     });
   });
 });

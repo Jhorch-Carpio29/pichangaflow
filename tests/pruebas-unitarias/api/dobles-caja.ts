@@ -1,8 +1,10 @@
 import type { PorMedio } from "@pichangaflow/shared";
 import type { ClienteMostradorGuardado, ComprobanteGuardado, MovimientoGuardado, RepositorioCaja, RepositorioMostrador, TurnoGuardado } from "../../../apps/api/src/application/puertos/caja";
 import type { CambioAuditado } from "../../../apps/api/src/application/puertos/complejo";
+import type { MovimientoInventarioGuardado, ProductoGuardado, RepositorioTienda } from "../../../apps/api/src/application/puertos/tienda";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
 import { SIN_TURNO } from "../../../apps/api/src/domain/caja/caja";
+import { stockTrasMovimiento } from "../../../apps/api/src/domain/tienda/tienda";
 
 type TurnoEnMemoria = Omit<TurnoGuardado, "sumas" | "movimientos">;
 
@@ -105,6 +107,84 @@ export function mostradorEnMemoria(reloj: { ahora: Date }) {
       return structuredClone(comprobante);
     },
     comprobante: async (numero) => structuredClone(datos.comprobantes.find((actual) => actual.numero === numero) ?? null),
+  };
+
+  return { datos, repositorio };
+}
+
+/** Productos e inventario de una empresa en memoria, con la misma auditoría que la base. */
+export function tiendaEnMemoria(reloj: { ahora: Date }) {
+  const datos = {
+    productos: [] as ProductoGuardado[],
+    movimientos: [] as { productoId: string; movimiento: MovimientoInventarioGuardado }[],
+    auditoria: [] as CambioAuditado[],
+  };
+
+  const porId = (id: string) => datos.productos.find((producto) => producto.id === id);
+  const exigirCodigoUnico = (codigo: string, id?: string) => {
+    if (datos.productos.some((producto) => producto.codigo === codigo && producto.id !== id)) throw new ErrorDeNegocio("codigo_duplicado", "Ya hay un producto con ese código.");
+  };
+  const anotar = (productoId: string, movimiento: Omit<MovimientoInventarioGuardado, "creadoEn">) =>
+    datos.movimientos.push({ productoId, movimiento: { ...movimiento, creadoEn: new Date(reloj.ahora) } });
+
+  const repositorio: RepositorioTienda = {
+    listar: async ({ categoria, buscar, soloActivos }) =>
+      structuredClone(
+        datos.productos
+          .filter((producto) => (!categoria || producto.categoria === categoria) && (!soloActivos || producto.activo))
+          .filter((producto) => !buscar || `${producto.nombre} ${producto.codigo}`.toLowerCase().includes(buscar.toLowerCase()))
+          .sort((uno, otro) => uno.nombre.localeCompare(otro.nombre)),
+      ),
+    buscar: async (id) => structuredClone(porId(id) ?? null),
+    porCodigo: async (codigo) => structuredClone(datos.productos.find((producto) => producto.codigo === codigo) ?? null),
+    crear: async ({ stockInicial, ...nuevo }, usuarioId) => {
+      exigirCodigoUnico(nuevo.codigo);
+      const producto: ProductoGuardado = { ...nuevo, id: crypto.randomUUID(), fotoClave: null, stock: stockInicial, activo: true };
+      datos.productos.push(producto);
+      if (stockInicial > 0) anotar(producto.id, { tipo: "inicial", cantidad: stockInicial, stockDespues: stockInicial, motivo: null, usuarioId });
+      datos.auditoria.push({ usuarioId, accion: "producto.crear", despues: { id: producto.id, ...nuevo, stockInicial } });
+      return structuredClone(producto);
+    },
+    editar: async (id, cambios, usuarioId) => {
+      const producto = porId(id);
+      if (!producto) return null;
+      exigirCodigoUnico(cambios.codigo, id);
+      datos.auditoria.push({ usuarioId, accion: "producto.editar", antes: structuredClone(producto), despues: { id, ...cambios } });
+      Object.assign(producto, cambios);
+      return structuredClone(producto);
+    },
+    cambiarActivo: async (id, activo, usuarioId) => {
+      const producto = porId(id);
+      if (!producto) return false;
+      producto.activo = activo;
+      datos.auditoria.push({ usuarioId, accion: "producto.estado", despues: { id, activo } });
+      return true;
+    },
+    cambiarFoto: async (id, clave, usuarioId) => {
+      const producto = porId(id);
+      if (!producto) return undefined;
+      const anterior = producto.fotoClave;
+      producto.fotoClave = clave;
+      datos.auditoria.push({ usuarioId, accion: "producto.foto", antes: { id, clave: anterior }, despues: { id, clave } });
+      return anterior;
+    },
+    moverStock: async (id, { tipo, cantidad, motivo }, usuarioId) => {
+      const producto = porId(id);
+      if (!producto) return null;
+      const stock = stockTrasMovimiento(producto.stock, cantidad);
+      datos.auditoria.push({ usuarioId, accion: `inventario.${tipo}`, antes: { id, stock: producto.stock }, despues: { id, stock, cantidad, motivo } });
+      producto.stock = stock;
+      anotar(id, { tipo, cantidad, stockDespues: stock, motivo, usuarioId });
+      return structuredClone(producto);
+    },
+    movimientos: async (id) =>
+      structuredClone(
+        datos.movimientos
+          .map((guardado, orden) => ({ ...guardado, orden }))
+          .filter(({ productoId }) => productoId === id)
+          .sort((uno, otro) => otro.movimiento.creadoEn.getTime() - uno.movimiento.creadoEn.getTime() || otro.orden - uno.orden)
+          .map(({ movimiento }) => movimiento),
+      ),
   };
 
   return { datos, repositorio };

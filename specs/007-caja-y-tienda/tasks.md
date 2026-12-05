@@ -49,10 +49,10 @@
 
 **Prueba independiente**: escanear dos aguas, buscar una galleta, cobrar en efectivo y ver el stock descontado.
 
-- [ ] T023 [P] [US4] Pruebas de venta (sin turno, sin stock con lo que queda, producto inactivo, precio vigente, vuelto, idempotente, movimiento en el turno y en el inventario) en `tests/pruebas-unitarias/api/ventas.test.ts`
-- [ ] T024 [US4] Crear el caso de uso de vender (una transacción: venta, líneas, `update … stock >= n`, movimiento de caja e inventario) con aviso `stock` en `apps/api/src/application/casos-de-uso/tienda/ventas.ts` y sus rutas `POST/GET /api/ventas` y `GET /api/productos/codigo/:codigo` en `apps/api/src/interface/http/rutas/ventas.ts`
-- [ ] T025 [US4] Crear el escáner (lector USB con Enter, `BarcodeDetector` y `@zxing/browser` bajo demanda) en `apps/web/src/modulos/tienda/escaner/`
-- [ ] T026 [US4] Crear "Tienda" (buscar, carrito, cantidades con tope de stock, total, cobro con vuelto, stock bajo, comprobante) en `apps/web/src/modulos/tienda/tienda/` y su página `panel/tienda`
+- [X] T023 [P] [US4] Pruebas de venta (sin turno, sin stock con lo que queda, producto inactivo, precio vigente, vuelto, idempotente, movimiento en el turno y en el inventario) en `tests/pruebas-unitarias/api/ventas.test.ts`
+- [X] T024 [US4] Crear el caso de uso de vender (una transacción: venta, líneas, productos bloqueados en orden, movimiento de caja e inventario) con aviso `stock` en `apps/api/src/application/casos-de-uso/tienda/ventas.ts` y sus rutas `POST/GET /api/ventas` en `apps/api/src/interface/http/rutas/ventas.ts` (`GET /api/productos/codigo/:codigo` quedó en `rutas/productos.ts` con la US3)
+- [X] T025 [US4] Crear el escáner (lector USB con Enter, `BarcodeDetector` y `@zxing/browser` bajo demanda) en `apps/web/src/modulos/tienda/escaner.tsx`
+- [X] T026 [US4] Crear "Tienda" (buscar, carrito, cantidades con tope de stock, total, cobro con vuelto, stock bajo, comprobante) en `apps/web/src/modulos/tienda/pantalla-tienda.tsx` y su página `panel/tienda`; el cobro y el comprobante se comparten con el mostrador (`modulos/caja/cobro.tsx`, `comprobante/emitir-comprobante.tsx`)
 
 ## Phase 7: User Story 5 - El personal gestiona reservas (P2)
 

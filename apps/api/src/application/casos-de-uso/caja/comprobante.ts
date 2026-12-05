@@ -5,7 +5,7 @@ import type { Dependencias, DireccionDe } from "../../dependencias";
 import type { ComprobanteGuardado } from "../../puertos/caja";
 import { horarioEnTexto, type ContextoReserva } from "../reservas/comun";
 
-type Deps = Pick<Dependencias, "mostradorDe" | "reservasDe" | "canchasDe" | "complejoDe" | "usuarios">;
+type Deps = Pick<Dependencias, "mostradorDe" | "reservasDe" | "canchasDe" | "complejoDe" | "usuarios" | "tiendaDe">;
 
 const NO_ENCONTRADO = "No encontramos ese comprobante.";
 
@@ -18,10 +18,25 @@ export const numeroImpreso = (numero: number) => String(numero).padStart(6, "0")
  */
 export async function emitirComprobante(pedido: NuevoComprobante, contexto: ContextoReserva, deps: Deps): Promise<Comprobante> {
   const { empresa, usuario } = contexto;
-  // Las ventas de la tienda llegan con la US4; hasta entonces no hay ninguna que comprobar.
-  if (!pedido.reservaId) throw new ErrorDeNegocio("recurso_no_encontrado", "No encontramos esa venta.");
+  const documento = pedido.documento ? { tipo: pedido.documento.tipo, numero: pedido.documento.numero } : null;
 
-  const reserva = await deps.reservasDe(empresa).buscar(pedido.reservaId);
+  if (pedido.ventaId) {
+    const venta = await deps.tiendaDe(empresa).venta(pedido.ventaId);
+    if (!venta || venta.estado !== "cobrada") throw new ErrorDeNegocio("recurso_no_encontrado", "No encontramos esa venta cobrada.");
+    const guardado = await deps.mostradorDe(empresa).emitirComprobante({
+      ventaId: venta.id,
+      reservaId: null,
+      documento,
+      clienteNombre: pedido.documento?.nombre ?? null,
+      detalle: venta.lineas.map(({ nombre, cantidad, precio }) => ({ descripcion: nombre, cantidad, precio })),
+      total: venta.total,
+      medio: venta.medio,
+      emitidoPor: usuario.id,
+    });
+    return armar(guardado, contexto, deps);
+  }
+
+  const reserva = await deps.reservasDe(empresa).buscar(pedido.reservaId as string);
   const medio = reserva?.pago?.estado === "confirmado" ? reserva.pago.medio : null;
   if (!reserva || reserva.estado !== "pagada" || !medio || medio === "culqi") {
     throw new ErrorDeNegocio("recurso_no_encontrado", "Esa reserva no tiene un cobro confirmado para el comprobante.");
@@ -32,7 +47,7 @@ export async function emitirComprobante(pedido: NuevoComprobante, contexto: Cont
   const guardado = await deps.mostradorDe(empresa).emitirComprobante({
     ventaId: null,
     reservaId: reserva.id,
-    documento: pedido.documento ? { tipo: pedido.documento.tipo, numero: pedido.documento.numero } : null,
+    documento,
     clienteNombre: pedido.documento?.nombre ?? reserva.cliente.nombre,
     detalle: [{ descripcion: `Alquiler de ${cancha} (${turnos}), ${horarioEnTexto(reserva)}`, cantidad: 1, precio: reserva.monto }],
     total: reserva.monto,

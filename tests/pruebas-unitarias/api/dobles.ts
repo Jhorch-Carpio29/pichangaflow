@@ -333,7 +333,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   };
   const tiendas = new Map<string, ReturnType<typeof tiendaEnMemoria>>();
   const tiendaDe = (empresa: Empresa) => {
-    if (!tiendas.has(empresa.id)) tiendas.set(empresa.id, tiendaEnMemoria(reloj));
+    if (!tiendas.has(empresa.id)) tiendas.set(empresa.id, tiendaEnMemoria(reloj, cajaDe(empresa)));
     return tiendas.get(empresa.id) as ReturnType<typeof tiendaEnMemoria>;
   };
   const candados = new Map<string, string>();

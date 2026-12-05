@@ -1,10 +1,18 @@
 import type { DatosProducto } from "@pichangaflow/shared";
-import { and, asc, desc, eq, ilike, or, type SQL } from "drizzle-orm";
-import type { FiltroProductos, MovimientoInventarioGuardado, ProductoGuardado, RepositorioTienda } from "../../application/puertos/tienda";
+import { and, asc, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
+import type {
+  FiltroProductos,
+  MovimientoInventarioGuardado,
+  NuevaVentaGuardada,
+  ProductoGuardado,
+  RepositorioTienda,
+  VentaGuardada,
+} from "../../application/puertos/tienda";
+import { calcularVuelto, SIN_TURNO } from "../../domain/caja/caja";
 import { ErrorDeNegocio } from "../../domain/errores";
-import { stockTrasMovimiento } from "../../domain/tienda/tienda";
+import { mensajeSinStock, stockTrasMovimiento, totalDeLineas } from "../../domain/tienda/tienda";
 import { enEmpresa, type BaseEmpresa, type TransaccionEmpresa } from "./conexion-empresa";
-import { auditoria, movimientoInventario, producto } from "./esquema-empresa";
+import { auditoria, movimientoCaja, movimientoInventario, producto, turnoCaja, venta, ventaLinea } from "./esquema-empresa";
 
 /** Código de PostgreSQL cuando se repite una clave única: aquí, el código del producto. */
 const UNICO = "23505";
@@ -21,6 +29,34 @@ const CAMPOS = {
   stockMinimo: producto.stockMinimo,
   activo: producto.activo,
 };
+
+const codigoDe = (error: unknown) => (((error as { cause?: unknown }).cause ?? error) as { code?: string }).code;
+
+/** Las ventas pedidas con sus líneas, en el orden en que se pidieron. */
+async function leerVentas(tx: TransaccionEmpresa, condicion: SQL): Promise<VentaGuardada[]> {
+  const ventas = await tx
+    .select({
+      id: venta.id,
+      turnoId: venta.turnoId,
+      total: venta.total,
+      medio: venta.medio,
+      recibido: venta.recibido,
+      numeroOperacion: venta.numeroOperacion,
+      estado: venta.estado,
+      motivoAnulacion: venta.motivoAnulacion,
+      creadaPor: venta.creadaPor,
+      creadaEn: venta.creadaEn,
+    })
+    .from(venta)
+    .where(condicion)
+    .orderBy(desc(venta.creadaEn));
+  if (ventas.length === 0) return [];
+  const lineas = await tx.select().from(ventaLinea).where(inArray(ventaLinea.ventaId, ventas.map(({ id }) => id))).orderBy(asc(ventaLinea.nombre));
+  return ventas.map((fila) => ({
+    ...fila,
+    lineas: lineas.filter((linea) => linea.ventaId === fila.id).map(({ productoId, nombre, cantidad, precio }) => ({ productoId, nombre, cantidad, precio })),
+  }));
+}
 
 /** `%` y `_` se buscan tal cual, no como comodines. */
 const patron = (texto: string) => `%${texto.replace(/[\\%_]/g, (letra) => `\\${letra}`)}%`;
@@ -131,5 +167,65 @@ export class TiendaPostgres implements RepositorioTienda {
         .where(eq(movimientoInventario.productoId, id))
         .orderBy(desc(movimientoInventario.creadoEn), desc(movimientoInventario.id)),
     );
+  }
+
+  async vender(nueva: NuevaVentaGuardada): Promise<{ venta: VentaGuardada; nueva: boolean }> {
+    try {
+      return await this.en(async (tx) => {
+        // Si el navegador reintentó el cobro, se devuelve la venta que ya existe: no se cobra dos veces.
+        const [yaHecha] = await leerVentas(tx, eq(venta.id, nueva.id));
+        if (yaHecha) return { venta: yaHecha, nueva: false };
+
+        // Bloquea el turno: nadie lo cierra mientras entra este cobro.
+        const [turno] = await tx
+          .select({ id: turnoCaja.id })
+          .from(turnoCaja)
+          .where(and(eq(turnoCaja.usuarioId, nueva.usuarioId), eq(turnoCaja.estado, "abierto")))
+          .for("update");
+        if (!turno) throw new ErrorDeNegocio("sin_turno_caja", SIN_TURNO);
+
+        // Bloquea los productos siempre en el mismo orden (por id): dos carritos nunca se traban entre sí.
+        const ids = nueva.lineas.map(({ productoId }) => productoId);
+        const productos = await tx.select(CAMPOS).from(producto).where(inArray(producto.id, ids)).orderBy(asc(producto.id)).for("update");
+
+        const lineas = nueva.lineas.map(({ productoId, cantidad }) => {
+          const actual = productos.find(({ id }) => id === productoId);
+          if (!actual) throw new ErrorDeNegocio("datos_invalidos", "Un producto del carrito ya no existe. Quítalo e inténtalo de nuevo.");
+          if (!actual.activo) throw new ErrorDeNegocio("datos_invalidos", `${actual.nombre} ya no se vende. Quítalo del carrito.`);
+          if (actual.stock < cantidad) throw new ErrorDeNegocio("sin_stock", mensajeSinStock(actual.nombre, actual.stock));
+          return { productoId, nombre: actual.nombre, cantidad, precio: actual.precio, stock: actual.stock - cantidad };
+        });
+
+        const total = totalDeLineas(lineas);
+        calcularVuelto(total, nueva.medio, nueva.recibido);
+
+        const { id, usuarioId, medio, recibido, numeroOperacion } = nueva;
+        await tx.insert(venta).values({ id, turnoId: turno.id, total, medio, recibido, numeroOperacion, creadaPor: usuarioId });
+        await tx.insert(ventaLinea).values(lineas.map(({ productoId, nombre, cantidad, precio }) => ({ ventaId: id, productoId, nombre, cantidad, precio })));
+        for (const linea of lineas) {
+          await tx.update(producto).set({ stock: linea.stock }).where(eq(producto.id, linea.productoId));
+          await tx.insert(movimientoInventario).values({ productoId: linea.productoId, tipo: "venta", cantidad: -linea.cantidad, stockDespues: linea.stock, motivo: null, ventaId: id, usuarioId });
+        }
+        if (total > 0) await tx.insert(movimientoCaja).values({ turnoId: turno.id, tipo: "venta", medio, monto: total, ventaId: id, numeroOperacion, creadoPor: usuarioId });
+        await tx.insert(auditoria).values({ usuarioId, accion: "venta.cobrar", despues: { ventaId: id, turnoId: turno.id, total, medio } });
+
+        const [guardada] = await leerVentas(tx, eq(venta.id, id));
+        return { venta: guardada as VentaGuardada, nueva: true };
+      });
+    } catch (error) {
+      // Dos pedidos con el mismo id a la vez: el segundo choca con la clave y recibe la venta del primero.
+      if (codigoDe(error) !== UNICO) throw error;
+      const existente = await this.venta(nueva.id);
+      if (!existente) throw error;
+      return { venta: existente, nueva: false };
+    }
+  }
+
+  venta(id: string): Promise<VentaGuardada | null> {
+    return this.en(async (tx) => (await leerVentas(tx, eq(venta.id, id)))[0] ?? null);
+  }
+
+  ventasDelTurno(turnoId: string): Promise<VentaGuardada[]> {
+    return this.en((tx) => leerVentas(tx, eq(venta.turnoId, turnoId)));
   }
 }

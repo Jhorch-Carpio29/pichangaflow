@@ -21,6 +21,7 @@ import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Etiqueta } from "@/components/ui/etiqueta";
+import { Segmentado } from "@/components/ui/segmentado";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { cn } from "@/lib/cn";
 import { useAbrirTurno, useCerrarTurno, useMovimientosDelTurno, useRegistrarMovimiento, useTurnoActual } from "./api";
@@ -94,22 +95,16 @@ function AnotarMovimiento({ efectivo }: { efectivo: number }) {
     >
       <form onSubmit={enviar} noValidate className="space-y-4">
         {(error ?? registrar.error?.message) && <Aviso tono="error" titulo={error ?? registrar.error?.message ?? ""} />}
-        <fieldset className="grid grid-cols-2 gap-2">
-          <legend className="mb-1.5 text-sm font-medium text-texto">¿Entra o sale dinero?</legend>
-          {(["ingreso", "egreso"] as const).map((opcion) => (
-            <label
-              key={opcion}
-              className={cn(
-                "flex cursor-pointer items-center justify-center gap-2 rounded-control border px-3 py-2 text-sm font-medium transition-colors has-focus-visible:ring-2 has-focus-visible:ring-marca",
-                tipo === opcion ? "border-marca bg-marca-suave text-marca-fuerte" : "border-borde-fuerte text-texto hover:bg-superficie-suave",
-              )}
-            >
-              <input type="radio" name="tipo" value={opcion} checked={tipo === opcion} onChange={() => setTipo(opcion)} className="sr-only" />
-              {opcion === "ingreso" ? <ArrowDownLeft className="size-4" aria-hidden="true" /> : <ArrowUpRight className="size-4" aria-hidden="true" />}
-              {TIPOS_MOVIMIENTO[opcion]}
-            </label>
-          ))}
-        </fieldset>
+        <Segmentado
+          etiqueta="¿Entra o sale dinero?"
+          nombre="tipo"
+          valor={tipo}
+          alCambiar={setTipo}
+          opciones={[
+            { valor: "ingreso", nombre: TIPOS_MOVIMIENTO.ingreso, icono: <ArrowDownLeft aria-hidden="true" /> },
+            { valor: "egreso", nombre: TIPOS_MOVIMIENTO.egreso, icono: <ArrowUpRight aria-hidden="true" /> },
+          ]}
+        />
         <Campo etiqueta="Monto (S/)" name="monto" inputMode="decimal" autoComplete="off" placeholder="0.00" ayuda={tipo === "egreso" ? `Efectivo en caja: ${formatearSoles(efectivo)}` : undefined} />
         <Campo etiqueta="Motivo" name="motivo" maxLength={120} placeholder={tipo === "egreso" ? "Por ejemplo: compra de hielo" : "Por ejemplo: sencillo para vueltos"} />
         <Boton type="submit" className="w-full" cargando={registrar.isPending}>

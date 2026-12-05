@@ -58,3 +58,33 @@ export interface RepositorioCaja {
   listar(filtro: { usuarioId?: string; desde: Date; hasta: Date }): Promise<TurnoGuardado[]>;
   detalle(id: string): Promise<TurnoConMovimientos | null>;
 }
+
+export type ClienteMostradorGuardado = { id: string; dni: string; nombre: string; celular: string; correo: string | null };
+
+export type LineaComprobante = { descripcion: string; cantidad: number; precio: number };
+
+export type ComprobanteGuardado = {
+  numero: number;
+  ventaId: string | null;
+  reservaId: string | null;
+  documento: { tipo: "dni" | "ruc"; numero: string } | null;
+  clienteNombre: string | null;
+  detalle: LineaComprobante[];
+  total: number;
+  medio: MedioCaja;
+  emitidoPor: string;
+  emitidoEn: Date;
+};
+
+export type NuevoComprobanteGuardado = Omit<ComprobanteGuardado, "numero" | "emitidoEn">;
+
+/** Clientes de mostrador y comprobantes internos, en la base de la empresa. */
+export interface RepositorioMostrador {
+  clientePorDni(dni: string): Promise<ClienteMostradorGuardado | null>;
+  clientePorId(id: string): Promise<ClienteMostradorGuardado | null>;
+  /** Registra un cliente. Si el DNI ya está, falla con `codigo_duplicado`. */
+  crearCliente(datos: Omit<ClienteMostradorGuardado, "id">): Promise<ClienteMostradorGuardado>;
+  /** Emite el comprobante de un cobro. Si ese cobro ya tiene uno, devuelve el existente: uno por cobro. */
+  emitirComprobante(datos: NuevoComprobanteGuardado): Promise<ComprobanteGuardado>;
+  comprobante(numero: number): Promise<ComprobanteGuardado | null>;
+}

@@ -53,6 +53,7 @@ async function escribirAlCliente(reserva: ReservaGuardada, contexto: ContextoRes
   const cancha = (await deps.canchasDe(contexto.empresa).buscar(reserva.canchaId))?.nombre ?? "tu cancha";
   const detalle = `${cancha}, ${horarioEnTexto(reserva)}. Total: ${formatearSoles(reserva.monto)}.`;
   const pagada = reserva.estado === "pagada";
+  if (!reserva.cliente.correo) return;
 
   try {
     await deps.correo.enviar({

@@ -29,8 +29,11 @@ export function iniciosDeTurnos(inicio: Date, fin: Date, turnos: number): Date[]
 }
 
 export async function soltarCandados(reserva: Pick<ReservaGuardada, "canchaId" | "inicio" | "fin" | "turnos" | "cliente">, empresaId: string, deps: Pick<Dependencias, "candado">) {
+  // Las reservas de mostrador no toman candados de Redis: las protege la base.
+  const duenio = reserva.cliente.usuarioId;
+  if (!duenio) return;
   for (const inicio of iniciosDeTurnos(reserva.inicio, reserva.fin, reserva.turnos)) {
-    await deps.candado.soltar(claveCandado(empresaId, reserva.canchaId, inicio), reserva.cliente.usuarioId);
+    await deps.candado.soltar(claveCandado(empresaId, reserva.canchaId, inicio), duenio);
   }
 }
 

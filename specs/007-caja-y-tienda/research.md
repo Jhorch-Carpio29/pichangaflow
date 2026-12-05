@@ -29,7 +29,7 @@
 ## 6 · Comprobante interno
 
 - **Decision**: Tabla `comprobante` con número de una secuencia de la base de la empresa (correlativo por complejo; puede saltar un número si un cobro falla, lo que se acepta en un comprobante interno). Guarda una copia fija del detalle, del cliente y del total.
-- **Imprimir**: página `/panel/comprobantes/<número>` con estilos de impresión (ticket de 80 mm y A4) y `window.print()`.
+- **Imprimir**: página `/panel/turno/comprobantes/<número>` con estilos de impresión (ticket de 80 mm y A4) y `window.print()`.
 - **Correo**: el puerto de correo actual (Resend) con la marca del complejo.
 - **WhatsApp**: enlace `wa.me` al celular del cliente con el resumen escrito (sin adjuntos).
 - **Rationale**: Sin PDF ni servicios nuevos (principio VII). La leyenda "Comprobante interno, no válido para SUNAT" va siempre.

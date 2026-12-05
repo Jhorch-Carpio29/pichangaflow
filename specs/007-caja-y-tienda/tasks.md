@@ -30,11 +30,11 @@
 
 **Prueba independiente**: cliente nuevo, turno libre de S/ 90 pagado con S/ 100, vuelto S/ 10, rojo en el mapa y comprobante.
 
-- [ ] T014 [P] [US2] Pruebas de clientes de mostrador (buscar, registrar, DNI repetido), reserva en mostrador (sin turno, ocupado, recibido menor, idempotente, sin anticipación mínima) y comprobante (correlativo, uno por cobro, RUC, envío) en `tests/pruebas-unitarias/api/mostrador.test.ts`
-- [ ] T015 [US2] Crear los casos de uso de clientes de mostrador y reserva en mostrador (reutiliza `elegirTurnosSeguidos`, el candado por cancha y `avisarCambio`) en `apps/api/src/application/casos-de-uso/caja/mostrador.ts`, y `reservarEnMostrador` en `apps/api/src/infrastructure/base-de-datos/repositorio-reservas.ts`
-- [ ] T016 [US2] Crear los casos de uso del comprobante (emitir, ver con datos del complejo, enviar por correo con la marca) en `apps/api/src/application/casos-de-uso/caja/comprobante.ts`
-- [ ] T017 [US2] Crear las rutas de clientes de mostrador, `POST /api/reservas/mostrador` y comprobantes en `apps/api/src/interface/http/rutas/mostrador.ts`
-- [ ] T018 [US2] Crear "Nueva reserva" (buscar por DNI, registrar, mapa del día con `MapaEnVivo`, turnos seguidos, cobro con vuelto) y la página del comprobante (impresión 80 mm y A4, correo y WhatsApp) en `apps/web/src/modulos/caja/mostrador/` y `apps/web/src/modulos/caja/comprobante/`, con sus páginas `panel/reservas/nueva` y `panel/comprobantes/[numero]`
+- [X] T014 [P] [US2] Pruebas de clientes de mostrador (buscar, registrar, DNI repetido), reserva en mostrador (sin turno, ocupado, recibido menor, idempotente, sin anticipación mínima) y comprobante (correlativo, uno por cobro, RUC, envío) en `tests/pruebas-unitarias/api/mostrador.test.ts`
+- [X] T015 [US2] Crear los casos de uso de clientes de mostrador y reserva en mostrador (reutiliza `elegirTurnosSeguidos`, el candado por cancha y `avisarCambio`) en `apps/api/src/application/casos-de-uso/caja/mostrador.ts`, y `reservarEnMostrador` en `apps/api/src/infrastructure/base-de-datos/repositorio-reservas.ts`
+- [X] T016 [US2] Crear los casos de uso del comprobante (emitir, ver con datos del complejo, enviar por correo con la marca) en `apps/api/src/application/casos-de-uso/caja/comprobante.ts`
+- [X] T017 [US2] Crear las rutas de clientes de mostrador, `POST /api/reservas/mostrador` y comprobantes en `apps/api/src/interface/http/rutas/mostrador.ts`
+- [X] T018 [US2] Crear "Nueva reserva" (buscar por DNI, registrar, mapa del día con `MapaEnVivo`, turnos seguidos, cobro con vuelto) y la página del comprobante (impresión 80 mm y A4, correo y WhatsApp) en `apps/web/src/modulos/caja/mostrador/` y `apps/web/src/modulos/caja/comprobante/`, con sus páginas `panel/reservas/nueva` y `panel/turno/comprobantes/[numero]` (el comprobante cuelga del turno de caja: así el panel lo abre con la opción "Turno de caja")
 
 ## Phase 5: User Story 3 - Productos e inventario (P1)
 

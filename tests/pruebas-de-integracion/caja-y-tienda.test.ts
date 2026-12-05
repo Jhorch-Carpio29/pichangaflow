@@ -4,7 +4,11 @@ import { calcularEsperado } from "../../apps/api/src/domain/caja/caja";
 import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/src/infrastructure/base-de-datos/conexion";
 import { ConexionesDeEmpresa, enEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/conexion-empresa";
 import { migrarBaseControl, migrarBaseEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
+import type { ReservaMostradorGuardada } from "../../apps/api/src/application/puertos/reservas";
 import { CajaPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-caja";
+import { CanchasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-canchas";
+import { MostradorPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-mostrador";
+import { ReservasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-reservas";
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
 const sufijo = Date.now().toString(36);
@@ -21,6 +25,9 @@ describe("caja y tienda con PostgreSQL real", () => {
   let empresa: ConexionSql;
   let conexiones: ConexionesDeEmpresa;
   const caja = () => new CajaPostgres(conexiones.base(baseEmpresa), EMPRESA);
+  const mostrador = () => new MostradorPostgres(conexiones.base(baseEmpresa), EMPRESA);
+  const reservas = () => new ReservasPostgres(conexiones.base(baseEmpresa), EMPRESA);
+  let canchaId: string;
   const enLaEmpresa = <R>(empresaId: string, trabajo: Parameters<typeof enEmpresa<R>>[2]) => enEmpresa(conexiones.base(baseEmpresa), empresaId, trabajo);
 
   beforeAll(async () => {
@@ -39,6 +46,11 @@ describe("caja y tienda con PostgreSQL real", () => {
     `;
     await migrarBaseEmpresa(empresa, control, EMPRESA);
     conexiones = new ConexionesDeEmpresa(cadenaServidor);
+    const cancha = await new CanchasPostgres(conexiones.base(baseEmpresa), EMPRESA).crear(
+      { nombre: "Uno", deporte: "futbol", superficie: "grass_sintetico", techada: false, capacidad: 14 },
+      { x: 20, y: 20, giro: 0 },
+    );
+    canchaId = cancha.id;
   });
 
   afterAll(async () => {
@@ -124,5 +136,76 @@ describe("caja y tienda con PostgreSQL real", () => {
     expect(intentos.filter((vendidas) => vendidas === 1)).toHaveLength(1);
     const [{ stock }] = (await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select stock from producto where id = ${producto?.id}`))) as unknown as [{ stock: number }];
     expect(stock).toBe(0);
+  });
+
+  describe("reserva en mostrador y comprobante", () => {
+    const COBRA = { usuarioId: crypto.randomUUID(), usuarioNombre: "Mía Mostrador" };
+    const hora = (horas: number) => new Date(Date.UTC(2031, 0, 6, horas));
+    let clienteId: string;
+
+    const pedido = (inicio: number, extra: Partial<ReservaMostradorGuardada> = {}): ReservaMostradorGuardada => ({
+      id: crypto.randomUUID(),
+      canchaId,
+      inicio: hora(inicio),
+      fin: hora(inicio + 1),
+      turnos: 1,
+      monto: 9_000,
+      cliente: { clienteMostradorId: clienteId, nombre: "Luis Quispe", correo: null, celular: "987111222" },
+      cobro: { usuarioId: COBRA.usuarioId, medio: "efectivo", numeroOperacion: null },
+      ...extra,
+    });
+
+    beforeAll(async () => {
+      clienteId = (await mostrador().crearCliente({ dni: "45678912", nombre: "Luis Quispe", celular: "987111222", correo: null })).id;
+    });
+
+    it("el DNI no se repite y sin turno de caja no se cobra", async () => {
+      await expect(mostrador().crearCliente({ dni: "45678912", nombre: "Otro", celular: "987111223", correo: null })).rejects.toMatchObject({ codigo: "codigo_duplicado" });
+      expect((await mostrador().clientePorDni("45678912"))?.id).toBe(clienteId);
+
+      const sinTurno = pedido(20);
+      await expect(reservas().reservarEnMostrador(sinTurno)).rejects.toMatchObject({ codigo: "sin_turno_caja" });
+      expect(await reservas().buscar(sinTurno.id)).toBeNull();
+    });
+
+    it("nace pagada con su pago y su movimiento; el mismo cobro dos veces a la vez cobra una sola", async () => {
+      await caja().abrir({ ...COBRA, inicial: 0 });
+      const mismo = pedido(20);
+
+      const [primero, segundo] = await Promise.all([reservas().reservarEnMostrador(mismo), reservas().reservarEnMostrador(mismo)]);
+
+      expect([primero.nueva, segundo.nueva].sort()).toEqual([false, true]);
+      expect(primero.reserva).toMatchObject({ id: mismo.id, estado: "pagada", cliente: { usuarioId: null, nombre: "Luis Quispe", correo: null }, pago: { medio: "efectivo", estado: "confirmado" } });
+      const abierto = await caja().turnoAbierto(COBRA.usuarioId);
+      expect(abierto?.movimientos.map(({ tipo, medio, monto }) => [tipo, medio, monto])).toEqual([["reserva", "efectivo", 9_000]]);
+    });
+
+    it("un turno ya tomado no se vende y no deja rastro en la caja", async () => {
+      await expect(reservas().reservarEnMostrador(pedido(20))).rejects.toMatchObject({ codigo: "turno_ocupado" });
+      expect((await caja().turnoAbierto(COBRA.usuarioId))?.movimientos).toHaveLength(1);
+    });
+
+    it("un comprobante por cobro, con número correlativo", async () => {
+      const otra = await reservas().reservarEnMostrador(pedido(21, { cobro: { usuarioId: COBRA.usuarioId, medio: "yape", numeroOperacion: "00987" } }));
+      const [{ id: primera }] = (await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select id from reserva where cliente_mostrador_id = ${clienteId} order by lower(rango) limit 1`))) as unknown as [{ id: string }];
+      const datos = (reservaId: string) => ({
+        ventaId: null,
+        reservaId,
+        documento: { tipo: "dni" as const, numero: "45678912" },
+        clienteNombre: "Luis Quispe",
+        detalle: [{ descripcion: "Alquiler de Uno", cantidad: 1, precio: 9_000 }],
+        total: 9_000,
+        medio: "efectivo" as const,
+        emitidoPor: COBRA.usuarioId,
+      });
+
+      const uno = await mostrador().emitirComprobante(datos(primera));
+      const repetido = await mostrador().emitirComprobante(datos(primera));
+      const dos = await mostrador().emitirComprobante(datos(otra.reserva.id));
+
+      expect(repetido.numero).toBe(uno.numero);
+      expect(dos.numero).toBeGreaterThan(uno.numero);
+      expect(await mostrador().comprobante(uno.numero)).toMatchObject({ documento: { tipo: "dni", numero: "45678912" }, detalle: [{ precio: 9_000 }], total: 9_000 });
+    });
   });
 });

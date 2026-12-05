@@ -80,7 +80,7 @@ export const esquemaReserva = z.object({
   pago: esquemaPagoDeReserva.nullable(),
   mediosPago: z.array(esquemaMedioParaPagar),
   /** Solo lo ven el cajero y el admin. */
-  cliente: z.object({ nombre: z.string(), correo: z.string(), celular: z.string().nullable() }).nullable(),
+  cliente: z.object({ nombre: z.string(), correo: z.string().nullable(), celular: z.string().nullable() }).nullable(),
   /** Solo en "Mis reservas": qué puede hacer el cliente hoy según la política del complejo. */
   acciones: z
     .object({

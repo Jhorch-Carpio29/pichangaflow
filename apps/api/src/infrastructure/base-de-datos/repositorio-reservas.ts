@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, gt, inArray, lte, sql, type SQL } from "drizzle-orm";
-import type { NuevaReservaGuardada, PagoGuardado, RepositorioReservas, ReservaGuardada } from "../../application/puertos/reservas";
+import type { NuevaReservaGuardada, PagoGuardado, RepositorioReservas, ReservaGuardada, ReservaMostradorGuardada } from "../../application/puertos/reservas";
 import type { ReservaParaTurnos } from "../../domain/complejo/turnos";
+import { SIN_TURNO } from "../../domain/caja/caja";
 import { ErrorDeNegocio } from "../../domain/errores";
 import { enEmpresa, type BaseEmpresa, type TransaccionEmpresa } from "./conexion-empresa";
-import { devolucion, pago, reserva, reservaHistorial } from "./esquema-empresa";
+import { auditoria, devolucion, movimientoCaja, pago, reserva, reservaHistorial, turnoCaja } from "./esquema-empresa";
 
 /** Código de PostgreSQL cuando la restricción EXCLUDE impide una reserva cruzada. */
 const RESERVA_CRUZADA = "23P01";
@@ -42,9 +43,9 @@ type Fila = {
   monto: number;
   estado: ReservaGuardada["estado"];
   venceEn: Date | null;
-  usuarioId: string;
+  usuarioId: string | null;
   clienteNombre: string;
-  clienteCorreo: string;
+  clienteCorreo: string | null;
   clienteCelular: string | null;
   motivo: string | null;
   reprogramada: boolean;
@@ -76,12 +77,17 @@ function aReserva(fila: Fila, pagoGuardado: PagoGuardado | null): ReservaGuardad
 /** Separadas vigentes, por verificar y pagadas: las que ocupan el horario. */
 const ACTIVA: SQL = sql`(${reserva.estado} in ('por_verificar', 'pagada') or (${reserva.estado} = 'separada' and ${reserva.venceEn} > now()))`;
 
+/** Código de PostgreSQL cuando se repite una clave: aquí, el mismo cobro enviado dos veces a la vez. */
+const CLAVE_REPETIDA = "23505";
+
+const codigoDe = (error: unknown) => (((error as { cause?: unknown }).cause ?? error) as { code?: string }).code;
+
 /** Si dos clientes chocan por el mismo horario, Postgres puede cortar a uno con un "deadlock": también perdió la carrera. */
 const BLOQUEO_MUTUO = "40P01";
 
 function traducirCruce(error: unknown): unknown {
-  const causa = ((error as { cause?: unknown }).cause ?? error) as { code?: string };
-  return causa.code === RESERVA_CRUZADA || causa.code === BLOQUEO_MUTUO ? new ErrorDeNegocio("turno_ocupado", OCUPADO) : error;
+  const codigo = codigoDe(error);
+  return codigo === RESERVA_CRUZADA || codigo === BLOQUEO_MUTUO ? new ErrorDeNegocio("turno_ocupado", OCUPADO) : error;
 }
 
 /**
@@ -144,18 +150,21 @@ export class ReservasPostgres implements RepositorioReservas {
     });
   }
 
+  /** Las separaciones vencidas de la cancha se liberan antes de guardar: así el turno se puede volver a tomar al instante. */
+  private async liberarVencidas(tx: TransaccionEmpresa, canchaId: string) {
+    const vencidas = await tx
+      .update(reserva)
+      .set({ estado: "vencida" })
+      .where(and(eq(reserva.canchaId, canchaId), eq(reserva.estado, "separada"), lte(reserva.venceEn, sql`now()`)))
+      .returning({ id: reserva.id });
+    for (const { id } of vencidas) await this.historial(tx, id, "separada", "vencida", null);
+  }
+
   async separar(nueva: NuevaReservaGuardada): Promise<ReservaGuardada> {
     try {
       return await this.en(async (tx) => {
         await enFilaPorCancha(tx, nueva.canchaId);
-
-        // Las separaciones vencidas de esta cancha se liberan antes: así el turno se puede volver a tomar al instante.
-        const vencidas = await tx
-          .update(reserva)
-          .set({ estado: "vencida" })
-          .where(and(eq(reserva.canchaId, nueva.canchaId), eq(reserva.estado, "separada"), lte(reserva.venceEn, sql`now()`)))
-          .returning({ id: reserva.id });
-        for (const { id } of vencidas) await this.historial(tx, id, "separada", "vencida", null);
+        await this.liberarVencidas(tx, nueva.canchaId);
 
         const [creada] = (await tx
           .insert(reserva)
@@ -180,6 +189,80 @@ export class ReservasPostgres implements RepositorioReservas {
         return aReserva(creada, null);
       });
     } catch (error) {
+      throw traducirCruce(error);
+    }
+  }
+
+  async reservarEnMostrador(nueva: ReservaMostradorGuardada): Promise<{ reserva: ReservaGuardada; nueva: boolean }> {
+    try {
+      return await this.en(async (tx) => {
+        // Si este cobro ya se hizo (el navegador lo reintentó), se devuelve tal cual: no se cobra dos veces.
+        const [yaHecha] = await this.leer(tx, eq(reserva.id, nueva.id));
+        if (yaHecha) return { reserva: yaHecha, nueva: false };
+
+        // Bloquea el turno de caja: nadie lo cierra mientras entra este cobro.
+        const [turno] = await tx
+          .select({ id: turnoCaja.id })
+          .from(turnoCaja)
+          .where(and(eq(turnoCaja.usuarioId, nueva.cobro.usuarioId), eq(turnoCaja.estado, "abierto")))
+          .for("update");
+        if (!turno) throw new ErrorDeNegocio("sin_turno_caja", SIN_TURNO);
+
+        await enFilaPorCancha(tx, nueva.canchaId);
+        await this.liberarVencidas(tx, nueva.canchaId);
+
+        const { cliente, cobro } = nueva;
+        await tx.insert(reserva).values({
+          id: nueva.id,
+          canchaId: nueva.canchaId,
+          rango: rango(nueva.inicio, nueva.fin),
+          turnos: nueva.turnos,
+          monto: nueva.monto,
+          estado: "pagada",
+          venceEn: null,
+          usuarioId: null,
+          clienteMostradorId: cliente.clienteMostradorId,
+          clienteNombre: cliente.nombre,
+          clienteCorreo: cliente.correo,
+          clienteCelular: cliente.celular,
+          diferenciaPorCobrar: 0,
+          origen: "mostrador",
+          cobradaPor: cobro.usuarioId,
+        });
+        await tx.insert(pago).values({
+          reservaId: nueva.id,
+          medio: cobro.medio,
+          monto: nueva.monto,
+          numeroOperacion: cobro.numeroOperacion,
+          estado: "confirmado",
+          verificadoPor: cobro.usuarioId,
+          verificadoEn: sql`now()` as unknown as Date,
+        });
+        await tx.insert(movimientoCaja).values({
+          turnoId: turno.id,
+          tipo: "reserva",
+          medio: cobro.medio,
+          monto: nueva.monto,
+          reservaId: nueva.id,
+          numeroOperacion: cobro.numeroOperacion,
+          creadoPor: cobro.usuarioId,
+        });
+        await this.historial(tx, nueva.id, null, "pagada", cobro.usuarioId, "Cobrada en mostrador");
+        await tx.insert(auditoria).values({
+          usuarioId: cobro.usuarioId,
+          accion: "reserva.mostrador",
+          despues: { reservaId: nueva.id, turnoId: turno.id, monto: nueva.monto, medio: cobro.medio },
+        });
+
+        const [guardada] = await this.leer(tx, eq(reserva.id, nueva.id));
+        return { reserva: guardada as ReservaGuardada, nueva: true };
+      });
+    } catch (error) {
+      // El mismo cobro enviado dos veces a la vez: el segundo encuentra la reserva del primero.
+      if (codigoDe(error) === CLAVE_REPETIDA) {
+        const existente = await this.buscar(nueva.id);
+        if (existente) return { reserva: existente, nueva: false };
+      }
       throw traducirCruce(error);
     }
   }

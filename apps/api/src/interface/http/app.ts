@@ -17,6 +17,7 @@ import { registrarRutasPersonal } from "./rutas/personal";
 import { registrarRutasPoliticas } from "./rutas/politicas";
 import { registrarRutaPublico } from "./rutas/publico";
 import { registrarRutasCaja } from "./rutas/caja";
+import { registrarRutasMostrador } from "./rutas/mostrador";
 import { registrarRutasPagos } from "./rutas/pagos";
 import { registrarRutasReservas } from "./rutas/reservas";
 import { registrarRutaSalud } from "./rutas/salud";
@@ -65,7 +66,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
-  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/archivos/*"]) {
+  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/clientes-mostrador", "/api/comprobantes", "/api/comprobantes/*", "/api/archivos/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
 
@@ -81,6 +82,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
   registrarRutaPublico(app);
   registrarRutaEnVivo(app);
   registrarRutasReservas(app);
+  registrarRutasMostrador(app);
   registrarRutasPagos(app);
   registrarRutasCaja(app);
   registrarRutaArchivos(app);

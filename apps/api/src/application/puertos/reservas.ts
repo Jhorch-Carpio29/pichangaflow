@@ -1,7 +1,11 @@
 import type { AvisoEnVivo, EstadoReserva } from "@pichangaflow/shared";
 import type { ReservaParaTurnos } from "../../domain/complejo/turnos";
 
-export type ClienteDeReserva = { usuarioId: string; nombre: string; correo: string; celular: string | null };
+/** El cliente de una reserva: con cuenta en línea (`usuarioId`) o registrado en mostrador (sin cuenta, quizá sin correo). */
+export type ClienteDeReserva = { usuarioId: string | null; nombre: string; correo: string | null; celular: string | null };
+
+/** Quien separa en línea siempre tiene cuenta y correo. */
+export type ClienteEnLinea = { usuarioId: string; nombre: string; correo: string; celular: string | null };
 
 export type PagoGuardado = {
   medio: "yape" | "plin" | "efectivo" | "culqi";
@@ -39,7 +43,20 @@ export type NuevaReservaGuardada = {
   turnos: number;
   monto: number;
   venceEn: Date;
-  cliente: ClienteDeReserva;
+  cliente: ClienteEnLinea;
+};
+
+/** Una reserva que se cobra en caja: nace pagada y con su movimiento en el turno de quien cobra. */
+export type ReservaMostradorGuardada = {
+  /** Lo genera el navegador: repetir el cobro con el mismo id devuelve la misma reserva. */
+  id: string;
+  canchaId: string;
+  inicio: Date;
+  fin: Date;
+  turnos: number;
+  monto: number;
+  cliente: { clienteMostradorId: string; nombre: string; correo: string | null; celular: string };
+  cobro: { usuarioId: string; medio: "efectivo" | "yape" | "plin"; numeroOperacion: string | null };
 };
 
 /** Reservas de una empresa, en su base. La base es la verdad final contra la sobreventa (EXCLUDE). */
@@ -51,6 +68,12 @@ export interface RepositorioReservas {
    * Lanza `ErrorDeNegocio` con `turno_ocupado` si otra reserva activa se cruza.
    */
   separar(nueva: NuevaReservaGuardada): Promise<ReservaGuardada>;
+  /**
+   * En una transacción: bloquea el turno de caja abierto de quien cobra, guarda la reserva pagada,
+   * su pago confirmado y el movimiento de caja. Si el id ya existe, devuelve esa reserva sin cobrar otra vez.
+   * Lanza `sin_turno_caja` sin turno abierto y `turno_ocupado` si otra reserva activa se cruza.
+   */
+  reservarEnMostrador(nueva: ReservaMostradorGuardada): Promise<{ reserva: ReservaGuardada; nueva: boolean }>;
   buscar(id: string): Promise<ReservaGuardada | null>;
   deUsuario(usuarioId: string): Promise<ReservaGuardada[]>;
   separadasVigentesDe(usuarioId: string): Promise<number>;

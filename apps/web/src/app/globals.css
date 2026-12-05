@@ -221,3 +221,48 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Impresión del comprobante (ticket de 80 mm o A4): solo se imprime la zona marcada.
+ * El formato llega en `data-formato` y elige la página con nombre.
+ */
+@page ticket {
+  size: 80mm auto;
+  margin: 4mm;
+}
+
+@page a4 {
+  size: A4;
+  margin: 18mm;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .zona-impresion,
+  .zona-impresion * {
+    visibility: visible;
+  }
+
+  .zona-impresion {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    max-width: none;
+    border: 0;
+    box-shadow: none;
+    color: #000;
+    background: #fff;
+  }
+
+  .zona-impresion[data-formato="ticket"] {
+    page: ticket;
+    font-size: 11px;
+  }
+
+  .zona-impresion[data-formato="a4"] {
+    page: a4;
+  }
+}

@@ -21,7 +21,7 @@ import { AlmacenEnMemoria } from "../../../apps/api/src/infrastructure/archivos/
 import { CacheEnMemoria } from "../../../apps/api/src/infrastructure/cache/cache-kv";
 import { SalaEnMemoria } from "../../../apps/api/src/infrastructure/en-vivo/sala-empresa";
 import type { RepositorioReservas, ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
-import { cajaEnMemoria } from "./dobles-caja";
+import { cajaEnMemoria, mostradorEnMemoria } from "./dobles-caja";
 
 const PLAN_ID = "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11";
 
@@ -46,7 +46,7 @@ type Opciones = { usuarios?: Usuario[]; falloBase?: boolean };
  * Reservas de una empresa en memoria, con la misma regla que el EXCLUDE de la base:
  * dos reservas activas de la misma cancha no se cruzan. `reloj.ahora` permite simular el paso del tiempo.
  */
-export function reservasEnMemoria(reloj: { ahora: Date }) {
+export function reservasEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeof cajaEnMemoria> = cajaEnMemoria(reloj)) {
   const reservas: ReservaGuardada[] = [];
   const historial: { reservaId: string; de: string | null; a: string; usuarioId: string | null; motivo: string | null }[] = [];
   const devoluciones: { reservaId: string; monto: number }[] = [];
@@ -82,6 +82,40 @@ export function reservasEnMemoria(reloj: { ahora: Date }) {
       reservas.push(reserva);
       historial.push({ reservaId: reserva.id, de: null, a: "separada", usuarioId: nueva.cliente.usuarioId, motivo: null });
       return structuredClone(reserva);
+    },
+    reservarEnMostrador: async (nueva) => {
+      const yaHecha = buscar(nueva.id);
+      if (yaHecha) return { reserva: structuredClone(yaHecha), nueva: false };
+
+      // Como en la base: el turno de caja queda bloqueado y todo se guarda junto o nada.
+      return caja.repositorio.enTurnoAbierto(nueva.cobro.usuarioId, async ({ turno }, operaciones) => {
+        for (const vieja of reservas) if (vieja.estado === "separada" && vieja.canchaId === nueva.canchaId && !activa(vieja)) cambiar(vieja, "vencida", null);
+        if (cruza(nueva.canchaId, nueva.inicio, nueva.fin)) throw new ErrorDeNegocio("turno_ocupado", "Alguien acaba de tomar ese horario. Elige otro turno.");
+
+        const { medio, numeroOperacion, usuarioId } = nueva.cobro;
+        await operaciones.agregarMovimiento({ tipo: "reserva", medio, monto: nueva.monto, motivo: null, numeroOperacion, creadoPor: usuarioId, reservaId: nueva.id });
+        await operaciones.auditar({ usuarioId, accion: "reserva.mostrador", despues: { reservaId: nueva.id, turnoId: turno.id, monto: nueva.monto, medio } });
+
+        const reserva: ReservaGuardada = {
+          id: nueva.id,
+          canchaId: nueva.canchaId,
+          inicio: nueva.inicio,
+          fin: nueva.fin,
+          turnos: nueva.turnos,
+          monto: nueva.monto,
+          estado: "pagada",
+          venceEn: null,
+          cliente: { usuarioId: null, nombre: nueva.cliente.nombre, correo: nueva.cliente.correo, celular: nueva.cliente.celular },
+          motivo: null,
+          reprogramada: false,
+          diferenciaPorCobrar: 0,
+          creadaEn: new Date(reloj.ahora),
+          pago: { medio, monto: nueva.monto, capturaClave: null, numeroOperacion, estado: "confirmado", verificadoPor: usuarioId, verificadoEn: new Date(reloj.ahora), creadoEn: new Date(reloj.ahora) },
+        };
+        reservas.push(reserva);
+        historial.push({ reservaId: reserva.id, de: null, a: "pagada", usuarioId, motivo: "Cobrada en mostrador" });
+        return { reserva: structuredClone(reserva), nueva: true };
+      });
     },
     buscar: async (id) => structuredClone(buscar(id) ?? null),
     deUsuario: async (usuarioId) => structuredClone(reservas.filter((reserva) => reserva.cliente.usuarioId === usuarioId).sort((a, b) => b.inicio.getTime() - a.inicio.getTime())),
@@ -284,13 +318,18 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   const reloj = { ahora: new Date() };
   const reservasPorEmpresa = new Map<string, ReturnType<typeof reservasEnMemoria>>();
   const reservasDe = (empresa: Empresa) => {
-    if (!reservasPorEmpresa.has(empresa.id)) reservasPorEmpresa.set(empresa.id, reservasEnMemoria(reloj));
+    if (!reservasPorEmpresa.has(empresa.id)) reservasPorEmpresa.set(empresa.id, reservasEnMemoria(reloj, cajaDe(empresa)));
     return reservasPorEmpresa.get(empresa.id) as ReturnType<typeof reservasEnMemoria>;
   };
   const cajasPorEmpresa = new Map<string, ReturnType<typeof cajaEnMemoria>>();
   const cajaDe = (empresa: Empresa) => {
     if (!cajasPorEmpresa.has(empresa.id)) cajasPorEmpresa.set(empresa.id, cajaEnMemoria(reloj));
     return cajasPorEmpresa.get(empresa.id) as ReturnType<typeof cajaEnMemoria>;
+  };
+  const mostradores = new Map<string, ReturnType<typeof mostradorEnMemoria>>();
+  const mostradorDe = (empresa: Empresa) => {
+    if (!mostradores.has(empresa.id)) mostradores.set(empresa.id, mostradorEnMemoria(reloj));
+    return mostradores.get(empresa.id) as ReturnType<typeof mostradorEnMemoria>;
   };
   const candados = new Map<string, string>();
   const disponibilidades = new Map<string, unknown>();
@@ -429,6 +468,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     politicasDe: (empresa) => politicasDe(empresa).repositorio,
     reservasDe: (empresa) => reservasDe(empresa).repositorio,
     cajaDe: (empresa) => cajaDe(empresa).repositorio,
+    mostradorDe: (empresa) => mostradorDe(empresa).repositorio,
     leerJunto: (_empresa, trabajo) => trabajo(),
     candado: {
       tomar: async (clave, duenio) => {
@@ -509,7 +549,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, cajaDe, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, cajaDe, mostradorDe, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

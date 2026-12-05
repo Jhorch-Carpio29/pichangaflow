@@ -1,5 +1,5 @@
 import type { PorMedio } from "@pichangaflow/shared";
-import type { MovimientoGuardado, RepositorioCaja, TurnoGuardado } from "../../../apps/api/src/application/puertos/caja";
+import type { ClienteMostradorGuardado, ComprobanteGuardado, MovimientoGuardado, RepositorioCaja, RepositorioMostrador, TurnoGuardado } from "../../../apps/api/src/application/puertos/caja";
 import type { CambioAuditado } from "../../../apps/api/src/application/puertos/complejo";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
 import { SIN_TURNO } from "../../../apps/api/src/domain/caja/caja";
@@ -75,6 +75,36 @@ export function cajaEnMemoria(reloj: { ahora: Date }) {
       const turno = datos.turnos.find((actual) => actual.id === id);
       return turno ? { turno: conSumas(turno), movimientos: movimientosDe(turno.id) } : null;
     },
+  };
+
+  return { datos, repositorio };
+}
+
+/** Clientes de mostrador y comprobantes en memoria: DNI único y un comprobante por cobro, como en la base. */
+export function mostradorEnMemoria(reloj: { ahora: Date }) {
+  const datos = { clientes: [] as ClienteMostradorGuardado[], comprobantes: [] as ComprobanteGuardado[], siguiente: 1 };
+
+  const repositorio: RepositorioMostrador = {
+    clientePorDni: async (dni) => structuredClone(datos.clientes.find((cliente) => cliente.dni === dni) ?? null),
+    clientePorId: async (id) => structuredClone(datos.clientes.find((cliente) => cliente.id === id) ?? null),
+    crearCliente: async (nuevo) => {
+      if (datos.clientes.some((cliente) => cliente.dni === nuevo.dni)) throw new ErrorDeNegocio("codigo_duplicado", "Ese DNI ya está registrado. Búscalo para usarlo.");
+      const cliente = { ...nuevo, id: crypto.randomUUID() };
+      datos.clientes.push(cliente);
+      return structuredClone(cliente);
+    },
+    emitirComprobante: async (nuevo) => {
+      const existente = datos.comprobantes.find(
+        (actual) => (nuevo.reservaId && actual.reservaId === nuevo.reservaId) || (nuevo.ventaId && actual.ventaId === nuevo.ventaId),
+      );
+      // Como la secuencia de la base, el número se gasta aunque el cobro ya tuviera comprobante.
+      const numero = datos.siguiente++;
+      if (existente) return structuredClone(existente);
+      const comprobante = { ...nuevo, numero, emitidoEn: new Date(reloj.ahora) };
+      datos.comprobantes.push(comprobante);
+      return structuredClone(comprobante);
+    },
+    comprobante: async (numero) => structuredClone(datos.comprobantes.find((actual) => actual.numero === numero) ?? null),
   };
 
   return { datos, repositorio };

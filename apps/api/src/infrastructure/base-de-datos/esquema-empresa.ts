@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { bigint, boolean, customType, date, integer, jsonb, numeric, pgTable, primaryKey, text, time, timestamp, uuid } from "drizzle-orm/pg-core";
 
 /**
@@ -137,14 +138,16 @@ export const reserva = pgTable("reserva", {
   monto: integer("monto").notNull(),
   estado: text("estado", { enum: ["separada", "por_verificar", "pagada", "vencida", "cancelada"] }).notNull(),
   venceEn: timestamp("vence_en", { withTimezone: true }),
-  usuarioId: uuid("usuario_id").notNull(),
+  usuarioId: uuid("usuario_id"),
+  clienteMostradorId: uuid("cliente_mostrador_id"),
   clienteNombre: text("cliente_nombre").notNull(),
-  clienteCorreo: text("cliente_correo").notNull(),
+  clienteCorreo: text("cliente_correo"),
   clienteCelular: text("cliente_celular"),
   motivo: text("motivo"),
   reprogramadaDesde: rangoHorario("reprogramada_desde"),
   diferenciaPorCobrar: integer("diferencia_por_cobrar").notNull(),
   origen: text("origen", { enum: ["web", "mostrador", "evento"] }).notNull(),
+  cobradaPor: uuid("cobrada_por"),
   creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -176,4 +179,88 @@ export const reservaHistorial = pgTable("reserva_historial", {
   a: text("a").notNull(),
   usuarioId: uuid("usuario_id"),
   motivo: text("motivo"),
+});
+
+const MEDIOS_CAJA = ["efectivo", "yape", "plin"] as const;
+
+export const turnoCaja = pgTable("turno_caja", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  usuarioId: uuid("usuario_id").notNull(),
+  usuarioNombre: text("usuario_nombre").notNull(),
+  inicial: integer("inicial").notNull(),
+  estado: text("estado", { enum: ["abierto", "cerrado"] }).notNull(),
+  abiertoEn: timestamp("abierto_en", { withTimezone: true }).notNull().defaultNow(),
+  cerradoEn: timestamp("cerrado_en", { withTimezone: true }),
+  esperadoEfectivo: integer("esperado_efectivo"),
+  esperadoYape: integer("esperado_yape"),
+  esperadoPlin: integer("esperado_plin"),
+  contadoEfectivo: integer("contado_efectivo"),
+  contadoYape: integer("contado_yape"),
+  contadoPlin: integer("contado_plin"),
+});
+
+export const movimientoCaja = pgTable("movimiento_caja", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  turnoId: uuid("turno_id").notNull(),
+  tipo: text("tipo", { enum: ["reserva", "diferencia", "venta", "ingreso", "egreso", "devolucion", "anulacion"] }).notNull(),
+  medio: text("medio", { enum: MEDIOS_CAJA }).notNull(),
+  monto: integer("monto").notNull(),
+  motivo: text("motivo"),
+  reservaId: uuid("reserva_id"),
+  ventaId: uuid("venta_id"),
+  devolucionId: uuid("devolucion_id"),
+  numeroOperacion: text("numero_operacion"),
+  creadoPor: uuid("creado_por").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const clienteMostrador = pgTable("cliente_mostrador", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  dni: text("dni").notNull(),
+  nombre: text("nombre").notNull(),
+  celular: text("celular").notNull(),
+  correo: text("correo"),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const comprobante = pgTable("comprobante", {
+  /** Correlativo del complejo: sale de la secuencia de la base (puede saltar un número si un cobro falla). */
+  numero: bigint("numero", { mode: "number" }).primaryKey().default(sql`nextval('comprobante_numero')`),
+  ventaId: uuid("venta_id"),
+  reservaId: uuid("reserva_id"),
+  documentoTipo: text("documento_tipo", { enum: ["dni", "ruc"] }),
+  documentoNumero: text("documento_numero"),
+  clienteNombre: text("cliente_nombre"),
+  detalle: jsonb("detalle").$type<{ descripcion: string; cantidad: number; precio: number }[]>().notNull(),
+  total: integer("total").notNull(),
+  medio: text("medio", { enum: MEDIOS_CAJA }).notNull(),
+  emitidoPor: uuid("emitido_por").notNull(),
+  emitidoEn: timestamp("emitido_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const producto = pgTable("producto", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  nombre: text("nombre").notNull(),
+  categoria: text("categoria", { enum: ["bebidas", "snacks", "golosinas", "cervezas", "otros"] }).notNull(),
+  codigo: text("codigo").notNull(),
+  precio: integer("precio").notNull(),
+  costo: integer("costo").notNull(),
+  fotoClave: text("foto_clave"),
+  stock: integer("stock").notNull(),
+  stockMinimo: integer("stock_minimo").notNull(),
+  activo: boolean("activo").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Solo se agregan filas: el historial de stock no se edita ni se borra. */
+export const movimientoInventario = pgTable("movimiento_inventario", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  productoId: uuid("producto_id").notNull(),
+  tipo: text("tipo", { enum: ["inicial", "entrada", "ajuste", "venta", "anulacion"] }).notNull(),
+  cantidad: integer("cantidad").notNull(),
+  stockDespues: integer("stock_despues").notNull(),
+  motivo: text("motivo"),
+  ventaId: uuid("venta_id"),
+  usuarioId: uuid("usuario_id").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
 });

@@ -13,13 +13,16 @@ import { cn } from "@/lib/cn";
 import { Plano } from "@/modulos/complejo/canchas/plano";
 import { hoyEnLima, sumarDias } from "@/modulos/complejo/calendario/fechas";
 import { useDisponibilidad } from "./api";
-import { ESTILO_TURNO, estadoVisible, LEYENDA } from "./estados";
+import { ESTILO_TURNO, estadoVisible, LEYENDA, type EstadoVisible } from "./estados";
+
+/** Cómo ve cada pantalla un turno: el cliente en línea y el cajero tienen reglas distintas. */
+export type EstadoDeTurno = (turno: Turno) => EstadoVisible;
 
 const DIAS_VISIBLES = 7;
 
 const formatoChip = new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", timeZone: "UTC" });
 
-const horaDe = (turno: Turno) => turno.inicio.slice(11, 16);
+export const horaDe = (turno: Turno) => turno.inicio.slice(11, 16);
 const instante = (fecha: string) => new Date(fecha).getTime();
 
 /** Un turno se puede elegir si se ve libre (no pasó y entra en la anticipación), tiene precio y el complejo vende en línea. */
@@ -31,7 +34,7 @@ function esElegible(turno: Turno, dia: Disponibilidad) {
  * Elegir turnos seguidos de una misma cancha (RF-RES-07): un toque en el turno que sigue lo suma,
  * en uno ya elegido recorta hasta ahí, y en cualquier otro empieza de nuevo.
  */
-function siguienteSeleccion(actual: Turno[], turno: Turno): Turno[] {
+export function siguienteSeleccion(actual: Turno[], turno: Turno): Turno[] {
   const indice = actual.findIndex((elegido) => elegido.inicio === turno.inicio && elegido.canchaId === turno.canchaId);
   if (indice >= 0) return actual.slice(0, indice);
 
@@ -98,15 +101,15 @@ function Leyenda() {
 }
 
 /** El mapa del complejo a una hora: cada cancha con el color del estado de su turno (RF-RES-02). */
-export function MapaEnVivo({ canchas, dia }: { canchas: CanchaPublica[]; dia: Disponibilidad }) {
+export function MapaEnVivo({ canchas, dia, estadoDe = (turno) => estadoVisible(turno, dia) }: { canchas: CanchaPublica[]; dia: Disponibilidad; estadoDe?: EstadoDeTurno }) {
   const horas = useMemo(() => [...new Set(dia.turnos.map(horaDe))].sort(), [dia.turnos]);
-  const primeraLibre = dia.turnos.find((turno) => estadoVisible(turno, dia) === "disponible");
+  const primeraLibre = dia.turnos.find((turno) => estadoDe(turno) === "disponible");
   const [elegida, setElegida] = useState<string | null>(null);
   const hora = elegida && horas.includes(elegida) ? elegida : (primeraLibre ? horaDe(primeraLibre) : horas[0]) ?? null;
 
   const enPlano = canchas.map((cancha) => {
     const turno = dia.turnos.find((actual) => actual.canchaId === cancha.id && horaDe(actual) === hora);
-    const estilo = turno ? ESTILO_TURNO[estadoVisible(turno, dia)] : ESTILO_TURNO.bloqueado;
+    const estilo = turno ? ESTILO_TURNO[estadoDe(turno)] : ESTILO_TURNO.bloqueado;
     return { ...cancha, color: estilo.color, detalle: `${estilo.nombre} a las ${hora}` };
   });
 
@@ -142,12 +145,13 @@ export function MapaEnVivo({ canchas, dia }: { canchas: CanchaPublica[]; dia: Di
 type TurnosDeCanchaProps = {
   cancha: CanchaPublica;
   turnos: Turno[];
-  dia: Disponibilidad;
+  estadoDe: EstadoDeTurno;
+  esElegible: (turno: Turno) => boolean;
   elegidos: Turno[];
   alElegir: (turno: Turno) => void;
 };
 
-function TurnosDeCancha({ cancha, turnos, dia, elegidos, alElegir }: TurnosDeCanchaProps) {
+export function TurnosDeCancha({ cancha, turnos, estadoDe, esElegible, elegidos, alElegir }: TurnosDeCanchaProps) {
   return (
     <section aria-labelledby={`turnos-${cancha.id}`} className="space-y-2">
       <h3 id={`turnos-${cancha.id}`} className="text-sm font-semibold text-texto">
@@ -158,7 +162,7 @@ function TurnosDeCancha({ cancha, turnos, dia, elegidos, alElegir }: TurnosDeCan
       ) : (
         <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
           {turnos.map((turno) => {
-            const visible = estadoVisible(turno, dia);
+            const visible = estadoDe(turno);
             const estilo = ESTILO_TURNO[visible];
             const contenido = (
               <>
@@ -167,7 +171,7 @@ function TurnosDeCancha({ cancha, turnos, dia, elegidos, alElegir }: TurnosDeCan
               </>
             );
 
-            if (!esElegible(turno, dia)) {
+            if (!esElegible(turno)) {
               return (
                 <li
                   key={turno.inicio}
@@ -203,7 +207,6 @@ function TurnosDeCancha({ cancha, turnos, dia, elegidos, alElegir }: TurnosDeCan
   );
 }
 
-/** Disponibilidad del complejo sin cuenta: fecha, mapa en vivo y turnos con precio (RF-RES-12). */
 /** Barra fija con lo elegido y el botón para separar. */
 function BarraSeparar({ elegidos, cancha }: { elegidos: Turno[]; cancha?: CanchaPublica }) {
   const primero = elegidos[0];
@@ -226,6 +229,7 @@ function BarraSeparar({ elegidos, cancha }: { elegidos: Turno[]; cancha?: Cancha
   );
 }
 
+/** Disponibilidad del complejo sin cuenta: fecha, mapa en vivo y turnos con precio (RF-RES-12). */
 export function SeccionDisponibilidad({ canchas }: { canchas: CanchaPublica[] }) {
   const [fecha, setFechaElegida] = useState(hoyEnLima);
   const [seleccion, setSeleccion] = useState<Turno[]>([]);
@@ -270,7 +274,8 @@ export function SeccionDisponibilidad({ canchas }: { canchas: CanchaPublica[] })
                 <TurnosDeCancha
                   key={cancha.id}
                   cancha={cancha}
-                  dia={dia}
+                  estadoDe={(turno) => estadoVisible(turno, dia)}
+                  esElegible={(turno) => esElegible(turno, dia)}
                   elegidos={elegidos}
                   alElegir={(turno) => setSeleccion(siguienteSeleccion(elegidos, turno))}
                   turnos={dia.turnos.filter((turno) => turno.canchaId === cancha.id)}

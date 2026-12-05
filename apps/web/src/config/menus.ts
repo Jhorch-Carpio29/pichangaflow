@@ -92,8 +92,11 @@ export const MENUS: Record<Rol, MenuRol> = {
         ],
       },
       {
-        titulo: "Tienda",
+        titulo: "Caja y tienda",
         opciones: [
+          { nombre: "Turno de caja", icono: Landmark, destino: "/panel/turno" },
+          { nombre: "Nueva reserva", icono: CalendarPlus, destino: "/panel/reservas/nueva" },
+          { nombre: "Tienda", icono: ShoppingCart, destino: "/panel/tienda" },
           { nombre: "Productos", icono: Package, destino: "/panel/productos" },
           { nombre: "Inventario", icono: Boxes, destino: "/panel/inventario" },
         ],

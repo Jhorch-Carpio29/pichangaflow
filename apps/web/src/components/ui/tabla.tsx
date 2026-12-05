@@ -8,7 +8,8 @@ type TablaProps = ComponentProps<"table"> & {
 
 export function Tabla({ etiqueta, className, ...props }: TablaProps) {
   return (
-    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={etiqueta}>
+    // `relative`: el texto solo para lectores (sr-only) queda dentro del desplazamiento y no ensancha la página en celular.
+    <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={etiqueta}>
       <table className={cn("w-full border-collapse text-left text-sm", className)} {...props} />
     </div>
   );

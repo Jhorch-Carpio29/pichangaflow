@@ -42,7 +42,7 @@ export const esquemaDisponibilidad = esquemaDiaTurnos.extend({
 
 /** Aviso en vivo: nunca lleva datos personales, solo qué recargar. */
 export const esquemaAvisoEnVivo = z.object({
-  tipo: z.enum(["disponibilidad", "pagos", "reserva"]),
+  tipo: z.enum(["disponibilidad", "pagos", "reserva", "stock", "caja"]),
   fecha: z.iso.date().optional(),
   reservaId: z.uuid().optional(),
 });
@@ -80,7 +80,7 @@ export const esquemaReserva = z.object({
   pago: esquemaPagoDeReserva.nullable(),
   mediosPago: z.array(esquemaMedioParaPagar),
   /** Solo lo ven el cajero y el admin. */
-  cliente: z.object({ nombre: z.string(), correo: z.string(), celular: z.string().nullable() }).nullable(),
+  cliente: z.object({ nombre: z.string(), correo: z.string().nullable(), celular: z.string().nullable() }).nullable(),
   /** Solo en "Mis reservas": qué puede hacer el cliente hoy según la política del complejo. */
   acciones: z
     .object({

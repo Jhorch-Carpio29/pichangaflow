@@ -10,6 +10,7 @@ import type {
   VerificadorHumano,
 } from "./puertos/acceso";
 import type { Empresa } from "../domain/empresa/empresa";
+import type { RepositorioCaja, RepositorioMostrador } from "./puertos/caja";
 import type {
   AlmacenArchivos,
   CachePublica,
@@ -23,6 +24,7 @@ import type {
 } from "./puertos/complejo";
 import type { AprovisionadorBases, Auditoria, RepositorioEmpresas, RepositorioPlanes } from "./puertos/empresas";
 import type { CacheDisponibilidad, CandadoHorarios, RepositorioReservas, SalaEnVivo } from "./puertos/reservas";
+import type { RepositorioTienda } from "./puertos/tienda";
 
 /** Todo lo que los casos de uso necesitan del exterior. */
 export type Dependencias = {
@@ -46,6 +48,9 @@ export type Dependencias = {
   calendarioDe(empresa: Empresa): RepositorioCalendario;
   politicasDe(empresa: Empresa): RepositorioPoliticas;
   reservasDe(empresa: Empresa): RepositorioReservas;
+  cajaDe(empresa: Empresa): RepositorioCaja;
+  mostradorDe(empresa: Empresa): RepositorioMostrador;
+  tiendaDe(empresa: Empresa): RepositorioTienda;
   /** Junta varias lecturas de la base de la empresa en una sola transacción (más rápido). Solo para leer. */
   leerJunto<Resultado>(empresa: Empresa, trabajo: () => Promise<Resultado>): Promise<Resultado>;
   candado: CandadoHorarios;

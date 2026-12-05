@@ -16,6 +16,17 @@ export function estadoVisible(turno: Turno, dia: Pick<Disponibilidad, "seVendeEn
 }
 
 /**
+ * En caja no rige la anticipación mínima y se puede vender el turno que ya empezó (llegó el grupo):
+ * solo queda fuera el que ya terminó o el que pasa la anticipación máxima.
+ */
+export function estadoEnMostrador(turno: Turno, dia: Pick<Disponibilidad, "separableHasta">, ahora = Date.now()): EstadoVisible {
+  if (turno.estado !== "disponible") return turno.estado;
+  if (new Date(turno.fin).getTime() <= ahora) return "pasado";
+  if (new Date(turno.inicio).getTime() > new Date(dia.separableHasta).getTime()) return "fuera_de_plazo";
+  return "disponible";
+}
+
+/**
  * Cómo se ve cada estado de un turno. En el mapa: verde libre, amarillo en proceso, rojo reservado
  * y gris lo que no se puede usar (RF-RES-02). Los colores del plano llevan texto blanco legible.
  */

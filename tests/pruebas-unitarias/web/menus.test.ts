@@ -15,11 +15,15 @@ describe("menús por rol", () => {
     expect(new Set(destinos).size).toBe(destinos.length);
   });
 
-  it("deja la venta al cajero y el registro de productos al admin", () => {
-    expect(nombresDe("cajero")).toContain("Tienda");
+  it("la caja y la venta son del cajero y del admin; los productos, solo del admin (007 FR-001)", () => {
+    for (const rol of ["cajero", "admin-empresa"] as const) {
+      expect(nombresDe(rol)).toContain("Turno de caja");
+      expect(nombresDe(rol)).toContain("Tienda");
+    }
     expect(nombresDe("cajero")).not.toContain("Productos");
     expect(nombresDe("admin-empresa")).toContain("Productos");
-    expect(nombresDe("admin-empresa")).not.toContain("Tienda");
+    expect(nombresDe("admin-empresa")).toContain("Cierres de caja");
+    expect(nombresDe("garitero")).not.toContain("Turno de caja");
   });
 });
 

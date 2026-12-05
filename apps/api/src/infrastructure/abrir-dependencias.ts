@@ -4,6 +4,7 @@ import { AlmacenEnMemoria, AlmacenR2 } from "./archivos/almacen-r2";
 import { AprovisionadorPostgres } from "./base-de-datos/aprovisionador-postgres";
 import { abrirConexion } from "./base-de-datos/conexion";
 import { ConexionesDeEmpresa, enUnaLectura } from "./base-de-datos/conexion-empresa";
+import { CajaPostgres } from "./base-de-datos/repositorio-caja";
 import { CalendarioPostgres, FeriadosPostgres } from "./base-de-datos/repositorio-calendario";
 import { CanchasPostgres } from "./base-de-datos/repositorio-canchas";
 import { ComplejoPostgres } from "./base-de-datos/repositorio-complejo";
@@ -50,6 +51,7 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     horarioDe: (empresa) => new HorarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     calendarioDe: (empresa) => new CalendarioPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     reservasDe: (empresa) => new ReservasPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    cajaDe: (empresa) => new CajaPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     leerJunto: (empresa, trabajo) => enUnaLectura(basesDeEmpresa.base(empresa.nombreBase), empresa.id, trabajo),
     candado: redis ? new CandadoRedis(redis) : new SinCandado(),
     cacheDisponibilidad: redis ? new CacheDisponibilidadRedis(redis) : new SinCacheDisponibilidad(),

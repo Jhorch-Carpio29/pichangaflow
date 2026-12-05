@@ -1,19 +1,10 @@
 "use client";
 
-import { useCallback } from "react";
 import { esquemaAgenda, esquemaPagosPorVerificar, esquemaReserva, type AvisoEnVivo } from "@pichangaflow/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pedirApi } from "@/lib/api";
-import { useEnVivo } from "../en-vivo";
+import { useRecargarConAvisos } from "@/lib/en-vivo";
 
-
-/** Recarga lo que se pide cuando llega un aviso que le importa, y todo al reconectar. */
-function useRecargarConAvisos(claves: readonly string[], leImporta: (aviso: AvisoEnVivo) => boolean) {
-  const cliente = useQueryClient();
-  const recargar = useCallback(() => claves.forEach((clave) => void cliente.invalidateQueries({ queryKey: [clave] })), [cliente, claves]);
-  const alAvisar = useCallback((aviso: AvisoEnVivo) => leImporta(aviso) && recargar(), [leImporta, recargar]);
-  useEnVivo(alAvisar, recargar);
-}
 
 const CLAVES_PAGOS = ["pagos-por-verificar"] as const;
 const esAvisoDePagos = (aviso: AvisoEnVivo) => aviso.tipo === "pagos";

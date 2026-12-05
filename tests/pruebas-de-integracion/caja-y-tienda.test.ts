@@ -1,0 +1,128 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { calcularEsperado } from "../../apps/api/src/domain/caja/caja";
+import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/src/infrastructure/base-de-datos/conexion";
+import { ConexionesDeEmpresa, enEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/conexion-empresa";
+import { migrarBaseControl, migrarBaseEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
+import { CajaPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-caja";
+
+const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
+const sufijo = Date.now().toString(36);
+const baseControl = `pf_prueba_ctl_caja_${sufijo}`;
+const baseEmpresa = `pf_prueba_caja_${sufijo}`;
+
+const EMPRESA = crypto.randomUUID();
+const OTRA = crypto.randomUUID();
+const CAJERO = { usuarioId: crypto.randomUUID(), usuarioNombre: "Carla Caja" };
+
+describe("caja y tienda con PostgreSQL real", () => {
+  let servidor: ConexionSql;
+  let control: ConexionSql;
+  let empresa: ConexionSql;
+  let conexiones: ConexionesDeEmpresa;
+  const caja = () => new CajaPostgres(conexiones.base(baseEmpresa), EMPRESA);
+  const enLaEmpresa = <R>(empresaId: string, trabajo: Parameters<typeof enEmpresa<R>>[2]) => enEmpresa(conexiones.base(baseEmpresa), empresaId, trabajo);
+
+  beforeAll(async () => {
+    if (!cadenaServidor) throw new Error("Define TEST_DATABASE_URL para correr las pruebas de integración.");
+
+    servidor = abrirConexion(cadenaServidor);
+    await servidor.unsafe(`create database "${baseControl}"`);
+    await servidor.unsafe(`create database "${baseEmpresa}"`);
+
+    control = abrirConexion(cadenaParaBase(cadenaServidor, baseControl));
+    empresa = abrirConexion(cadenaParaBase(cadenaServidor, baseEmpresa));
+    await migrarBaseControl(control);
+    await control`
+      insert into empresa (id, nombre, ruc, subdominio, estado, plan_id, nombre_base)
+      select ${EMPRESA}, 'Caja Prueba', '20999999993', ${`caja-${sufijo}`}, 'activa', id, ${baseEmpresa} from plan limit 1
+    `;
+    await migrarBaseEmpresa(empresa, control, EMPRESA);
+    conexiones = new ConexionesDeEmpresa(cadenaServidor);
+  });
+
+  afterAll(async () => {
+    await conexiones?.cerrar();
+    await Promise.all([control?.end({ timeout: 5 }), empresa?.end({ timeout: 5 })]);
+    for (const base of [baseEmpresa, baseControl]) await servidor?.unsafe(`drop database if exists "${base}" with (force)`);
+    await servidor?.end({ timeout: 5 });
+  });
+
+  it("solo un turno abierto por persona, aun con 5 aperturas a la vez", async () => {
+    const intentos = await Promise.allSettled(Array.from({ length: 5 }, () => caja().abrir({ ...CAJERO, inicial: 10_000 })));
+
+    expect(intentos.filter((intento) => intento.status === "fulfilled")).toHaveLength(1);
+    const fallas = intentos.filter((intento): intento is PromiseRejectedResult => intento.status === "rejected");
+    expect(fallas.map(({ reason }) => (reason as { codigo?: string }).codigo)).toEqual(["caja_abierta", "caja_abierta", "caja_abierta", "caja_abierta"]);
+  });
+
+  it("los movimientos suman por medio y el cierre fija lo esperado y lo contado", async () => {
+    await caja().enTurnoAbierto(CAJERO.usuarioId, async (_actual, operaciones) => {
+      await operaciones.agregarMovimiento({ tipo: "egreso", medio: "efectivo", monto: -2_000, motivo: "Hielo", numeroOperacion: null, creadoPor: CAJERO.usuarioId });
+      await operaciones.agregarMovimiento({ tipo: "ingreso", medio: "efectivo", monto: 500, motivo: "Sencillo", numeroOperacion: null, creadoPor: CAJERO.usuarioId });
+    });
+
+    const abierto = await caja().turnoAbierto(CAJERO.usuarioId);
+    expect(abierto?.turno).toMatchObject({ inicial: 10_000, sumas: { efectivo: -1_500, yape: 0, plin: 0 }, movimientos: 2, estado: "abierto" });
+    expect(abierto?.movimientos.map(({ tipo, monto }) => [tipo, monto])).toEqual([["egreso", -2_000], ["ingreso", 500]]);
+
+    await caja().enTurnoAbierto(CAJERO.usuarioId, async ({ turno, movimientos }, operaciones) => {
+      await operaciones.cerrar({ esperado: calcularEsperado(turno.inicial, movimientos), contado: { efectivo: 8_000, yape: 0, plin: 0 } });
+      await operaciones.auditar({ usuarioId: CAJERO.usuarioId, accion: "caja.cerrar" });
+    });
+
+    expect(await caja().turnoAbierto(CAJERO.usuarioId)).toBeNull();
+    const [cerrado] = await caja().listar({ desde: new Date(Date.now() - 60_000), hasta: new Date(Date.now() + 60_000) });
+    expect(cerrado).toMatchObject({ estado: "cerrado", esperado: { efectivo: 8_500, yape: 0, plin: 0 }, contado: { efectivo: 8_000, yape: 0, plin: 0 } });
+    expect(cerrado?.cerradoEn).toBeInstanceOf(Date);
+  });
+
+  it("sin turno abierto no se mueve dinero, y un turno cerrado no se modifica", async () => {
+    await expect(caja().enTurnoAbierto(CAJERO.usuarioId, async () => null)).rejects.toMatchObject({ codigo: "sin_turno_caja" });
+
+    const [cerrado] = await caja().listar({ desde: new Date(Date.now() - 60_000), hasta: new Date(Date.now() + 60_000) });
+    await expect(enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`update turno_caja set inicial = 0 where id = ${cerrado?.id}`))).rejects.toThrow();
+  });
+
+  it("los movimientos son solo inserción y respetan su signo", async () => {
+    const turno = await caja().abrir({ usuarioId: crypto.randomUUID(), usuarioNombre: "Otro", inicial: 0 });
+    await expect(
+      enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`insert into movimiento_caja (turno_id, tipo, medio, monto, motivo, creado_por) values (${turno.id}, 'egreso', 'efectivo', 100, 'Mal signo', ${turno.usuarioId})`)),
+    ).rejects.toThrow();
+    await expect(
+      enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`insert into movimiento_caja (turno_id, tipo, medio, monto, creado_por) values (${turno.id}, 'egreso', 'efectivo', -100, ${turno.usuarioId})`)),
+    ).rejects.toThrow();
+
+    await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`insert into movimiento_caja (turno_id, tipo, medio, monto, motivo, creado_por) values (${turno.id}, 'ingreso', 'efectivo', 100, 'Bien', ${turno.usuarioId})`));
+    await expect(enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`update movimiento_caja set monto = 1 where turno_id = ${turno.id}`))).rejects.toThrow();
+    await expect(enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`delete from movimiento_caja where turno_id = ${turno.id}`))).rejects.toThrow();
+  });
+
+  it("la RLS esconde la caja y la tienda de otra empresa", async () => {
+    const tablas = ["turno_caja", "movimiento_caja", "producto", "venta", "cliente_mostrador", "comprobante", "movimiento_inventario"];
+    for (const tabla of tablas) {
+      const filas = await enLaEmpresa(OTRA, (tx) => tx.execute(sql`select count(*)::int as n from ${sql.identifier(tabla)}`));
+      expect([tabla, (filas as unknown as { n: number }[])[0]?.n]).toEqual([tabla, 0]);
+    }
+    expect((await caja().listar({ desde: new Date(0), hasta: new Date(Date.now() + 60_000) })).length).toBeGreaterThan(0);
+  });
+
+  it("20 ventas a la vez de la última unidad: el stock nunca queda negativo (SC-003)", async () => {
+    const [producto] = (await enLaEmpresa(EMPRESA, (tx) =>
+      tx.execute(sql`insert into producto (nombre, categoria, codigo, precio, costo, stock, stock_minimo) values ('Agua', 'bebidas', 'AGUA-1', 250, 150, 1, 0) returning id`),
+    )) as unknown as { id: string }[];
+
+    const intentos = await Promise.all(
+      Array.from({ length: 20 }, () =>
+        enLaEmpresa(EMPRESA, async (tx) => {
+          const filas = (await tx.execute(sql`update producto set stock = stock - 1 where id = ${producto?.id} and stock >= 1 returning stock`)) as unknown as unknown[];
+          return filas.length;
+        }),
+      ),
+    );
+
+    expect(intentos.filter((vendidas) => vendidas === 1)).toHaveLength(1);
+    const [{ stock }] = (await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select stock from producto where id = ${producto?.id}`))) as unknown as [{ stock: number }];
+    expect(stock).toBe(0);
+  });
+});

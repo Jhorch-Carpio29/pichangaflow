@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { esquemaAvisoEnVivo, type AvisoEnVivo } from "@pichangaflow/shared";
 
 type Oyente = { alAvisar: (aviso: AvisoEnVivo) => void; alReconectar: () => void };
@@ -96,4 +97,12 @@ export function useEnVivo(alAvisar: (aviso: AvisoEnVivo) => void, alReconectar: 
       desconectarSiNadieEscucha();
     };
   }, []);
+}
+
+/** Recarga las consultas indicadas cuando llega un aviso que les importa, y todas al reconectar. */
+export function useRecargarConAvisos(claves: readonly string[], leImporta: (aviso: AvisoEnVivo) => boolean) {
+  const cliente = useQueryClient();
+  const recargar = useCallback(() => claves.forEach((clave) => void cliente.invalidateQueries({ queryKey: [clave] })), [cliente, claves]);
+  const alAvisar = useCallback((aviso: AvisoEnVivo) => leImporta(aviso) && recargar(), [leImporta, recargar]);
+  useEnVivo(alAvisar, recargar);
 }

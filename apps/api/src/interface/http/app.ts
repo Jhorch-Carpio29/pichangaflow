@@ -16,6 +16,7 @@ import { registrarRutasEmpresas } from "./rutas/empresas";
 import { registrarRutasPersonal } from "./rutas/personal";
 import { registrarRutasPoliticas } from "./rutas/politicas";
 import { registrarRutaPublico } from "./rutas/publico";
+import { registrarRutasCaja } from "./rutas/caja";
 import { registrarRutasPagos } from "./rutas/pagos";
 import { registrarRutasReservas } from "./rutas/reservas";
 import { registrarRutaSalud } from "./rutas/salud";
@@ -24,7 +25,9 @@ const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
   acceso_bloqueado: 429,
   accion_no_permitida: 409,
   archivo_muy_pesado: 413,
+  caja_abierta: 409,
   cancha_duplicada: 409,
+  codigo_duplicado: 409,
   correo_no_enviado: 502,
   credenciales_invalidas: 401,
   datos_invalidos: 422,
@@ -39,6 +42,8 @@ const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
   recurso_no_encontrado: 404,
   ruc_duplicado: 409,
   sin_permiso: 403,
+  sin_stock: 409,
+  sin_turno_caja: 409,
   subdominio_duplicado: 409,
   tipo_no_permitido: 415,
   transicion_invalida: 409,
@@ -60,7 +65,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
-  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/archivos/*"]) {
+  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/archivos/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
 
@@ -77,6 +82,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
   registrarRutaEnVivo(app);
   registrarRutasReservas(app);
   registrarRutasPagos(app);
+  registrarRutasCaja(app);
   registrarRutaArchivos(app);
 
   app.doc31("/api/openapi.json", {

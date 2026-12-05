@@ -280,4 +280,196 @@ export const MIGRACIONES_EMPRESA: readonly Migracion[] = [
       grant usage on all sequences in schema public to pf_empresa;
     `,
   },
+  {
+    version: 4,
+    nombre: "caja_y_tienda",
+    sql: `
+      -- Clientes que reservan o compran en caja sin cuenta en línea.
+      create table cliente_mostrador (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        dni text not null check (dni ~ '^[0-9]{8}$'),
+        nombre text not null check (length(nombre) between 2 and 120),
+        celular text not null check (celular ~ '^9[0-9]{8}$'),
+        correo text,
+        creado_en timestamptz not null default now(),
+        unique (empresa_id, dni)
+      );
+
+      -- La reserva puede ser de un cliente en línea o de mostrador; nueva: "no se presentó".
+      alter table reserva alter column usuario_id drop not null;
+      alter table reserva alter column cliente_correo drop not null;
+      alter table reserva add column cliente_mostrador_id uuid references cliente_mostrador (id);
+      alter table reserva add column cobrada_por uuid;
+      alter table reserva add constraint reserva_con_cliente check (usuario_id is not null or cliente_mostrador_id is not null);
+      alter table reserva drop constraint reserva_estado_check;
+      alter table reserva add constraint reserva_estado_check
+        check (estado in ('separada', 'por_verificar', 'pagada', 'vencida', 'cancelada', 'no_se_presento'));
+
+      create table turno_caja (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        usuario_id uuid not null,
+        usuario_nombre text not null,
+        inicial integer not null check (inicial >= 0),
+        estado text not null default 'abierto' check (estado in ('abierto', 'cerrado')),
+        abierto_en timestamptz not null default now(),
+        cerrado_en timestamptz,
+        esperado_efectivo integer,
+        esperado_yape integer,
+        esperado_plin integer,
+        contado_efectivo integer check (contado_efectivo >= 0),
+        contado_yape integer check (contado_yape >= 0),
+        contado_plin integer check (contado_plin >= 0),
+        check ((estado = 'abierto') = (cerrado_en is null))
+      );
+      -- Principio V: una persona tiene como máximo un turno abierto.
+      create unique index turno_caja_uno_abierto on turno_caja (empresa_id, usuario_id) where estado = 'abierto';
+
+      -- Un turno cerrado ya no cambia.
+      create function impedir_cambios_turno_cerrado() returns trigger language plpgsql as $$
+      begin
+        if old.estado = 'cerrado' then
+          raise exception 'Un turno de caja cerrado no se modifica';
+        end if;
+        return new;
+      end;
+      $$;
+      create trigger turno_cerrado_inmutable
+        before update or delete on turno_caja
+        for each row execute function impedir_cambios_turno_cerrado();
+
+      alter table devolucion add column medio text check (medio in ('efectivo', 'yape', 'plin'));
+      alter table devolucion add column hecha_por uuid;
+      alter table devolucion add column hecha_en timestamptz;
+      alter table devolucion add column turno_id uuid references turno_caja (id);
+
+      create table producto (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        nombre text not null check (length(nombre) between 2 and 80),
+        categoria text not null check (categoria in ('bebidas', 'snacks', 'golosinas', 'cervezas', 'otros')),
+        codigo text not null check (codigo ~ '^[A-Za-z0-9-]{3,32}$'),
+        precio integer not null check (precio >= 0),
+        costo integer not null check (costo >= 0),
+        foto_clave text,
+        stock integer not null default 0 check (stock >= 0),
+        stock_minimo integer not null default 0 check (stock_minimo >= 0),
+        activo boolean not null default true,
+        creado_en timestamptz not null default now(),
+        unique (empresa_id, codigo)
+      );
+
+      create table venta (
+        id uuid primary key,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        turno_id uuid not null references turno_caja (id),
+        total integer not null check (total >= 0),
+        medio text not null check (medio in ('efectivo', 'yape', 'plin')),
+        recibido integer check (recibido >= 0),
+        numero_operacion text,
+        estado text not null default 'cobrada' check (estado in ('cobrada', 'anulada')),
+        motivo_anulacion text,
+        anulada_por uuid,
+        anulada_en timestamptz,
+        creada_por uuid not null,
+        creada_en timestamptz not null default now()
+      );
+      create index venta_turno on venta (turno_id);
+
+      create table venta_linea (
+        venta_id uuid not null references venta (id),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        producto_id uuid not null references producto (id),
+        nombre text not null,
+        cantidad integer not null check (cantidad > 0),
+        precio integer not null check (precio >= 0),
+        primary key (venta_id, producto_id)
+      );
+
+      -- Todo lo que mueve dinero en un turno, con signo: + entra, − sale. Lo esperado es su suma.
+      create table movimiento_caja (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        turno_id uuid not null references turno_caja (id),
+        tipo text not null check (tipo in ('reserva', 'diferencia', 'venta', 'ingreso', 'egreso', 'devolucion', 'anulacion')),
+        medio text not null check (medio in ('efectivo', 'yape', 'plin')),
+        monto integer not null check (monto <> 0),
+        motivo text,
+        reserva_id uuid references reserva (id),
+        venta_id uuid references venta (id),
+        devolucion_id uuid references devolucion (id),
+        numero_operacion text,
+        creado_por uuid not null,
+        creado_en timestamptz not null default now(),
+        check ((tipo in ('ingreso', 'reserva', 'diferencia', 'venta')) = (monto > 0)),
+        check (tipo not in ('ingreso', 'egreso') or (medio = 'efectivo' and motivo is not null))
+      );
+      create index movimiento_caja_turno on movimiento_caja (turno_id);
+
+      create table movimiento_inventario (
+        id bigint generated always as identity primary key,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        producto_id uuid not null references producto (id),
+        tipo text not null check (tipo in ('inicial', 'entrada', 'ajuste', 'venta', 'anulacion')),
+        cantidad integer not null check (cantidad <> 0),
+        stock_despues integer not null check (stock_despues >= 0),
+        motivo text,
+        venta_id uuid references venta (id),
+        usuario_id uuid not null,
+        creado_en timestamptz not null default now()
+      );
+      create index movimiento_inventario_producto on movimiento_inventario (producto_id, creado_en desc);
+
+      create sequence comprobante_numero;
+      create table comprobante (
+        numero bigint primary key default nextval('comprobante_numero'),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        venta_id uuid unique references venta (id),
+        reserva_id uuid unique references reserva (id),
+        documento_tipo text check (documento_tipo in ('dni', 'ruc')),
+        documento_numero text,
+        cliente_nombre text,
+        detalle jsonb not null,
+        total integer not null check (total >= 0),
+        medio text not null check (medio in ('efectivo', 'yape', 'plin')),
+        emitido_por uuid not null,
+        emitido_en timestamptz not null default now(),
+        check ((venta_id is null) <> (reserva_id is null)),
+        check ((documento_tipo is null) = (documento_numero is null))
+      );
+
+      -- Movimientos de dinero y de stock: solo inserción (principio V).
+      create trigger movimiento_caja_solo_insercion
+        before update or delete on movimiento_caja
+        for each row execute function impedir_cambios_auditoria();
+      create trigger movimiento_inventario_solo_insercion
+        before update or delete on movimiento_inventario
+        for each row execute function impedir_cambios_auditoria();
+
+      do $$
+      declare
+        tabla text;
+      begin
+        foreach tabla in array array[
+          'cliente_mostrador', 'turno_caja', 'producto', 'venta', 'venta_linea',
+          'movimiento_caja', 'movimiento_inventario', 'comprobante'
+        ]
+        loop
+          execute format('alter table %I enable row level security', tabla);
+          execute format('alter table %I force row level security', tabla);
+          execute format(
+            'create policy aislamiento_empresa on %I using (empresa_id = empresa_de_la_conexion()) with check (empresa_id = empresa_de_la_conexion())',
+            tabla
+          );
+        end loop;
+      end;
+      $$;
+
+      grant select, insert, update, delete on
+        cliente_mostrador, turno_caja, producto, venta, venta_linea, movimiento_caja, movimiento_inventario, comprobante
+        to pf_empresa;
+      grant usage on all sequences in schema public to pf_empresa;
+    `,
+  },
 ];

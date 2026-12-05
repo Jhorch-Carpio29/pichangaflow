@@ -177,3 +177,36 @@ export const reservaHistorial = pgTable("reserva_historial", {
   usuarioId: uuid("usuario_id"),
   motivo: text("motivo"),
 });
+
+const MEDIOS_CAJA = ["efectivo", "yape", "plin"] as const;
+
+export const turnoCaja = pgTable("turno_caja", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  usuarioId: uuid("usuario_id").notNull(),
+  usuarioNombre: text("usuario_nombre").notNull(),
+  inicial: integer("inicial").notNull(),
+  estado: text("estado", { enum: ["abierto", "cerrado"] }).notNull(),
+  abiertoEn: timestamp("abierto_en", { withTimezone: true }).notNull().defaultNow(),
+  cerradoEn: timestamp("cerrado_en", { withTimezone: true }),
+  esperadoEfectivo: integer("esperado_efectivo"),
+  esperadoYape: integer("esperado_yape"),
+  esperadoPlin: integer("esperado_plin"),
+  contadoEfectivo: integer("contado_efectivo"),
+  contadoYape: integer("contado_yape"),
+  contadoPlin: integer("contado_plin"),
+});
+
+export const movimientoCaja = pgTable("movimiento_caja", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  turnoId: uuid("turno_id").notNull(),
+  tipo: text("tipo", { enum: ["reserva", "diferencia", "venta", "ingreso", "egreso", "devolucion", "anulacion"] }).notNull(),
+  medio: text("medio", { enum: MEDIOS_CAJA }).notNull(),
+  monto: integer("monto").notNull(),
+  motivo: text("motivo"),
+  reservaId: uuid("reserva_id"),
+  ventaId: uuid("venta_id"),
+  devolucionId: uuid("devolucion_id"),
+  numeroOperacion: text("numero_operacion"),
+  creadoPor: uuid("creado_por").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});

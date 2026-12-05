@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { esquemaReserva, type AvisoEnVivo, type NuevaReserva } from "@pichangaflow/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pedirApi } from "@/lib/api";
-import { useEnVivo } from "./en-vivo";
+import { useEnVivo } from "@/lib/en-vivo";
 
 const claveReserva = (id: string) => ["reserva", id];
 

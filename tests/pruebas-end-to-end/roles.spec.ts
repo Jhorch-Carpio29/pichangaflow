@@ -22,8 +22,8 @@ const PERSONAL = [
 
 test.describe("cada rol ve su propio panel", () => {
   const CASOS: [Rol, string, string, string][] = [
-    ["admin_empresa", "/panel", "Personal", "Tienda"],
-    ["cajero", "/panel/agenda", "Tienda", "Personal"],
+    ["admin_empresa", "/panel", "Personal", "Mis reservas"],
+    ["cajero", "/panel/agenda", "Turno de caja", "Productos"],
     ["garitero", "/panel/reservas-de-hoy", "Cochera", "Tienda"],
     ["cliente", "/cuenta/reservas", "Mis reservas", "Personal"],
   ];

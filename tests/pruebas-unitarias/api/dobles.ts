@@ -21,6 +21,7 @@ import { AlmacenEnMemoria } from "../../../apps/api/src/infrastructure/archivos/
 import { CacheEnMemoria } from "../../../apps/api/src/infrastructure/cache/cache-kv";
 import { SalaEnMemoria } from "../../../apps/api/src/infrastructure/en-vivo/sala-empresa";
 import type { RepositorioReservas, ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
+import { cajaEnMemoria } from "./dobles-caja";
 
 const PLAN_ID = "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11";
 
@@ -286,6 +287,11 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     if (!reservasPorEmpresa.has(empresa.id)) reservasPorEmpresa.set(empresa.id, reservasEnMemoria(reloj));
     return reservasPorEmpresa.get(empresa.id) as ReturnType<typeof reservasEnMemoria>;
   };
+  const cajasPorEmpresa = new Map<string, ReturnType<typeof cajaEnMemoria>>();
+  const cajaDe = (empresa: Empresa) => {
+    if (!cajasPorEmpresa.has(empresa.id)) cajasPorEmpresa.set(empresa.id, cajaEnMemoria(reloj));
+    return cajasPorEmpresa.get(empresa.id) as ReturnType<typeof cajaEnMemoria>;
+  };
   const candados = new Map<string, string>();
   const disponibilidades = new Map<string, unknown>();
   const sala = new SalaEnMemoria();
@@ -422,6 +428,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     horarioDe: (empresa) => horarioDe(empresa).repositorio,
     politicasDe: (empresa) => politicasDe(empresa).repositorio,
     reservasDe: (empresa) => reservasDe(empresa).repositorio,
+    cajaDe: (empresa) => cajaDe(empresa).repositorio,
     leerJunto: (_empresa, trabajo) => trabajo(),
     candado: {
       tomar: async (clave, duenio) => {
@@ -502,7 +509,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, cajaDe, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

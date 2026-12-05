@@ -29,6 +29,16 @@ export function formatearSoles(centimos: number): string {
   return `${signo}S/ ${formatoSoles.format(Math.abs(centimos) / 100)}`;
 }
 
+/**
+ * Lee lo que la persona escribe en soles (`25`, `25.5`, `25,50`) y lo devuelve en céntimos.
+ * Devuelve `null` si no es un monto válido con hasta dos decimales.
+ */
+export function leerSoles(texto: string): number | null {
+  const limpio = texto.trim().replace(",", ".");
+  if (!/^[0-9]+(\.[0-9]{1,2})?$/.test(limpio)) return null;
+  return Math.round(Number.parseFloat(limpio) * 100);
+}
+
 /** Devuelve la fecha de Lima como `dd/mm/aaaa`. */
 export function formatearFecha(fecha: Date): string {
   return formatoFecha.format(fecha);

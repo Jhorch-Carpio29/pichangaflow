@@ -58,10 +58,10 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
-| Cliente | Persona que reserva en esta empresa, con o sin cuenta | Usuario (si tiene cuenta), DNI, nombre, celular |
-| Reserva | Uno o varios turnos seguidos en una cancha | Cancha, cliente (usuario y copia de nombre, correo y celular), rango de fecha y hora, turnos, estado (`separada`, `por_verificar`, `pagada`, `vencida`, `cancelada`), vencimiento de la separación, monto en céntimos, motivo, reprogramada desde, diferencia por cobrar, origen (web, mostrador o evento) |
+| Cliente de mostrador | Persona que reserva o compra en caja sin cuenta en línea | DNI (único en la empresa), nombre, celular, correo opcional |
+| Reserva | Uno o varios turnos seguidos en una cancha | Cancha, cliente (usuario en línea o cliente de mostrador, y copia de nombre, correo y celular), rango de fecha y hora, turnos, estado (`separada`, `por_verificar`, `pagada`, `vencida`, `cancelada`, `no_se_presento`), vencimiento de la separación, monto en céntimos, motivo, reprogramada desde, diferencia por cobrar, origen (web, mostrador o evento) |
 | Pago | Cada pago de una reserva o de un evento | Reserva o evento, medio (Yape, Plin, efectivo, Culqi), monto, ruta de la captura en R2, número de operación, estado, verificado por y cuándo |
-| Devolución | Dinero por devolver o devuelto | Reserva, monto, estado (pendiente o hecha), motivo, quién la hizo |
+| Devolución | Dinero por devolver o devuelto | Reserva, monto, estado (pendiente o hecha), motivo, medio, quién la hizo, cuándo y en qué turno |
 | Historial de la reserva | Cada cambio de estado | Reserva, estado anterior y nuevo, usuario (o el sistema), motivo, fecha (solo inserción) |
 
 **Eventos y conciertos**
@@ -77,12 +77,12 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
-| Turno de caja | Apertura y cierre de un cajero | Cajero, apertura, cierre, monto inicial, esperado y contado por medio de pago, diferencia |
-| Movimiento de caja | Ingreso o egreso fuera de ventas | Turno, tipo, monto, motivo |
+| Turno de caja | Apertura y cierre de un cajero (uno abierto por persona) | Cajero, apertura, cierre, monto inicial, esperado y contado por medio de pago, diferencia |
+| Movimiento de caja | Todo lo que mueve dinero en un turno: cobro de reserva, diferencia, venta, ingreso, egreso, devolución y anulación (solo inserción) | Turno, tipo, medio, monto con signo (+ entra, − sale), motivo, reserva, venta o devolución |
 | Producto y Categoría | Lo que se vende en la tienda (gaseosas, aguas, cervezas, galletas…) | Nombre, categoría, código único, precio, costo, foto, stock, stock mínimo, activo |
 | Movimiento de inventario | Entradas, ventas y ajustes | Producto, cantidad (+/−), motivo, quién |
 | Venta y Detalle de venta | Un carrito cobrado en la tienda | Turno, cliente opcional, reserva opcional, productos, cantidades, total, medio de pago, estado (anulada o no) |
-| Comprobante | Comprobante interno (no SUNAT) | Número correlativo, DNI o RUC, nombre o razón social, total, venta, reserva o evento |
+| Comprobante | Comprobante interno (no SUNAT) | Número correlativo de una secuencia de la empresa, DNI o RUC, nombre o razón social, detalle fijo, total, venta, reserva o evento |
 
 **Cochera, avisos y auditoría**
 

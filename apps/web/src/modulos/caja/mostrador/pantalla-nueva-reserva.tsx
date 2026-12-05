@@ -1,34 +1,22 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import { CalendarX2, CircleCheck, ReceiptText, UserRound, UserRoundPlus } from "lucide-react";
-import {
-  esquemaDocumentoComprobante,
-  esquemaNuevoClienteMostrador,
-  formatearSoles,
-  leerSoles,
-  MEDIOS_CAJA,
-  type ClienteMostrador,
-  type MedioCaja,
-  type Reserva,
-  type Turno,
-} from "@pichangaflow/shared";
+import { CalendarX2, CircleCheck, UserRound, UserRoundPlus } from "lucide-react";
+import { esquemaNuevoClienteMostrador, formatearSoles, type ClienteMostrador, type Reserva, type Turno } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
-import { Segmentado } from "@/components/ui/segmentado";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { hoyEnLima, rangoEnLima } from "@/modulos/complejo/calendario/fechas";
 import { useDisponibilidad } from "@/modulos/reservas/disponibilidad/api";
 import { estadoEnMostrador } from "@/modulos/reservas/disponibilidad/estados";
 import { horaDe, MapaEnVivo, SelectorFecha, siguienteSeleccion, TurnosDeCancha } from "@/modulos/reservas/disponibilidad/seccion-disponibilidad";
+import { CamposCobro, useCobro } from "../cobro";
+import { EmitirComprobante } from "../comprobante/emitir-comprobante";
 import { ExigeTurno } from "../exige-turno";
-import { useCanchasDelComplejo, useClientePorDni, useEmitirComprobante, useRegistrarCliente, useReservarEnMostrador } from "./api";
-
-const MEDIOS = (Object.keys(MEDIOS_CAJA) as MedioCaja[]).map((medio) => ({ valor: medio, nombre: MEDIOS_CAJA[medio] }));
+import { useCanchasDelComplejo, useClientePorDni, useRegistrarCliente, useReservarEnMostrador } from "./api";
 
 // ── 1 · Cliente ─────────────────────────────────────────────────
 
@@ -159,36 +147,19 @@ type CobroProps = { cliente: ClienteMostrador | null; elegidos: Turno[]; nombreC
 
 function Cobro({ cliente, elegidos, nombreCancha, alCobrar }: CobroProps) {
   const reservar = useReservarEnMostrador();
-  // Un id por intento de cobro: si la red falla y se reintenta, no se cobra dos veces.
-  const [id] = useState(() => crypto.randomUUID());
-  const [medio, setMedio] = useState<MedioCaja>("efectivo");
-  const [recibido, setRecibido] = useState("");
-  const [operacion, setOperacion] = useState("");
-  const [error, setError] = useState<string>();
-
   const primero = elegidos[0];
   const ultimo = elegidos.at(-1);
-  const total = elegidos.reduce((suma, turno) => suma + (turno.precio ?? 0), 0);
-  const leido = recibido.trim() === "" ? total : leerSoles(recibido);
-  const vuelto = medio === "efectivo" && leido !== null ? leido - total : null;
+  const cobro = useCobro(elegidos.reduce((suma, turno) => suma + (turno.precio ?? 0), 0));
+  const [error, setError] = useState<string>();
 
   function cobrar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     if (!cliente || !primero) return;
-    if (medio === "efectivo" && (leido === null || leido < total)) return setError(`Lo recibido no alcanza: el total es ${formatearSoles(total)}.`);
+    if (cobro.problema) return setError(cobro.problema);
     setError(undefined);
     reservar.mutate(
-      {
-        id,
-        canchaId: primero.canchaId,
-        inicio: primero.inicio,
-        turnos: elegidos.length,
-        clienteId: cliente.id,
-        medio,
-        recibido: medio === "efectivo" ? leido : null,
-        operacion: medio === "efectivo" ? null : operacion,
-      },
-      { onSuccess: (reserva) => alCobrar(reserva, vuelto) },
+      { id: cobro.id, canchaId: primero.canchaId, inicio: primero.inicio, turnos: elegidos.length, clienteId: cliente.id, ...cobro.pago },
+      { onSuccess: (reserva) => alCobrar(reserva, cobro.vuelto) },
     );
   }
 
@@ -205,27 +176,15 @@ function Cobro({ cliente, elegidos, nombreCancha, alCobrar }: CobroProps) {
         </div>
         <div className="flex items-baseline justify-between gap-3 border-t border-borde pt-2">
           <dt className="font-medium text-texto">Total</dt>
-          <dd className="text-2xl font-semibold text-texto tabular-nums">{formatearSoles(total)}</dd>
+          <dd className="text-2xl font-semibold text-texto tabular-nums">{formatearSoles(cobro.total)}</dd>
         </div>
       </dl>
 
-      <Segmentado etiqueta="Medio de pago" nombre="medio" opciones={MEDIOS} valor={medio} alCambiar={setMedio} />
-      {medio === "efectivo" ? (
-        <div className="space-y-1.5">
-          <Campo etiqueta="Recibido (S/)" inputMode="decimal" autoComplete="off" placeholder={(total / 100).toFixed(2)} value={recibido} onChange={(evento) => setRecibido(evento.target.value)} />
-          {vuelto !== null && vuelto > 0 && (
-            <p className="text-sm font-semibold text-exito" role="status">
-              Vuelto: {formatearSoles(vuelto)}
-            </p>
-          )}
-        </div>
-      ) : (
-        <Campo etiqueta="N.° de operación (opcional)" autoComplete="off" maxLength={30} value={operacion} onChange={(evento) => setOperacion(evento.target.value)} />
-      )}
+      <CamposCobro cobro={cobro} />
 
       {(error ?? reservar.error?.message) && <Aviso tono="error" titulo={error ?? reservar.error?.message ?? ""} />}
       <Boton type="submit" className="w-full" tamano="lg" disabled={!cliente || !primero} cargando={reservar.isPending}>
-        Cobrar {formatearSoles(total)}
+        Cobrar {formatearSoles(cobro.total)}
       </Boton>
     </form>
   );
@@ -234,20 +193,6 @@ function Cobro({ cliente, elegidos, nombreCancha, alCobrar }: CobroProps) {
 // ── Listo: comprobante ──────────────────────────────────────────
 
 function Listo({ reserva, vuelto, dni, alSeguir }: { reserva: Reserva; vuelto: number | null; dni: string; alSeguir: () => void }) {
-  const router = useRouter();
-  const emitir = useEmitirComprobante();
-  const [tipo, setTipo] = useState<"ninguno" | "dni" | "ruc">("ninguno");
-  const [error, setError] = useState<string>();
-
-  function emitirComprobante(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    const formulario = new FormData(evento.currentTarget);
-    const documento = tipo === "ninguno" ? null : esquemaDocumentoComprobante.safeParse({ tipo, numero: formulario.get("numero"), nombre: formulario.get("nombre") });
-    if (documento && !documento.success) return setError(documento.error.issues[0]?.message);
-    setError(undefined);
-    emitir.mutate({ reservaId: reserva.id, documento: documento?.data ?? null }, { onSuccess: ({ numero }) => router.push(`/panel/turno/comprobantes/${numero}`) });
-  }
-
   return (
     <Tarjeta className="mx-auto max-w-xl">
       <CuerpoTarjeta className="space-y-5">
@@ -261,36 +206,7 @@ function Listo({ reserva, vuelto, dni, alSeguir }: { reserva: Reserva; vuelto: n
           </p>
           {vuelto !== null && vuelto > 0 && <p className="text-2xl font-semibold text-exito tabular-nums">Vuelto {formatearSoles(vuelto)}</p>}
         </div>
-
-        <form onSubmit={emitirComprobante} noValidate className="space-y-3 border-t border-borde pt-4">
-          <Segmentado
-            etiqueta="Comprobante interno: ¿con documento?"
-            nombre="documento"
-            valor={tipo}
-            alCambiar={setTipo}
-            opciones={[
-              { valor: "ninguno", nombre: "Sin documento" },
-              { valor: "dni", nombre: "DNI" },
-              { valor: "ruc", nombre: "RUC" },
-            ]}
-          />
-          {tipo !== "ninguno" && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Campo key={tipo} etiqueta={tipo === "dni" ? "DNI" : "RUC"} name="numero" inputMode="numeric" maxLength={tipo === "dni" ? 8 : 11} defaultValue={tipo === "dni" ? dni : ""} />
-              <Campo etiqueta={tipo === "dni" ? "Nombre" : "Razón social"} name="nombre" defaultValue={tipo === "dni" ? (reserva.cliente?.nombre ?? "") : ""} />
-            </div>
-          )}
-          {(error ?? emitir.error?.message) && <Aviso tono="error" titulo={error ?? emitir.error?.message ?? ""} />}
-          <div className="flex flex-wrap gap-2">
-            <Boton type="submit" cargando={emitir.isPending}>
-              <ReceiptText />
-              Emitir comprobante
-            </Boton>
-            <Boton type="button" variante="secundario" onClick={alSeguir}>
-              Nueva reserva
-            </Boton>
-          </div>
-        </form>
+        <EmitirComprobante cobro={{ reservaId: reserva.id }} dni={dni} nombre={reserva.cliente?.nombre ?? ""} textoSeguir="Nueva reserva" alSeguir={alSeguir} />
       </CuerpoTarjeta>
     </Tarjeta>
   );

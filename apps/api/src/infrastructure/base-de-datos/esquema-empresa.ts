@@ -264,3 +264,31 @@ export const movimientoInventario = pgTable("movimiento_inventario", {
   usuarioId: uuid("usuario_id").notNull(),
   creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const venta = pgTable("venta", {
+  id: uuid("id").primaryKey(),
+  turnoId: uuid("turno_id").notNull(),
+  total: integer("total").notNull(),
+  medio: text("medio", { enum: MEDIOS_CAJA }).notNull(),
+  recibido: integer("recibido"),
+  numeroOperacion: text("numero_operacion"),
+  estado: text("estado", { enum: ["cobrada", "anulada"] }).notNull().default("cobrada"),
+  motivoAnulacion: text("motivo_anulacion"),
+  anuladaPor: uuid("anulada_por"),
+  anuladaEn: timestamp("anulada_en", { withTimezone: true }),
+  creadaPor: uuid("creada_por").notNull(),
+  creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Copia del nombre y del precio al vender: el comprobante no cambia si luego cambia el producto. */
+export const ventaLinea = pgTable(
+  "venta_linea",
+  {
+    ventaId: uuid("venta_id").notNull(),
+    productoId: uuid("producto_id").notNull(),
+    nombre: text("nombre").notNull(),
+    cantidad: integer("cantidad").notNull(),
+    precio: integer("precio").notNull(),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.ventaId, tabla.productoId] })],
+);

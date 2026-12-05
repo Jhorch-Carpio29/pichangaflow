@@ -5,9 +5,11 @@ import {
   esquemaMovimientoInventario,
   esquemaProducto,
   esquemaProductos,
+  esquemaVenta,
   type AvisoEnVivo,
   type CategoriaProducto,
   type DatosProducto,
+  type NuevaVenta,
   type NuevoMovimientoInventario,
   type NuevoProducto,
 } from "@pichangaflow/shared";
@@ -94,5 +96,21 @@ export function useMoverInventario(id: string) {
   return useMutation({
     mutationFn: (movimiento: NuevoMovimientoInventario) => pedirApi(`/api/productos/${id}/movimientos`, { metodo: "POST", cuerpo: movimiento, esquema: esquemaProducto }),
     onSuccess: recargar,
+  });
+}
+
+/** El producto activo con ese código (lector, cámara o digitado). */
+export const productoPorCodigo = (codigo: string) => pedirApi(`/api/productos/codigo/${encodeURIComponent(codigo)}`, { esquema: esquemaProducto });
+
+export function useVender() {
+  const recargar = useRecargar();
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (venta: NuevaVenta) => pedirApi("/api/ventas", { metodo: "POST", cuerpo: venta, esquema: esquemaVenta }),
+    // Con éxito o sin stock, el stock mostrado se pone al día; el cobro entra al turno.
+    onSettled: () => {
+      recargar();
+      void cliente.invalidateQueries({ queryKey: ["caja-turno"] });
+    },
   });
 }

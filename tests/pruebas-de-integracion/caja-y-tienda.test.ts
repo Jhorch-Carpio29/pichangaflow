@@ -259,4 +259,73 @@ describe("caja y tienda con PostgreSQL real", () => {
       expect(await tienda(OTRA).cambiarActivo(id, true, ADMIN)).toBe(false);
     });
   });
+
+  describe("ventas de la tienda", () => {
+    const ADMIN = crypto.randomUUID();
+    const VENDE = { usuarioId: crypto.randomUUID(), usuarioNombre: "Vera Venta" };
+    let chicle: string;
+    let ultima: string;
+    const carrito = (lineas: { productoId: string; cantidad: number }[], extra: Partial<{ id: string; usuarioId: string; recibido: number | null }> = {}) => ({
+      id: crypto.randomUUID(),
+      lineas,
+      medio: "efectivo" as const,
+      recibido: null,
+      numeroOperacion: null,
+      usuarioId: VENDE.usuarioId,
+      ...extra,
+    });
+
+    beforeAll(async () => {
+      await caja().abrir({ ...VENDE, inicial: 0 });
+      chicle = (await tienda().crear({ nombre: "Chicle", categoria: "golosinas", codigo: "CHICLE-1", precio: 50, costo: 20, stockMinimo: 0, stockInicial: 10 }, ADMIN)).id;
+      ultima = (await tienda().crear({ nombre: "Última cola", categoria: "bebidas", codigo: "COLA-ULT", precio: 300, costo: 150, stockMinimo: 0, stockInicial: 1 }, ADMIN)).id;
+    });
+
+    it("una venta deja la venta, sus líneas, el stock, el inventario y la caja en una sola transacción", async () => {
+      const pedido = carrito([{ productoId: chicle, cantidad: 3 }], { recibido: 200 });
+      const { venta, nueva } = await tienda().vender(pedido);
+
+      expect(nueva).toBe(true);
+      expect(venta).toMatchObject({ total: 150, recibido: 200, estado: "cobrada", lineas: [{ productoId: chicle, nombre: "Chicle", cantidad: 3, precio: 50 }] });
+      expect((await tienda().buscar(chicle))?.stock).toBe(7);
+      expect((await tienda().movimientos(chicle))[0]).toMatchObject({ tipo: "venta", cantidad: -3, stockDespues: 7 });
+      expect((await caja().turnoAbierto(VENDE.usuarioId))?.movimientos).toMatchObject([{ tipo: "venta", medio: "efectivo", monto: 150 }]);
+      expect(await tienda().ventasDelTurno(venta.turnoId)).toHaveLength(1);
+
+      // El mismo cobro otra vez, y dos veces a la vez: nunca vende de más.
+      expect((await tienda().vender(pedido)).nueva).toBe(false);
+      const otra = carrito([{ productoId: chicle, cantidad: 1 }]);
+      const conexiones2 = [new ConexionesDeEmpresa(cadenaServidor), new ConexionesDeEmpresa(cadenaServidor)];
+      const dobles = await Promise.all(conexiones2.map((conexion) => new TiendaPostgres(conexion.base(baseEmpresa), EMPRESA).vender(otra)));
+      await Promise.all(conexiones2.map((conexion) => conexion.cerrar()));
+      expect(dobles.map(({ nueva: esNueva }) => esNueva).sort()).toEqual([false, true]);
+      expect((await tienda().buscar(chicle))?.stock).toBe(6);
+    });
+
+    it("10 cajas venden la última unidad a la vez: solo una la cobra (SC-003)", async () => {
+      const cajeros = Array.from({ length: 10 }, (_, indice) => ({ usuarioId: crypto.randomUUID(), usuarioNombre: `Caja ${indice}` }));
+      for (const cajero of cajeros) await caja().abrir({ ...cajero, inicial: 0 });
+      const conexionesPropias = cajeros.map(() => new ConexionesDeEmpresa(cadenaServidor));
+
+      const intentos = await Promise.allSettled(
+        cajeros.map((cajero, indice) => new TiendaPostgres((conexionesPropias[indice] as ConexionesDeEmpresa).base(baseEmpresa), EMPRESA).vender(carrito([{ productoId: ultima, cantidad: 1 }], { usuarioId: cajero.usuarioId }))),
+      );
+      await Promise.all(conexionesPropias.map((conexion) => conexion.cerrar()));
+
+      expect(intentos.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+      expect(intentos.filter((intento) => intento.status === "rejected").map((intento) => ((intento as PromiseRejectedResult).reason as { codigo?: string }).codigo)).toEqual(Array(9).fill("sin_stock"));
+      expect((await tienda().buscar(ultima))?.stock).toBe(0);
+    });
+
+    it("sin turno, sin stock, desactivado o pago corto: no queda nada", async () => {
+      await expect(tienda().vender(carrito([{ productoId: chicle, cantidad: 1 }], { usuarioId: crypto.randomUUID() }))).rejects.toMatchObject({ codigo: "sin_turno_caja" });
+      await expect(tienda().vender(carrito([{ productoId: chicle, cantidad: 1 }, { productoId: ultima, cantidad: 1 }]))).rejects.toMatchObject({ codigo: "sin_stock", message: "Última cola se agotó." });
+      await expect(tienda().vender(carrito([{ productoId: chicle, cantidad: 2 }], { recibido: 50 }))).rejects.toMatchObject({ codigo: "datos_invalidos" });
+      await tienda().cambiarActivo(chicle, false, ADMIN);
+      await expect(tienda().vender(carrito([{ productoId: chicle, cantidad: 1 }]))).rejects.toMatchObject({ codigo: "datos_invalidos" });
+
+      expect((await tienda().buscar(chicle))?.stock).toBe(6);
+      expect((await caja().turnoAbierto(VENDE.usuarioId))?.movimientos).toHaveLength(2);
+    });
+  });
 });

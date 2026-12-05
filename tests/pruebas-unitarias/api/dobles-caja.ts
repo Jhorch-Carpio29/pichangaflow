@@ -1,10 +1,10 @@
 import type { PorMedio } from "@pichangaflow/shared";
 import type { ClienteMostradorGuardado, ComprobanteGuardado, MovimientoGuardado, RepositorioCaja, RepositorioMostrador, TurnoGuardado } from "../../../apps/api/src/application/puertos/caja";
 import type { CambioAuditado } from "../../../apps/api/src/application/puertos/complejo";
-import type { MovimientoInventarioGuardado, ProductoGuardado, RepositorioTienda } from "../../../apps/api/src/application/puertos/tienda";
+import type { MovimientoInventarioGuardado, ProductoGuardado, RepositorioTienda, VentaGuardada } from "../../../apps/api/src/application/puertos/tienda";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
-import { SIN_TURNO } from "../../../apps/api/src/domain/caja/caja";
-import { stockTrasMovimiento } from "../../../apps/api/src/domain/tienda/tienda";
+import { calcularVuelto, SIN_TURNO } from "../../../apps/api/src/domain/caja/caja";
+import { mensajeSinStock, stockTrasMovimiento, totalDeLineas } from "../../../apps/api/src/domain/tienda/tienda";
 
 type TurnoEnMemoria = Omit<TurnoGuardado, "sumas" | "movimientos">;
 
@@ -113,8 +113,9 @@ export function mostradorEnMemoria(reloj: { ahora: Date }) {
 }
 
 /** Productos e inventario de una empresa en memoria, con la misma auditoría que la base. */
-export function tiendaEnMemoria(reloj: { ahora: Date }) {
+export function tiendaEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeof cajaEnMemoria> = cajaEnMemoria(reloj)) {
   const datos = {
+    ventas: [] as VentaGuardada[],
     productos: [] as ProductoGuardado[],
     movimientos: [] as { productoId: string; movimiento: MovimientoInventarioGuardado }[],
     auditoria: [] as CambioAuditado[],
@@ -185,6 +186,39 @@ export function tiendaEnMemoria(reloj: { ahora: Date }) {
           .sort((uno, otro) => otro.movimiento.creadoEn.getTime() - uno.movimiento.creadoEn.getTime() || otro.orden - uno.orden)
           .map(({ movimiento }) => movimiento),
       ),
+    vender: async (nueva) => {
+      const yaHecha = datos.ventas.find((venta) => venta.id === nueva.id);
+      if (yaHecha) return { venta: structuredClone(yaHecha), nueva: false };
+
+      // Como en la base: se valida todo antes de tocar nada, y el turno aplica el movimiento entero o nada.
+      return caja.repositorio.enTurnoAbierto(nueva.usuarioId, async ({ turno }, operaciones) => {
+        const lineas = nueva.lineas.map(({ productoId, cantidad }) => {
+          const actual = porId(productoId);
+          if (!actual) throw new ErrorDeNegocio("datos_invalidos", "Un producto del carrito ya no existe. Quítalo e inténtalo de nuevo.");
+          if (!actual.activo) throw new ErrorDeNegocio("datos_invalidos", `${actual.nombre} ya no se vende. Quítalo del carrito.`);
+          if (actual.stock < cantidad) throw new ErrorDeNegocio("sin_stock", mensajeSinStock(actual.nombre, actual.stock));
+          return { actual, linea: { productoId, nombre: actual.nombre, cantidad, precio: actual.precio } };
+        });
+        const total = totalDeLineas(lineas.map(({ linea }) => linea));
+        calcularVuelto(total, nueva.medio, nueva.recibido);
+
+        const venta: VentaGuardada = {
+          id: nueva.id, turnoId: turno.id, total, medio: nueva.medio, recibido: nueva.recibido, numeroOperacion: nueva.numeroOperacion,
+          estado: "cobrada", motivoAnulacion: null, creadaPor: nueva.usuarioId, creadaEn: new Date(reloj.ahora),
+          lineas: lineas.map(({ linea }) => linea).sort((uno, otro) => uno.nombre.localeCompare(otro.nombre)),
+        };
+        for (const { actual, linea } of lineas) {
+          actual.stock -= linea.cantidad;
+          anotar(actual.id, { tipo: "venta", cantidad: -linea.cantidad, stockDespues: actual.stock, motivo: null, usuarioId: nueva.usuarioId });
+        }
+        if (total > 0) await operaciones.agregarMovimiento({ tipo: "venta", medio: nueva.medio, monto: total, motivo: null, numeroOperacion: nueva.numeroOperacion, creadoPor: nueva.usuarioId, ventaId: venta.id });
+        datos.ventas.push(venta);
+        datos.auditoria.push({ usuarioId: nueva.usuarioId, accion: "venta.cobrar", despues: { ventaId: venta.id, turnoId: turno.id, total, medio: nueva.medio } });
+        return { venta: structuredClone(venta), nueva: true };
+      });
+    },
+    venta: async (id) => structuredClone(datos.ventas.find((venta) => venta.id === id) ?? null),
+    ventasDelTurno: async (turnoId) => structuredClone(datos.ventas.filter((venta) => venta.turnoId === turnoId).reverse()),
   };
 
   return { datos, repositorio };

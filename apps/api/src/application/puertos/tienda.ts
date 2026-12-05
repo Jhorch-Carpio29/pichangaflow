@@ -1,4 +1,4 @@
-import type { CategoriaProducto, DatosProducto, TipoMovimientoInventario } from "@pichangaflow/shared";
+import type { CategoriaProducto, DatosProducto, MedioCaja, TipoMovimientoInventario } from "@pichangaflow/shared";
 
 export type ProductoGuardado = DatosProducto & {
   id: string;
@@ -15,6 +15,32 @@ export type MovimientoInventarioGuardado = {
   motivo: string | null;
   usuarioId: string;
   creadoEn: Date;
+};
+
+export type LineaVendida = { productoId: string; nombre: string; cantidad: number; precio: number };
+
+export type VentaGuardada = {
+  id: string;
+  turnoId: string;
+  total: number;
+  medio: MedioCaja;
+  recibido: number | null;
+  numeroOperacion: string | null;
+  estado: "cobrada" | "anulada";
+  motivoAnulacion: string | null;
+  creadaPor: string;
+  creadaEn: Date;
+  lineas: LineaVendida[];
+};
+
+export type NuevaVentaGuardada = {
+  /** Lo genera el navegador: el mismo id nunca vende dos veces. */
+  id: string;
+  lineas: { productoId: string; cantidad: number }[];
+  medio: MedioCaja;
+  recibido: number | null;
+  numeroOperacion: string | null;
+  usuarioId: string;
 };
 
 export type FiltroProductos = { categoria?: CategoriaProducto; buscar?: string; soloActivos?: boolean };
@@ -43,4 +69,15 @@ export interface RepositorioTienda {
   moverStock(id: string, movimiento: { tipo: "entrada" | "ajuste"; cantidad: number; motivo: string }, usuarioId: string): Promise<ProductoGuardado | null>;
   /** Del más reciente al más antiguo. */
   movimientos(id: string): Promise<MovimientoInventarioGuardado[]>;
+  /**
+   * Cobra el carrito en el turno abierto de quien vende, en una sola transacción: la venta con los
+   * precios vigentes, el stock que baja, el movimiento de caja y el de inventario (FR-018).
+   * Bloquea el turno y los productos: dos cajas nunca venden la misma última unidad.
+   * Falla con `sin_turno_caja`, `sin_stock` (con lo que queda) o `datos_invalidos` (producto
+   * desactivado o lo recibido no alcanza). Si la venta ya existe, la devuelve con `nueva: false`.
+   */
+  vender(nueva: NuevaVentaGuardada): Promise<{ venta: VentaGuardada; nueva: boolean }>;
+  venta(id: string): Promise<VentaGuardada | null>;
+  /** De la más reciente a la más antigua. */
+  ventasDelTurno(turnoId: string): Promise<VentaGuardada[]>;
 }

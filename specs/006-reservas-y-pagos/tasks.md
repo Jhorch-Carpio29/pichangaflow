@@ -71,7 +71,7 @@
 - [X] T032 Pruebas end-to-end con axe (reservar sin cuenta, pagar, verificar, mis reservas y en vivo entre dos pestañas) en `tests/pruebas-end-to-end/reservas.spec.ts`
 - [X] T033 [MANUAL] Upstash: crear la base gratuita y cargar `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` como secretos del back, según `infra/README.md`
 - [X] T034 Documentar el paso manual en `infra/README.md` y revisar cada escenario de `specs/006-reservas-y-pagos/quickstart.md`
-- [ ] T035 Publicar y probar en `pichangaflow.online`
+- [X] T035 Publicar y probar en `pichangaflow.online`
 
 ## Dependencies
 

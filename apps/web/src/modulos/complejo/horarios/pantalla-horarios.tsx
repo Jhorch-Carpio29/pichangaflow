@@ -2,6 +2,7 @@
 
 import { Aviso } from "@/components/ui/aviso";
 import { Esqueleto } from "@/components/ui/esqueleto";
+import { TarifasPorDia } from "@/modulos/eventos/tarifas-por-dia";
 import { useCanchas } from "../canchas/api";
 import { useHorario } from "./api";
 import { SeccionHorario } from "./seccion-horario";
@@ -33,6 +34,7 @@ export function PantallaHorarios() {
         <SeccionTarifas canchas={canchas.data.canchas} />
       </div>
       <VistaTurnos canchas={canchas.data.canchas} />
+      <TarifasPorDia />
     </div>
   );
 }

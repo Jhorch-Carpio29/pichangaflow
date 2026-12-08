@@ -1,0 +1,138 @@
+import type { Choque } from "@pichangaflow/shared";
+import type { BloqueoGuardado, DiaEspecial } from "../../../apps/api/src/application/puertos/complejo";
+import type { EventoGuardado, RepositorioEventos } from "../../../apps/api/src/application/puertos/eventos";
+import type { ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
+import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
+import type { canchasEnMemoria, reservasEnMemoria } from "./dobles";
+
+type Fuentes = {
+  canchas: ReturnType<typeof canchasEnMemoria>;
+  reservas: ReturnType<typeof reservasEnMemoria>;
+  calendario: { especiales: DiaEspecial[]; bloqueos: BloqueoGuardado[] };
+  auditoria: { accion: string }[];
+};
+
+/** Eventos de una empresa en memoria, con las mismas reglas que la base: los días aprobados son reservas. */
+export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, calendario, auditoria }: Fuentes) {
+  const eventos: EventoGuardado[] = [];
+  const tarifas = new Map<string, number | null>();
+  const datos = { tarifaComplejo: null as number | null };
+  /** De qué evento es cada reserva que aparta días. */
+  const reservaDeEvento = new Map<string, string>();
+
+  const activa = (reserva: ReservaGuardada) =>
+    reserva.estado === "por_verificar" || reserva.estado === "pagada" || (reserva.estado === "separada" && (reserva.venceEn ?? reloj.ahora) > reloj.ahora);
+  const nombreDe = (canchaId: string | null) => canchas.canchas.find((cancha) => cancha.id === canchaId)?.nombre ?? null;
+  const buscar = (id: string) => eventos.find((evento) => evento.id === id);
+
+  const repositorio: RepositorioEventos = {
+    canchasConTarifa: async () => canchas.canchas.map(({ id, nombre, estado }) => ({ id, nombre, estado, tarifaDia: tarifas.get(id) ?? null })),
+    tarifaComplejo: async () => datos.tarifaComplejo,
+    fijarTarifaCancha: async (id, tarifaDia) => {
+      if (!canchas.canchas.some((cancha) => cancha.id === id)) return false;
+      tarifas.set(id, tarifaDia);
+      auditoria.push({ accion: "cancha.tarifa_dia" });
+      return true;
+    },
+    fijarTarifaComplejo: async (tarifaDia) => {
+      datos.tarifaComplejo = tarifaDia;
+      auditoria.push({ accion: "politica.tarifa_complejo_dia" });
+    },
+    crear: async (nuevo) => {
+      const { aprobacion } = nuevo;
+      if (aprobacion) {
+        const choca = reservas.reservas.some(
+          (otra) => aprobacion.canchaIds.includes(otra.canchaId) && activa(otra) && otra.inicio < aprobacion.fin && otra.fin > aprobacion.inicio,
+        );
+        if (choca) throw new ErrorDeNegocio("turno_ocupado", "Alguien acaba de tomar esos días. Revisa los choques.");
+      }
+      const evento: EventoGuardado = {
+        ...structuredClone(nuevo),
+        id: crypto.randomUUID(),
+        estado: aprobacion ? "aprobado" : "solicitado",
+        canchas: nuevo.canchas.map(({ id, tarifaDia }) => ({ id, tarifaDia, nombre: nombreDe(id) ?? "" })),
+        adelanto: aprobacion?.adelanto ?? null,
+        pagado: 0,
+        motivo: null,
+        venceEn: aprobacion?.venceEn ?? null,
+        aprobadoEn: aprobacion ? new Date(reloj.ahora) : null,
+        creadoEn: new Date(reloj.ahora),
+      };
+      eventos.push(evento);
+      if (aprobacion) {
+        for (const canchaId of aprobacion.canchaIds) {
+          const id = crypto.randomUUID();
+          reservaDeEvento.set(id, evento.id);
+          reservas.reservas.push({
+            id,
+            canchaId,
+            inicio: aprobacion.inicio,
+            fin: aprobacion.fin,
+            turnos: 1,
+            monto: 0,
+            estado: "pagada",
+            venceEn: null,
+            cliente: { usuarioId: null, nombre: nuevo.cliente.nombre, correo: null, celular: null },
+            motivo: null,
+            reprogramada: false,
+            diferenciaPorCobrar: 0,
+            creadaEn: new Date(reloj.ahora),
+            pago: null,
+          });
+        }
+      }
+      auditoria.push({ accion: aprobacion ? "evento.registrar" : "evento.solicitar" });
+      return structuredClone(evento);
+    },
+    buscar: async (id) => structuredClone(buscar(id) ?? null),
+    listar: async (filtro) =>
+      structuredClone(
+        eventos
+          .filter(
+            (evento) =>
+              (!filtro.estado || evento.estado === filtro.estado) &&
+              (!filtro.usuarioId || evento.cliente.usuarioId === filtro.usuarioId) &&
+              (!filtro.hasta || evento.primerDia <= filtro.hasta) &&
+              (!filtro.desde || evento.ultimoDia >= filtro.desde),
+          )
+          .sort((a, b) => (filtro.usuarioId ? b.primerDia.localeCompare(a.primerDia) : a.primerDia.localeCompare(b.primerDia))),
+      ),
+    choques: async ({ canchaIds, inicio, fin, primerDia, ultimoDia, sinEvento }) => {
+      const choques: Choque[] = [];
+      for (const reserva of reservas.reservas) {
+        const eventoId = reservaDeEvento.get(reserva.id);
+        if (!canchaIds.includes(reserva.canchaId) || !activa(reserva) || reserva.inicio >= fin || reserva.fin <= inicio || (sinEvento && eventoId === sinEvento)) continue;
+        choques.push({
+          tipo: eventoId ? "evento" : "reserva",
+          id: eventoId ?? reserva.id,
+          canchaNombre: nombreDe(reserva.canchaId),
+          inicio: reserva.inicio.toISOString(),
+          fin: reserva.fin.toISOString(),
+          detalle: eventoId ? `Evento de ${reserva.cliente.nombre}` : reserva.cliente.nombre,
+        });
+      }
+      for (const dia of calendario.especiales) {
+        if (dia.fecha >= primerDia && dia.fecha <= ultimoDia) {
+          choques.push({ tipo: "cierre", id: dia.fecha, canchaNombre: null, inicio: `${dia.fecha}T05:00:00.000Z`, fin: `${dia.fecha}T05:00:00.000Z`, detalle: dia.motivo ?? "Día cerrado" });
+        }
+      }
+      for (const bloqueo of calendario.bloqueos) {
+        if (bloqueo.inicio < fin && bloqueo.fin > inicio && (bloqueo.canchaId === null || canchaIds.includes(bloqueo.canchaId))) {
+          choques.push({ tipo: "bloqueo", id: bloqueo.id, canchaNombre: nombreDe(bloqueo.canchaId), inicio: bloqueo.inicio.toISOString(), fin: bloqueo.fin.toISOString(), detalle: bloqueo.motivo });
+        }
+      }
+      return choques;
+    },
+    ajustarTotal: async (id, { total, motivo }) => {
+      const evento = buscar(id);
+      if (!evento) return null;
+      if (!["solicitado", "aprobado", "confirmado"].includes(evento.estado)) throw new ErrorDeNegocio("transicion_invalida", "Este evento ya no se puede cambiar.");
+      if (total < evento.pagado) throw new ErrorDeNegocio("accion_no_permitida", "El total no puede ser menor a lo ya pagado.");
+      Object.assign(evento, { total, motivoAjuste: motivo });
+      auditoria.push({ accion: "evento.ajustar_total" });
+      return structuredClone(evento);
+    },
+  };
+
+  return { eventos, tarifas, datos, reservaDeEvento, repositorio };
+}

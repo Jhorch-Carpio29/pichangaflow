@@ -474,4 +474,194 @@ export const MIGRACIONES_EMPRESA: readonly Migracion[] = [
       grant usage on all sequences in schema public to pf_empresa;
     `,
   },
+  {
+    version: 5,
+    nombre: "eventos_y_cochera",
+    sql: `
+      -- Tarifas por día: de cada cancha y del complejo completo. Nula = no se alquila así.
+      alter table cancha add column tarifa_dia integer check (tarifa_dia > 0);
+      alter table politica add column tarifa_complejo_dia integer check (tarifa_complejo_dia > 0);
+
+      create table evento (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        tipo text not null check (tipo in ('campeonato', 'concierto', 'corporativo', 'celebracion', 'otro')),
+        usuario_id uuid,
+        cliente_mostrador_id uuid references cliente_mostrador (id),
+        cliente_nombre text not null,
+        cliente_correo text,
+        contacto_nombre text not null check (length(contacto_nombre) between 2 and 120),
+        contacto_celular text not null check (contacto_celular ~ '^9[0-9]{8}$'),
+        primer_dia date not null,
+        ultimo_dia date not null,
+        complejo_completo boolean not null default false,
+        asistentes integer not null check (asistentes between 1 and 100000),
+        aforo integer check (aforo between 1 and 100000),
+        comentario text,
+        total_calculado integer not null check (total_calculado >= 0),
+        total integer not null check (total >= 0),
+        motivo_ajuste text,
+        adelanto integer check (adelanto >= 0),
+        pagado integer not null default 0 check (pagado >= 0),
+        estado text not null check (estado in ('solicitado', 'aprobado', 'confirmado', 'finalizado', 'rechazado', 'cancelado')),
+        motivo text,
+        vence_en timestamptz,
+        aprobado_por uuid,
+        aprobado_en timestamptz,
+        creado_por uuid not null,
+        creado_en timestamptz not null default now(),
+        check (ultimo_dia >= primer_dia),
+        check (usuario_id is not null or cliente_mostrador_id is not null),
+        check ((tipo = 'concierto') = (aforo is not null)),
+        check (pagado <= total),
+        check (total = total_calculado or motivo_ajuste is not null)
+      );
+      create index evento_estado on evento (estado, vence_en);
+      create index evento_usuario on evento (usuario_id);
+      create index evento_dias on evento (primer_dia, ultimo_dia);
+
+      create table evento_cancha (
+        evento_id uuid not null references evento (id),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        cancha_id uuid not null references cancha (id),
+        tarifa_dia integer not null check (tarifa_dia > 0),
+        primary key (evento_id, cancha_id)
+      );
+
+      -- Los días de un evento aprobado se apartan con reservas de origen "evento": el EXCLUDE de la 006 los protege.
+      alter table reserva add column evento_id uuid references evento (id);
+      alter table reserva drop constraint reserva_con_cliente;
+      alter table reserva add constraint reserva_con_cliente
+        check (usuario_id is not null or cliente_mostrador_id is not null or evento_id is not null);
+      create index reserva_evento on reserva (evento_id);
+
+      create table pago_evento (
+        id uuid primary key,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        evento_id uuid not null references evento (id),
+        turno_id uuid not null references turno_caja (id),
+        medio text not null check (medio in ('efectivo', 'yape', 'plin')),
+        monto integer not null check (monto > 0),
+        recibido integer check (recibido >= 0),
+        numero_operacion text,
+        creado_por uuid not null,
+        creado_en timestamptz not null default now()
+      );
+      create index pago_evento_evento on pago_evento (evento_id);
+
+      -- La devolución puede ser de una reserva o de un evento.
+      alter table devolucion alter column reserva_id drop not null;
+      alter table devolucion add column evento_id uuid references evento (id);
+      alter table devolucion add constraint devolucion_de_algo check ((reserva_id is null) <> (evento_id is null));
+
+      create table tipo_entrada (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        evento_id uuid not null references evento (id),
+        nombre text not null check (length(nombre) between 2 and 40),
+        cantidad integer not null check (cantidad > 0),
+        unique (evento_id, nombre)
+      );
+
+      create table entrada (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        tipo_entrada_id uuid not null references tipo_entrada (id),
+        evento_id uuid not null references evento (id),
+        codigo text not null check (codigo ~ '^[0-9A-HJKMNP-TV-Z]{16}$'),
+        estado text not null default 'valida' check (estado in ('valida', 'usada', 'anulada')),
+        usada_por uuid,
+        usada_en timestamptz,
+        motivo_anulacion text,
+        anulada_por uuid,
+        anulada_en timestamptz,
+        unique (empresa_id, codigo),
+        check ((estado = 'usada') = (usada_en is not null)),
+        check ((estado = 'anulada') = (anulada_en is not null))
+      );
+      create index entrada_evento on entrada (evento_id, estado);
+
+      create table registro_ingreso (
+        id bigint generated always as identity primary key,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        entrada_id uuid references entrada (id),
+        codigo text not null,
+        resultado text not null check (resultado in ('valida', 'no_existe', 'otro_evento', 'otra_fecha', 'usada', 'anulada')),
+        garitero_id uuid not null,
+        creado_en timestamptz not null default now()
+      );
+
+      create table cochera (
+        empresa_id uuid primary key default empresa_de_la_conexion(),
+        espacios integer not null default 0 check (espacios between 0 and 2000),
+        tarifa_hora integer not null default 0 check (tarifa_hora >= 0),
+        horas_gratis integer not null default 0 check (horas_gratis between 0 and 24),
+        activa boolean not null default false
+      );
+
+      create table estadia_cochera (
+        id uuid primary key,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        placa text not null check (placa ~ '^[A-Z0-9]{5,8}$'),
+        tipo text not null check (tipo in ('auto', 'moto', 'otro')),
+        reserva_id uuid references reserva (id),
+        ingreso timestamptz not null default now(),
+        ingreso_por uuid not null,
+        salida timestamptz,
+        salida_por uuid,
+        minutos integer check (minutos >= 0),
+        monto integer check (monto >= 0),
+        medio text check (medio in ('efectivo', 'yape', 'plin')),
+        turno_id uuid references turno_caja (id),
+        check ((salida is null) = (monto is null))
+      );
+      -- Una placa no puede estar dos veces adentro.
+      create unique index estadia_una_abierta on estadia_cochera (empresa_id, placa) where salida is null;
+
+      -- La caja cobra también eventos y cochera.
+      alter table movimiento_caja add column evento_id uuid references evento (id);
+      alter table movimiento_caja add column estadia_id uuid references estadia_cochera (id);
+      alter table movimiento_caja drop constraint movimiento_caja_tipo_check;
+      alter table movimiento_caja drop constraint movimiento_caja_check;
+      alter table movimiento_caja add constraint movimiento_caja_tipo_check
+        check (tipo in ('reserva', 'diferencia', 'venta', 'evento', 'cochera', 'ingreso', 'egreso', 'devolucion', 'anulacion'));
+      alter table movimiento_caja add constraint movimiento_caja_signo
+        check ((tipo in ('ingreso', 'reserva', 'diferencia', 'venta', 'evento', 'cochera')) = (monto > 0));
+
+      alter table comprobante add column pago_evento_id uuid unique references pago_evento (id);
+      alter table comprobante drop constraint comprobante_check;
+      alter table comprobante add constraint comprobante_de_un_cobro
+        check (num_nonnulls(venta_id, reserva_id, pago_evento_id) = 1);
+
+      create trigger pago_evento_solo_insercion
+        before update or delete on pago_evento
+        for each row execute function impedir_cambios_auditoria();
+      create trigger registro_ingreso_solo_insercion
+        before update or delete on registro_ingreso
+        for each row execute function impedir_cambios_auditoria();
+
+      do $$
+      declare
+        tabla text;
+      begin
+        foreach tabla in array array[
+          'evento', 'evento_cancha', 'pago_evento', 'tipo_entrada', 'entrada', 'registro_ingreso', 'cochera', 'estadia_cochera'
+        ]
+        loop
+          execute format('alter table %I enable row level security', tabla);
+          execute format('alter table %I force row level security', tabla);
+          execute format(
+            'create policy aislamiento_empresa on %I using (empresa_id = empresa_de_la_conexion()) with check (empresa_id = empresa_de_la_conexion())',
+            tabla
+          );
+        end loop;
+      end;
+      $$;
+
+      grant select, insert, update, delete on
+        evento, evento_cancha, pago_evento, tipo_entrada, entrada, registro_ingreso, cochera, estadia_cochera
+        to pf_empresa;
+      grant usage on all sequences in schema public to pf_empresa;
+    `,
+  },
 ];

@@ -4,26 +4,26 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Actualizar `.specify/memory/base-de-datos.md`: tarifa por día, pago de evento, código de entrada guardado (no hash), devolución de evento, estadía con turno y los tipos de movimiento `evento` y `cochera`
+- [X] T001 Actualizar `.specify/memory/base-de-datos.md`: tarifa por día, pago de evento, código de entrada guardado (no hash), devolución de evento, estadía con turno y los tipos de movimiento `evento` y `cochera`
 
 ## Phase 2: Base común (bloquea todas las historias)
 
-- [ ] T002 Crear la migración 5 de empresa (cambios a `cancha`, `politica`, `reserva`, `devolucion`, `movimiento_caja` y `comprobante`; `evento`, `evento_cancha`, `pago_evento`, `tipo_entrada`, `entrada`, `registro_ingreso`, `cochera`, `estadia_cochera`; RLS, permisos de `pf_empresa`, índices únicos parciales y triggers de solo inserción) en `db/migrations/tenant/index.ts` y su esquema Drizzle en `apps/api/src/infrastructure/base-de-datos/esquema-empresa.ts`
-- [ ] T003 [P] Crear los esquemas zod compartidos de evento, solicitud, pago, entradas y puerta en `packages/shared/src/eventos/`, y de cochera y estadía en `packages/shared/src/cochera/`; sumar los avisos `eventos`, `aforo` y `cochera` a `esquemaAvisoEnVivo` en `packages/shared/src/reservas/index.ts`
-- [ ] T004 [P] Crear el dominio de eventos (total, adelanto, vencimiento, devolución, transiciones de estado, días válidos, aforo) en `apps/api/src/domain/eventos/` y de cochera (placa normalizada, monto) en `apps/api/src/domain/cochera/`
-- [ ] T005 [P] Pruebas del dominio de eventos y cochera en `tests/pruebas-unitarias/api/reglas-eventos.test.ts`
-- [ ] T006 Crear los puertos `RepositorioEventos` y `RepositorioCochera` en `apps/api/src/application/puertos/eventos.ts` y `cochera.ts` y sumarlos a `apps/api/src/application/dependencias.ts`
-- [ ] T007 Crear los repositorios en `apps/api/src/infrastructure/base-de-datos/repositorio-eventos.ts` y `repositorio-cochera.ts`, conectarlos en `apps/api/src/infrastructure/abrir-dependencias.ts` y sus dobles en `tests/pruebas-unitarias/api/dobles-eventos.ts`
-- [ ] T008 Pruebas de integración de la migración 5 y la RLS de las tablas nuevas en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
+- [X] T002 Crear la migración 5 de empresa (cambios a `cancha`, `politica`, `reserva`, `devolucion`, `movimiento_caja` y `comprobante`; `evento`, `evento_cancha`, `pago_evento`, `tipo_entrada`, `entrada`, `registro_ingreso`, `cochera`, `estadia_cochera`; RLS, permisos de `pf_empresa`, índices únicos parciales y triggers de solo inserción) en `db/migrations/tenant/index.ts` y su esquema Drizzle en `apps/api/src/infrastructure/base-de-datos/esquema-empresa.ts`
+- [X] T003 [P] Crear los esquemas zod compartidos de evento, solicitud, pago, entradas y puerta en `packages/shared/src/eventos/`, y de cochera y estadía en `packages/shared/src/cochera/`; sumar los avisos `eventos`, `aforo` y `cochera` a `esquemaAvisoEnVivo` en `packages/shared/src/reservas/index.ts`
+- [X] T004 [P] Crear el dominio de eventos (total, adelanto, vencimiento, devolución, transiciones de estado, días válidos, aforo) en `apps/api/src/domain/eventos/` y de cochera (placa normalizada, monto) en `apps/api/src/domain/cochera/`
+- [X] T005 [P] Pruebas del dominio de eventos y cochera en `tests/pruebas-unitarias/api/reglas-eventos.test.ts`
+- [X] T006 Crear los puertos `RepositorioEventos` y `RepositorioCochera` en `apps/api/src/application/puertos/eventos.ts` y `cochera.ts` y sumarlos a `apps/api/src/application/dependencias.ts` (`RepositorioCochera` se crea con US6)
+- [X] T007 Crear los repositorios en `apps/api/src/infrastructure/base-de-datos/repositorio-eventos.ts` y `repositorio-cochera.ts`, conectarlos en `apps/api/src/infrastructure/abrir-dependencias.ts` y sus dobles en `tests/pruebas-unitarias/api/dobles-eventos.ts` (`repositorio-cochera.ts` se crea con US6)
+- [X] T008 Pruebas de integración de la migración 5 y la RLS de las tablas nuevas en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
 
 ## Phase 3: User Story 1 - Solicitar o registrar un evento con su total (P1) 🎯 MVP
 
 **Prueba independiente**: cancha 1 a S/ 400 por día, campeonato de 2 días, total S/ 800 y solicitud en el panel; otro registrado desde el panel nace aprobado.
 
-- [ ] T009 [P] [US1] Pruebas de tarifas por día, solicitud (días pasados, espacio sin tarifa, aforo solo en conciertos, total), registro desde el panel (nace aprobado, choques) y ajuste del total con motivo en `tests/pruebas-unitarias/api/eventos.test.ts`
-- [ ] T010 [US1] Crear los casos de uso de tarifas, solicitar, registrar, listar, detalle y ajustar total con auditoría y aviso `eventos` en `apps/api/src/application/casos-de-uso/eventos/solicitudes.ts`
-- [ ] T011 [US1] Crear las rutas de tarifas y eventos (`/api/eventos/tarifas`, `/api/canchas/:id/tarifa-dia`, `/api/eventos/tarifa-complejo`, `POST /api/eventos/solicitudes`, `POST/GET /api/eventos`, `GET /api/eventos/:id`, `PUT /api/eventos/:id/total`) en `apps/api/src/interface/http/rutas/eventos.ts` y registrarlas en `apps/api/src/interface/http/app.ts`
-- [ ] T012 [US1] Sumar la tarifa por día a "Horarios y tarifas" y la del complejo a "Políticas"; crear "Solicitar evento" (con vuelta tras ingresar) en `apps/web/src/modulos/eventos/` y su página `cuenta/eventos/solicitar`; crear "Calendario de eventos" y "Solicitudes" con registro desde el panel en `panel/eventos` y `panel/eventos/solicitudes`
+- [X] T009 [P] [US1] Pruebas de tarifas por día, solicitud (días pasados, espacio sin tarifa, aforo solo en conciertos, total), registro desde el panel (nace aprobado, choques) y ajuste del total con motivo en `tests/pruebas-unitarias/api/eventos.test.ts`
+- [X] T010 [US1] Crear los casos de uso de tarifas, solicitar, registrar, listar, detalle y ajustar total con auditoría y aviso `eventos` en `apps/api/src/application/casos-de-uso/eventos/solicitudes.ts`
+- [X] T011 [US1] Crear las rutas de tarifas y eventos (`/api/publico/eventos/tarifas`, `/api/canchas/:id/tarifa-dia`, `/api/eventos/tarifa-complejo`, `POST /api/eventos/solicitudes`, `POST/GET /api/eventos`, `GET /api/eventos/:id`, `PUT /api/eventos/:id/total`) en `apps/api/src/interface/http/rutas/eventos.ts` y registrarlas en `apps/api/src/interface/http/app.ts`
+- [X] T012 [US1] Sumar la tarifa por día a "Horarios y tarifas" y la del complejo a "Políticas"; crear "Solicitar evento" (con vuelta tras ingresar) en `apps/web/src/modulos/eventos/` y su página `cuenta/eventos/solicitar`; crear "Calendario de eventos" y "Solicitudes" con registro desde el panel en `panel/eventos` y `panel/eventos/solicitudes` (la tarifa del complejo quedó junto a las de las canchas, en "Horarios y tarifas")
 
 ## Phase 4: User Story 2 - Aprobar con choques a la vista y días en morado (P1)
 

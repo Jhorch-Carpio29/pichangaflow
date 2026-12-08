@@ -136,7 +136,7 @@ export const reserva = pgTable("reserva", {
   rango: rangoHorario("rango").notNull(),
   turnos: integer("turnos").notNull(),
   monto: integer("monto").notNull(),
-  estado: text("estado", { enum: ["separada", "por_verificar", "pagada", "vencida", "cancelada"] }).notNull(),
+  estado: text("estado", { enum: ["separada", "por_verificar", "pagada", "vencida", "cancelada", "no_se_presento"] }).notNull(),
   venceEn: timestamp("vence_en", { withTimezone: true }),
   usuarioId: uuid("usuario_id"),
   clienteMostradorId: uuid("cliente_mostrador_id"),
@@ -170,6 +170,11 @@ export const devolucion = pgTable("devolucion", {
   monto: integer("monto").notNull(),
   estado: text("estado", { enum: ["pendiente", "hecha"] }).notNull(),
   motivo: text("motivo"),
+  creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  medio: text("medio", { enum: ["efectivo", "yape", "plin"] }),
+  hechaPor: uuid("hecha_por"),
+  hechaEn: timestamp("hecha_en", { withTimezone: true }),
+  turnoId: uuid("turno_id"),
 });
 
 export const reservaHistorial = pgTable("reserva_historial", {

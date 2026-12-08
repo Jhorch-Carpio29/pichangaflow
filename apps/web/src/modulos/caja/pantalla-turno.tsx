@@ -25,6 +25,7 @@ import { Segmentado } from "@/components/ui/segmentado";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { cn } from "@/lib/cn";
 import { useAbrirTurno, useCerrarTurno, useMovimientosDelTurno, useRegistrarMovimiento, useTurnoActual } from "./api";
+import { DevolucionesPendientes } from "./devoluciones";
 import { fechaYHora, MontoConSigno, textoDiferencia, total } from "./montos";
 
 const MEDIOS = Object.keys(MEDIOS_CAJA) as MedioCaja[];
@@ -311,6 +312,7 @@ export function PantallaTurno() {
           </div>
         </CuerpoTarjeta>
       </Tarjeta>
+      <DevolucionesPendientes efectivo={turno.esperado.efectivo} />
       <UltimosMovimientos />
     </div>
   );

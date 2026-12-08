@@ -20,7 +20,7 @@ import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
 import { AlmacenEnMemoria } from "../../../apps/api/src/infrastructure/archivos/almacen-r2";
 import { CacheEnMemoria } from "../../../apps/api/src/infrastructure/cache/cache-kv";
 import { SalaEnMemoria } from "../../../apps/api/src/infrastructure/en-vivo/sala-empresa";
-import type { RepositorioReservas, ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
+import type { DevolucionGuardada, RepositorioReservas, ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
 import { cajaEnMemoria, mostradorEnMemoria, tiendaEnMemoria } from "./dobles-caja";
 
 const PLAN_ID = "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11";
@@ -49,7 +49,7 @@ type Opciones = { usuarios?: Usuario[]; falloBase?: boolean };
 export function reservasEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeof cajaEnMemoria> = cajaEnMemoria(reloj)) {
   const reservas: ReservaGuardada[] = [];
   const historial: { reservaId: string; de: string | null; a: string; usuarioId: string | null; motivo: string | null }[] = [];
-  const devoluciones: { reservaId: string; monto: number }[] = [];
+  const devoluciones: DevolucionGuardada[] = [];
 
   const activa = (reserva: ReservaGuardada) =>
     reserva.estado === "por_verificar" || reserva.estado === "pagada" || (reserva.estado === "separada" && (reserva.venceEn ?? reloj.ahora) > reloj.ahora);
@@ -142,23 +142,72 @@ export function reservasEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeo
       if (!reserva || !["separada", "por_verificar", "pagada"].includes(reserva.estado)) return null;
       cambiar(reserva, "cancelada", usuarioId, motivo);
       reserva.motivo = motivo;
-      if (devolucion) devoluciones.push({ reservaId: id, monto: devolucion });
+      if (devolucion) {
+        devoluciones.push({
+          id: crypto.randomUUID(),
+          reservaId: id,
+          monto: devolucion,
+          estado: "pendiente",
+          motivo,
+          creadaEn: new Date(reloj.ahora),
+          medio: null,
+          hechaPor: null,
+          hechaEn: null,
+          reserva: { canchaId: reserva.canchaId, inicio: reserva.inicio, fin: reserva.fin, clienteNombre: reserva.cliente.nombre, clienteCelular: reserva.cliente.celular },
+        });
+      }
       return structuredClone(reserva);
     },
-    reprogramar: async (id, { canchaId, inicio, fin, diferencia, usuarioId }) => {
+    reprogramar: async (id, { canchaId, inicio, fin, diferencia, usuarioId, cobro }) => {
+      const mover = () => {
+        const reserva = buscar(id);
+        if (!reserva || reserva.estado !== "pagada" || reserva.reprogramada) return null;
+        if (cruza(canchaId, inicio, fin, id)) throw new ErrorDeNegocio("turno_ocupado", "Alguien acaba de tomar ese horario. Elige otro turno.");
+        Object.assign(reserva, { canchaId, inicio, fin, diferenciaPorCobrar: cobro && diferencia > 0 ? 0 : diferencia, reprogramada: true });
+        historial.push({ reservaId: id, de: "pagada", a: "pagada", usuarioId, motivo: "Reprogramada" });
+        return structuredClone(reserva);
+      };
+      if (!cobro || diferencia <= 0) return mover();
+
+      // Como en la base: la diferencia entra al turno de quien cobra en la misma transacción.
+      return caja.repositorio.enTurnoAbierto(cobro.usuarioId, async ({ turno }, operaciones) => {
+        const movida = mover();
+        if (!movida) return null;
+        await operaciones.agregarMovimiento({ tipo: "diferencia", medio: cobro.medio, monto: diferencia, motivo: null, numeroOperacion: cobro.numeroOperacion, creadoPor: cobro.usuarioId, reservaId: id });
+        await operaciones.auditar({ usuarioId: cobro.usuarioId, accion: "reserva.diferencia", despues: { reservaId: id, turnoId: turno.id, monto: diferencia, medio: cobro.medio } });
+        return movida;
+      });
+    },
+    marcarInasistencia: async (id, usuarioId) => {
       const reserva = buscar(id);
-      if (!reserva || reserva.estado !== "pagada" || reserva.reprogramada) return null;
-      if (cruza(canchaId, inicio, fin, id)) throw new ErrorDeNegocio("turno_ocupado", "Alguien acaba de tomar ese horario. Elige otro turno.");
-      Object.assign(reserva, { canchaId, inicio, fin, diferenciaPorCobrar: diferencia, reprogramada: true });
-      historial.push({ reservaId: id, de: "pagada", a: "pagada", usuarioId, motivo: "Reprogramada" });
+      if (!reserva || reserva.estado !== "pagada") return null;
+      cambiar(reserva, "no_se_presento", usuarioId, "No se presentó");
+      reserva.motivo = "No se presentó";
       return structuredClone(reserva);
+    },
+    devoluciones: async (estado) => structuredClone(devoluciones.filter((devolucion) => !estado || devolucion.estado === estado)),
+    marcarDevolucionHecha: async (id, cobro) => {
+      const devolucion = devoluciones.find((actual) => actual.id === id);
+      if (!devolucion) return null;
+      if (devolucion.estado === "hecha") throw new ErrorDeNegocio("accion_no_permitida", "Esta devolución ya se marcó como hecha.");
+      const marcar = () => Object.assign(devolucion, { estado: "hecha", medio: cobro.medio, hechaPor: cobro.usuarioId, hechaEn: new Date(reloj.ahora) });
+
+      if (cobro.medio !== "efectivo") marcar();
+      else {
+        await caja.repositorio.enTurnoAbierto(cobro.usuarioId, async (_actual, operaciones) => {
+          await operaciones.agregarMovimiento({ tipo: "devolucion", medio: "efectivo", monto: -devolucion.monto, motivo: null, numeroOperacion: null, creadoPor: cobro.usuarioId, devolucionId: id });
+          marcar();
+        });
+      }
+      return structuredClone(devolucion);
     },
     vencerSeparaciones: async () => {
       const vencidas = reservas.filter((reserva) => reserva.estado === "separada" && !activa(reserva));
       for (const reserva of vencidas) cambiar(reserva, "vencida", null);
       return vencidas.map(({ id, inicio }) => ({ id, inicio }));
     },
-    delRango: async (desde, hasta) => structuredClone(reservas.filter((reserva) => activa(reserva) && reserva.inicio < hasta && reserva.fin > desde)),
+    delRango: async (desde, hasta) =>
+      structuredClone(reservas.filter((reserva) => (activa(reserva) || reserva.estado === "no_se_presento") && reserva.inicio < hasta && reserva.fin > desde)),
   };
 
   return { reservas, historial, devoluciones, repositorio };

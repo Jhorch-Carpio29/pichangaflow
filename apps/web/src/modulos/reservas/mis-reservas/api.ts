@@ -7,6 +7,8 @@ import { pedirApi } from "@/lib/api";
 import { useEnVivo } from "@/lib/en-vivo";
 
 const CLAVE = ["mis-reservas"];
+/** Cancelar o reprogramar se hace desde "Mis reservas" o desde la agenda del personal: las dos se ponen al día. */
+const CAMBIAN = [CLAVE, ["agenda"]];
 
 /** Mis reservas, al día cuando el cajero confirma un pago o una separación vence. */
 export function useMisReservas() {
@@ -22,7 +24,7 @@ export function useCancelarReserva() {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => pedirApi(`/api/reservas/${id}/cancelar`, { metodo: "POST", esquema: esquemaCancelacion }),
-    onSettled: () => cliente.invalidateQueries({ queryKey: CLAVE }),
+    onSettled: () => CAMBIAN.forEach((queryKey) => void cliente.invalidateQueries({ queryKey })),
   });
 }
 
@@ -30,6 +32,6 @@ export function useReprogramarReserva() {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: ({ id, ...pedido }: Reprogramacion & { id: string }) => pedirApi(`/api/reservas/${id}/reprogramar`, { metodo: "POST", cuerpo: pedido, esquema: esquemaReserva }),
-    onSettled: () => cliente.invalidateQueries({ queryKey: CLAVE }),
+    onSettled: () => CAMBIAN.forEach((queryKey) => void cliente.invalidateQueries({ queryKey })),
   });
 }

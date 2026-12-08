@@ -80,15 +80,27 @@ describe("cada rol contra cada ruta de reservas y pagos (T031, SC-006)", () => {
     }
   });
 
-  it("cancelar y reprogramar: solo el cliente, y solo lo suyo", async () => {
-    const { estados, id, manana, cancha } = await crearEntorno();
+  it("cancelar y reprogramar: el cliente lo suyo, y el cajero y el admin cualquiera (FR-011)", async () => {
+    const { estados, pedir, cookies, id, manana, cancha } = await crearEntorno();
     const otroTurno = { canchaId: cancha.id, inicio: `${manana}T21:00:00-05:00` };
 
+    // Llegan a la regla (aún no está pagada: no se reprograma) solo quienes pueden cambiarla.
     const reprogramar = await estados(`/api/reservas/${id}/reprogramar`, "POST", otroTurno);
-    expect(reprogramar).toMatchObject({ visitante: 401, beto: 404, cajero: 403, garitero: 403, admin: 403 });
+    expect(reprogramar).toMatchObject({ visitante: 401, beto: 404, garitero: 403, cajero: 409, admin: 409 });
 
-    const cancelar = await estados(`/api/reservas/${id}/cancelar`, "POST");
-    expect(cancelar).toMatchObject({ visitante: 401, beto: 404, cajero: 403, garitero: 403, admin: 403 });
+    expect((await pedir(`/api/reservas/${id}/cancelar`, cookies.visitante, "POST")).status).toBe(401);
+    expect((await pedir(`/api/reservas/${id}/cancelar`, cookies.beto, "POST")).status).toBe(404);
+    expect((await pedir(`/api/reservas/${id}/cancelar`, cookies.garitero, "POST")).status).toBe(403);
+    expect((await pedir(`/api/reservas/${id}/cancelar`, cookies.cajero, "POST")).status).toBe(200);
+  });
+
+  it("la inasistencia y las devoluciones son solo del cajero y del admin", async () => {
+    const { estados, id } = await crearEntorno();
+
+    expect(await estados(`/api/reservas/${id}/inasistencia`, "POST")).toEqual({ visitante: 401, ana: 403, beto: 403, cajero: 409, garitero: 403, admin: 409 });
+    expect(await estados("/api/devoluciones")).toEqual({ visitante: 401, ana: 403, beto: 403, cajero: 200, garitero: 403, admin: 200 });
+    const nadie = "00000000-0000-4000-8000-000000000000";
+    expect(await estados(`/api/devoluciones/${nadie}/hecha`, "POST", { medio: "yape" })).toEqual({ visitante: 401, ana: 403, beto: 403, cajero: 404, garitero: 403, admin: 404 });
   });
 
   it("los pagos por verificar los ven y deciden el cajero y el admin", async () => {

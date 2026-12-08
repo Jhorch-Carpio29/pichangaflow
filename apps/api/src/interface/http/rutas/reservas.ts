@@ -3,6 +3,7 @@ import { esquemaCancelacion, esquemaDatosCaptura, esquemaMisReservas, esquemaNue
 import type { Context } from "hono";
 import { exigirRol, type SesionActual } from "../../../application/casos-de-uso/acceso/sesion";
 import type { ContextoReserva } from "../../../application/casos-de-uso/reservas/comun";
+import { marcarInasistencia } from "../../../application/casos-de-uso/caja/devoluciones";
 import { cancelarReserva, misReservas, reprogramarReserva } from "../../../application/casos-de-uso/reservas/mis-reservas";
 import { obtenerReserva, subirCaptura, verCaptura } from "../../../application/casos-de-uso/reservas/pagar";
 import { separarTurnos } from "../../../application/casos-de-uso/reservas/separar";
@@ -51,7 +52,7 @@ const rutaMias = createRoute({
 const rutaCancelar = createRoute({
   method: "post",
   path: "/api/reservas/{id}/cancelar",
-  summary: "El cliente cancela su reserva; si corresponde, queda una devolución pendiente",
+  summary: "El cliente, el cajero o el admin cancela la reserva; si corresponde, queda una devolución pendiente",
   request: { params: parametroId },
   responses: { 200: { description: "Reserva cancelada", content: { "application/json": { schema: esquemaCancelacion } } } },
 });
@@ -59,10 +60,21 @@ const rutaCancelar = createRoute({
 const rutaReprogramar = createRoute({
   method: "post",
   path: "/api/reservas/{id}/reprogramar",
-  summary: "Mueve una reserva pagada a otros turnos libres, una sola vez",
+  summary: "Mueve una reserva pagada a otros turnos libres, una sola vez; el personal cobra la diferencia en su turno",
   request: { params: parametroId, body: { content: { "application/json": { schema: esquemaReprogramacion } } } },
   responses: { 200: { description: "Reserva reprogramada", content: { "application/json": { schema: esquemaReserva } } } },
 });
+
+const rutaInasistencia = createRoute({
+  method: "post",
+  path: "/api/reservas/{id}/inasistencia",
+  summary: "El cajero o el admin marca que el cliente no llegó (15 minutos después del inicio)",
+  request: { params: parametroId },
+  responses: { 200: { description: "Reserva marcada como no se presentó", content: { "application/json": { schema: esquemaReserva } } } },
+});
+
+/** Quienes cambian una reserva: su cliente, o el cajero y el admin del complejo (FR-011). */
+const CAMBIAN_RESERVAS = ["cliente", "admin_empresa", "cajero"] as const;
 
 export function registrarRutasReservas<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
   for (const ruta of ["/api/reservas", "/api/reservas/*"]) app.use(ruta, exigirSesion<Env>());
@@ -80,13 +92,18 @@ export function registrarRutasReservas<Env extends object>(app: OpenAPIHono<Ento
   });
 
   app.openapi(rutaCancelar, async (c) => {
-    exigirRol(c.get("sesion"), ["cliente"]);
+    exigirRol(c.get("sesion"), CAMBIAN_RESERVAS);
     return c.json(await cancelarReserva(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("deps")), 200);
   });
 
   app.openapi(rutaReprogramar, async (c) => {
-    exigirRol(c.get("sesion"), ["cliente"]);
+    exigirRol(c.get("sesion"), CAMBIAN_RESERVAS);
     return c.json(await reprogramarReserva(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 200);
+  });
+
+  app.openapi(rutaInasistencia, async (c) => {
+    exigirRol(c.get("sesion"), ["admin_empresa", "cajero"]);
+    return c.json(await marcarInasistencia(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("deps")), 200);
   });
 
   app.openapi(rutaReserva, async (c) => c.json(await obtenerReserva(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("deps")), 200));

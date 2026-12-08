@@ -2,6 +2,8 @@
 
 import {
   esquemaDetalleTurno,
+  esquemaDevolucion,
+  esquemaDevoluciones,
   esquemaMovimientoCaja,
   esquemaMovimientosCaja,
   esquemaTurnoActual,
@@ -9,6 +11,7 @@ import {
   esquemaTurnosCaja,
   type AvisoEnVivo,
   type CierreTurno,
+  type DevolucionHecha,
   type NuevoMovimiento,
 } from "@pichangaflow/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,8 +22,9 @@ const TURNO = "caja-turno";
 const MOVIMIENTOS = "caja-movimientos";
 const TURNOS = "caja-turnos";
 const TURNO_DETALLE = "caja-turno-detalle";
+const DEVOLUCIONES = "caja-devoluciones";
 
-const CLAVES_CAJA = [TURNO, MOVIMIENTOS, TURNOS, TURNO_DETALLE] as const;
+const CLAVES_CAJA = [TURNO, MOVIMIENTOS, TURNOS, TURNO_DETALLE, DEVOLUCIONES] as const;
 const esAvisoDeCaja = (aviso: AvisoEnVivo) => aviso.tipo === "caja";
 
 /** Mi turno abierto (o `null`), al día con cada cobro o movimiento. */
@@ -83,5 +87,19 @@ export function useDetalleTurno(id: string | null) {
     queryKey: [TURNO_DETALLE, id],
     queryFn: () => pedirApi(`/api/caja/turnos/${id}`, { esquema: esquemaDetalleTurno }),
     enabled: id !== null,
+  });
+}
+
+/** Devoluciones pendientes: aparecen al instante cuando se cancela una reserva pagada a tiempo (FR-012). */
+export function useDevolucionesPendientes() {
+  useRecargarConAvisos(CLAVES_CAJA, esAvisoDeCaja);
+  return useQuery({ queryKey: [DEVOLUCIONES], queryFn: () => pedirApi("/api/devoluciones?estado=pendiente", { esquema: esquemaDevoluciones }) });
+}
+
+export function useMarcarDevolucionHecha() {
+  const alCambiar = useAlCambiarCaja();
+  return useMutation({
+    mutationFn: ({ id, ...datos }: DevolucionHecha & { id: string }) => pedirApi(`/api/devoluciones/${id}/hecha`, { metodo: "POST", cuerpo: datos, esquema: esquemaDevolucion }),
+    onSettled: alCambiar,
   });
 }

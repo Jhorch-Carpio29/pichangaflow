@@ -8,10 +8,26 @@ const DIA = 24 * HORA;
 const TRANSICIONES: Record<EstadoReserva, readonly EstadoReserva[]> = {
   separada: ["por_verificar", "vencida", "cancelada"],
   por_verificar: ["pagada", "cancelada"],
-  pagada: ["cancelada"],
+  pagada: ["cancelada", "no_se_presento"],
   vencida: [],
   cancelada: [],
+  no_se_presento: [],
 };
+
+/** Minutos desde el inicio de una reserva pagada para poder marcar que el cliente no llegó. */
+export const ESPERA_INASISTENCIA_MIN = 15;
+
+/** Se puede marcar inasistencia si la reserva está pagada y ya pasaron 15 minutos de su inicio. */
+export function puedeMarcarInasistencia(reserva: { estado: EstadoReserva; inicio: Date }, ahora: Date): boolean {
+  return reserva.estado === "pagada" && ahora.getTime() - reserva.inicio.getTime() >= ESPERA_INASISTENCIA_MIN * 60 * 1000;
+}
+
+export function validarInasistencia(reserva: { estado: EstadoReserva; inicio: Date }, ahora: Date): void {
+  if (reserva.estado !== "pagada") throw new ErrorDeNegocio("accion_no_permitida", "Solo se marca la inasistencia de una reserva pagada.");
+  if (!puedeMarcarInasistencia(reserva, ahora)) {
+    throw new ErrorDeNegocio("accion_no_permitida", `Espera ${ESPERA_INASISTENCIA_MIN} minutos desde el inicio del turno para marcar la inasistencia.`);
+  }
+}
 
 export function validarTransicion(actual: EstadoReserva, nuevo: EstadoReserva): void {
   if (!TRANSICIONES[actual].includes(nuevo)) {

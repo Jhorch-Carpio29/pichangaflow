@@ -34,7 +34,7 @@ describe("mis reservas (RF-RES-05)", () => {
 
     expect(esquemaMisReservas.safeParse(lista).success).toBe(true);
     expect(lista.map((reserva) => reserva.id)).toEqual([separada.id, pagada.id]);
-    expect(lista[1]?.acciones).toEqual({ cancelar: true, devolucion: 9000, reprogramar: true, plazoHasta: "2030-01-07T00:00:00.000Z" });
+    expect(lista[1]?.acciones).toEqual({ cancelar: true, devolucion: 9000, reprogramar: true, plazoHasta: "2030-01-07T00:00:00.000Z", inasistencia: false });
     expect(lista[0]?.acciones).toMatchObject({ cancelar: true, devolucion: null, reprogramar: false });
     expect(lista[0]?.cliente).toBeNull();
   });
@@ -53,7 +53,7 @@ describe("cancelar (RF-PAG-07)", () => {
 
     expect(reserva).toMatchObject({ estado: "cancelada", motivo: "Cancelada por el cliente" });
     expect(devolucion).toBe(9000);
-    expect(base.reservasDe(base.empresa).devoluciones).toEqual([{ reservaId: base.pagada.id, monto: 9000 }]);
+    expect(base.reservasDe(base.empresa).devoluciones).toMatchObject([{ reservaId: base.pagada.id, monto: 9000, estado: "pendiente" }]);
     expect(await estadoA(base, "19:00")).toBe("disponible");
   });
 

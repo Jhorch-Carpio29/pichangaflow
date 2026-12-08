@@ -123,6 +123,40 @@ describe("eventos y cochera con PostgreSQL real", () => {
     expect((eventosGuardados as unknown as { n: number }[])[0]?.n).toBe(1);
   });
 
+  it("10 aprobaciones a la vez de solicitudes del mismo espacio y día: solo una aparta (SC-002)", async () => {
+    const solicitudes = await Promise.all(Array.from({ length: 10 }, () => eventos().crear(campeonato("2030-05-04", "2030-05-04", [uno], false))));
+    const aprobacion = { usuarioId: ADMIN, adelanto: 40_000, venceEn: new Date(Date.now() + 3 * 86_400_000), canchaIds: [uno], ...rangoDelEvento("2030-05-04", "2030-05-04") };
+
+    const intentos = await Promise.allSettled(solicitudes.map(({ id }) => eventos().aprobar(id, aprobacion)));
+    expect(intentos.filter((intento) => intento.status === "fulfilled")).toHaveLength(1);
+    const fallas = intentos.filter((intento): intento is PromiseRejectedResult => intento.status === "rejected");
+    expect(new Set(fallas.map(({ reason }) => (reason as { codigo?: string }).codigo))).toEqual(new Set(["turno_ocupado"]));
+
+    const estados = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select estado, count(*)::int as n from evento where primer_dia = '2030-05-04' group by estado order by estado`));
+    expect(estados as unknown as { estado: string; n: number }[]).toEqual([
+      { estado: "aprobado", n: 1 },
+      { estado: "solicitado", n: 9 },
+    ]);
+    // El mapa ve esos días como "evento".
+    const { inicio, fin } = rangoDelEvento("2030-05-04", "2030-05-04");
+    expect((await reservas().activasEntre(inicio, fin)).map(({ estado }) => estado)).toEqual(["evento"]);
+    // Contra una base remota cada aprobación tarda ~2 s: van en fila por cancha.
+  }, 120_000);
+
+  it("aprobar dos veces el mismo evento a la vez aparta una sola vez; rechazar deja el motivo y no se repite", async () => {
+    const pedido = await eventos().crear(campeonato("2030-05-11", "2030-05-11", [dos], false));
+    const aprobacion = { usuarioId: ADMIN, adelanto: 40_000, venceEn: new Date(Date.now() + 3 * 86_400_000), canchaIds: [dos], ...rangoDelEvento("2030-05-11", "2030-05-11") };
+    const intentos = await Promise.allSettled([eventos().aprobar(pedido.id, aprobacion), eventos().aprobar(pedido.id, aprobacion)]);
+    expect(intentos.map((intento) => (intento.status === "fulfilled" ? "ok" : (intento.reason as { codigo?: string }).codigo)).sort()).toEqual(["ok", "transicion_invalida"]);
+    expect(await eventos().aprobar(crypto.randomUUID(), aprobacion)).toBeNull();
+
+    const otro = await eventos().crear(campeonato("2030-05-18", "2030-05-18", [dos], false));
+    expect(await eventos().rechazar(otro.id, { motivo: "Torneo interno", usuarioId: ADMIN })).toMatchObject({ estado: "rechazado", motivo: "Torneo interno" });
+    await expect(eventos().rechazar(otro.id, { motivo: "Otra vez", usuarioId: ADMIN })).rejects.toMatchObject({ codigo: "transicion_invalida" });
+    const acciones = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select accion from auditoria where accion in ('evento.aprobar', 'evento.rechazar') order by id`));
+    expect((acciones as unknown as { accion: string }[]).map(({ accion }) => accion)).toEqual(["evento.aprobar", "evento.aprobar", "evento.rechazar"]);
+  });
+
   it("ajustar el total exige no bajar de lo pagado y queda auditado", async () => {
     const [evento] = await eventos().listar({ estado: "solicitado" });
     const ajustado = await eventos().ajustarTotal(evento?.id as string, { total: 70_000, motivo: "Cliente frecuente", usuarioId: ADMIN });

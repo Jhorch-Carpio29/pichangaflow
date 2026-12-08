@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { ESTADOS_EVENTO, formatearSoles, TIPOS_EVENTO, type EstadoEvento, type Evento } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
@@ -63,8 +64,10 @@ function AjustarTotal({ evento }: { evento: Evento }) {
   );
 }
 
+const formatoHora = new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
+
 /** Choques con reservas, cierres o bloqueos de una solicitud (RF-EVE-05). */
-function Choques({ id }: { id: string }) {
+export function Choques({ id }: { id: string }) {
   const { data } = useDetalleEvento(id);
   if (!data) return null;
   if (data.choques.length === 0) return <p className="text-sm text-exito">Sin choques: los días están libres.</p>;
@@ -75,6 +78,7 @@ function Choques({ id }: { id: string }) {
           <li key={`${choque.tipo}-${choque.id}`}>
             {choque.canchaNombre ? `${choque.canchaNombre}: ` : ""}
             {choque.detalle}
+            {choque.tipo !== "cierre" && <span className="text-texto-suave"> · {formatoHora.format(new Date(choque.inicio))}</span>}
           </li>
         ))}
       </ul>
@@ -82,7 +86,7 @@ function Choques({ id }: { id: string }) {
   );
 }
 
-export function TarjetaEvento({ evento, conChoques = false }: { evento: Evento; conChoques?: boolean }) {
+export function TarjetaEvento({ evento, conChoques = false, conDetalle = true }: { evento: Evento; conChoques?: boolean; conDetalle?: boolean }) {
   const ajustable = evento.estado === "solicitado" || evento.estado === "aprobado" || evento.estado === "confirmado";
   return (
     <li className="space-y-3 rounded-tarjeta border border-borde bg-superficie p-4">
@@ -106,7 +110,14 @@ export function TarjetaEvento({ evento, conChoques = false }: { evento: Evento; 
           <span className="tabular-nums">{formatearSoles(evento.saldo)}</span>
           {evento.motivoAjuste && <> · Ajuste: {evento.motivoAjuste}</>}
         </p>
-        {ajustable && <AjustarTotal evento={evento} />}
+        <div className="flex flex-wrap gap-2">
+          {ajustable && <AjustarTotal evento={evento} />}
+          {conDetalle && (
+            <Boton comoHijo variante={evento.estado === "solicitado" ? "principal" : "secundario"} tamano="sm">
+              <Link href={`/panel/eventos/${evento.id}`}>{evento.estado === "solicitado" ? "Revisar" : "Ver detalle"}</Link>
+            </Boton>
+          )}
+        </div>
       </div>
     </li>
   );

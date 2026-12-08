@@ -64,6 +64,7 @@ export const ESTADOS_TURNO = {
   disponible: "Libre",
   en_proceso: "En proceso",
   reservado: "Reservado",
+  evento: "Evento",
   sin_precio: "Sin precio",
   bloqueado: "Bloqueado",
   mantenimiento: "En mantenimiento",

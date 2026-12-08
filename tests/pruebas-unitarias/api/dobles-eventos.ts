@@ -1,8 +1,9 @@
 import type { Choque } from "@pichangaflow/shared";
 import type { BloqueoGuardado, DiaEspecial } from "../../../apps/api/src/application/puertos/complejo";
-import type { EventoGuardado, RepositorioEventos } from "../../../apps/api/src/application/puertos/eventos";
+import type { Aprobacion, EventoGuardado, RepositorioEventos } from "../../../apps/api/src/application/puertos/eventos";
 import type { ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
+import { validarTransicionEvento } from "../../../apps/api/src/domain/eventos/eventos";
 import type { canchasEnMemoria, reservasEnMemoria } from "./dobles";
 
 type Fuentes = {
@@ -25,6 +26,36 @@ export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, ca
   const nombreDe = (canchaId: string | null) => canchas.canchas.find((cancha) => cancha.id === canchaId)?.nombre ?? null;
   const buscar = (id: string) => eventos.find((evento) => evento.id === id);
 
+  /** Los días aprobados son reservas pagadas de monto cero, una por cancha (como en la base). */
+  const exigirLibres = (aprobacion: Aprobacion) => {
+    const choca = reservas.reservas.some((otra) => aprobacion.canchaIds.includes(otra.canchaId) && activa(otra) && otra.inicio < aprobacion.fin && otra.fin > aprobacion.inicio);
+    if (choca) throw new ErrorDeNegocio("turno_ocupado", "Alguien acaba de tomar esos días. Revisa los choques.");
+  };
+  const apartar = (evento: EventoGuardado, aprobacion: Aprobacion) => {
+    for (const canchaId of aprobacion.canchaIds) {
+      const id = crypto.randomUUID();
+      reservaDeEvento.set(id, evento.id);
+      reservas.reservas.push({
+        id,
+        canchaId,
+        inicio: aprobacion.inicio,
+        fin: aprobacion.fin,
+        turnos: 1,
+        monto: 0,
+        estado: "pagada",
+        venceEn: null,
+        cliente: { usuarioId: null, nombre: evento.cliente.nombre, correo: null, celular: null },
+        motivo: null,
+        reprogramada: false,
+        diferenciaPorCobrar: 0,
+        creadaEn: new Date(reloj.ahora),
+        pago: null,
+        // El doble de reservas lo usa para mostrar el turno como "evento".
+        ...({ eventoId: evento.id } as object),
+      });
+    }
+  };
+
   const repositorio: RepositorioEventos = {
     canchasConTarifa: async () => canchas.canchas.map(({ id, nombre, estado }) => ({ id, nombre, estado, tarifaDia: tarifas.get(id) ?? null })),
     tarifaComplejo: async () => datos.tarifaComplejo,
@@ -40,12 +71,7 @@ export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, ca
     },
     crear: async (nuevo) => {
       const { aprobacion } = nuevo;
-      if (aprobacion) {
-        const choca = reservas.reservas.some(
-          (otra) => aprobacion.canchaIds.includes(otra.canchaId) && activa(otra) && otra.inicio < aprobacion.fin && otra.fin > aprobacion.inicio,
-        );
-        if (choca) throw new ErrorDeNegocio("turno_ocupado", "Alguien acaba de tomar esos días. Revisa los choques.");
-      }
+      if (aprobacion) exigirLibres(aprobacion);
       const evento: EventoGuardado = {
         ...structuredClone(nuevo),
         id: crypto.randomUUID(),
@@ -59,29 +85,26 @@ export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, ca
         creadoEn: new Date(reloj.ahora),
       };
       eventos.push(evento);
-      if (aprobacion) {
-        for (const canchaId of aprobacion.canchaIds) {
-          const id = crypto.randomUUID();
-          reservaDeEvento.set(id, evento.id);
-          reservas.reservas.push({
-            id,
-            canchaId,
-            inicio: aprobacion.inicio,
-            fin: aprobacion.fin,
-            turnos: 1,
-            monto: 0,
-            estado: "pagada",
-            venceEn: null,
-            cliente: { usuarioId: null, nombre: nuevo.cliente.nombre, correo: null, celular: null },
-            motivo: null,
-            reprogramada: false,
-            diferenciaPorCobrar: 0,
-            creadaEn: new Date(reloj.ahora),
-            pago: null,
-          });
-        }
-      }
+      if (aprobacion) apartar(evento, aprobacion);
       auditoria.push({ accion: aprobacion ? "evento.registrar" : "evento.solicitar" });
+      return structuredClone(evento);
+    },
+    aprobar: async (id, aprobacion) => {
+      const evento = buscar(id);
+      if (!evento) return null;
+      validarTransicionEvento(evento.estado, "aprobado");
+      exigirLibres(aprobacion);
+      Object.assign(evento, { estado: "aprobado", adelanto: aprobacion.adelanto, venceEn: aprobacion.venceEn, aprobadoEn: new Date(reloj.ahora) });
+      apartar(evento, aprobacion);
+      auditoria.push({ accion: "evento.aprobar" });
+      return structuredClone(evento);
+    },
+    rechazar: async (id, { motivo }) => {
+      const evento = buscar(id);
+      if (!evento) return null;
+      validarTransicionEvento(evento.estado, "rechazado");
+      Object.assign(evento, { estado: "rechazado", motivo });
+      auditoria.push({ accion: "evento.rechazar" });
       return structuredClone(evento);
     },
     buscar: async (id) => structuredClone(buscar(id) ?? null),

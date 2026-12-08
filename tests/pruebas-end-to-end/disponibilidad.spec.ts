@@ -97,6 +97,17 @@ test.describe("Disponibilidad sin cuenta", () => {
     await sinErroresDeAccesibilidad(page);
   });
 
+  test("los días de un evento se ven morados y no se pueden separar, sin errores de accesibilidad", async ({ page }) => {
+    await comoVisitante(page, [dia("evento", { turnos: [turno(UNO, "18:00", "evento"), turno(UNO, "19:00", "evento"), turno(DOS, "18:00", "evento")] })]);
+    await page.goto(COMPLEJO);
+
+    const disponibilidad = page.locator("section").filter({ has: page.getByRole("heading", { name: "Disponibilidad" }) });
+    await expect(disponibilidad.locator('li[title="Evento"]').first()).toBeVisible();
+    await expect(page.getByRole("img", { name: "Cancha 1, Evento a las 18:00" })).toBeVisible();
+    await expect(disponibilidad.getByRole("button", { name: /18:00/ })).toHaveCount(0);
+    await sinErroresDeAccesibilidad(page);
+  });
+
   test("un aviso en vivo actualiza el turno sin recargar la página", async ({ page }) => {
     const sala = await comoVisitante(page, [dia("disponible"), dia("en_proceso")]);
     await page.goto(COMPLEJO);

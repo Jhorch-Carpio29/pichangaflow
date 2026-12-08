@@ -71,6 +71,13 @@ export interface RepositorioEventos {
   listar(filtro: FiltroEventos): Promise<EventoGuardado[]>;
   /** Reservas activas, otros eventos, días cerrados y bloqueos que impiden apartar esos días. */
   choques(datos: { canchaIds: string[]; inicio: Date; fin: Date; primerDia: string; ultimoDia: string; sinEvento?: string }): Promise<Choque[]>;
+  /**
+   * Aprueba una solicitud y aparta sus días en la misma transacción (RF-EVE-06). `null` si no existe;
+   * `transicion_invalida` si ya no está solicitado; `turno_ocupado` si otro tomó esos días antes.
+   */
+  aprobar(id: string, aprobacion: Aprobacion): Promise<EventoGuardado | null>;
+  /** `null` si no existe; `transicion_invalida` si ya no está solicitado. */
+  rechazar(id: string, datos: { motivo: string; usuarioId: string }): Promise<EventoGuardado | null>;
   /** `null` si no existe. Falla con `transicion_invalida` si el evento ya terminó. */
   ajustarTotal(id: string, datos: { total: number; motivo: string; usuarioId: string }): Promise<EventoGuardado | null>;
 }

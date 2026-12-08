@@ -56,6 +56,41 @@ test.describe("Eventos", () => {
     expect(enviado).toMatchObject({ tipo: "campeonato", primerDia: "2031-02-10", ultimoDia: "2031-02-11", canchas: [UNO.id, DOS.id], asistentes: 80 });
   });
 
+  test("el detalle no deja aprobar con choques; sin ellos aprueba, y rechazar pide motivo", async ({ page }) => {
+    await preparar(page, "admin_empresa");
+    const estado = { choques: [{ tipo: "reserva", id: "r1", canchaNombre: "Cancha Uno", inicio: "2031-02-10T23:00:00.000Z", fin: "2031-02-11T00:00:00.000Z", detalle: "Luis · Pagada" }] as object[], evento: { ...EVENTO } as Record<string, unknown> };
+    const acciones: string[] = [];
+    await page.route(`**/api/eventos/${EVENTO.id}`, (ruta) => ruta.fulfill({ json: { evento: estado.evento, pagos: [], choques: estado.choques } }));
+    await page.route(`**/api/eventos/${EVENTO.id}/aprobar`, (ruta) => {
+      acciones.push("aprobar");
+      estado.evento = { ...EVENTO, estado: "aprobado", adelanto: 90_000, venceEn: "2031-01-23T15:00:00.000Z" };
+      return ruta.fulfill({ json: estado.evento });
+    });
+    await page.route(`**/api/eventos/${EVENTO.id}/rechazar`, (ruta) => {
+      acciones.push(`rechazar:${ruta.request().postDataJSON().motivo}`);
+      return ruta.fulfill({ status: 409, json: { codigo: "transicion_invalida", mensaje: "Este evento ya no se puede cambiar así." } });
+    });
+
+    await page.goto(`${COMPLEJO}/panel/eventos/${EVENTO.id}`);
+    await expect(page.getByText("Cancha Uno: Luis · Pagada")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Aprobar evento" })).toBeDisabled();
+    await sinErroresDeAccesibilidad(page);
+
+    await page.getByRole("button", { name: "Rechazar" }).click();
+    await page.getByRole("dialog").getByLabel("Motivo").fill("Hay torneo");
+    await page.getByRole("dialog").getByRole("button", { name: "Rechazar solicitud" }).click();
+    await expect(page.getByRole("dialog").getByText("Este evento ya no se puede cambiar así.")).toBeVisible();
+    await page.keyboard.press("Escape");
+
+    // El cliente de la reserva la canceló: la lista se actualiza y ya se puede aprobar.
+    estado.choques = [];
+    await page.reload();
+    await expect(page.getByText("Sin choques: los días están libres.")).toBeVisible();
+    await page.getByRole("button", { name: "Aprobar evento" }).click();
+    await expect(page.getByText("Adelanto de S/ 900.00")).toBeVisible();
+    expect(acciones).toEqual(["rechazar:Hay torneo", "aprobar"]);
+  });
+
   test("el admin ve la solicitud con sus choques y registra un evento que nace aprobado", async ({ page }) => {
     await preparar(page, "admin_empresa");
     const registrados: Record<string, unknown>[] = [];

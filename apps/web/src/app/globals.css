@@ -36,6 +36,8 @@
   --error-suave: #fdebe9;
   --info: #1b5da6;
   --info-suave: #e6effa;
+  --evento: #6b21a8;
+  --evento-suave: #f3e8ff;
 }
 
 @theme inline {
@@ -67,6 +69,8 @@
   --color-error-suave: var(--error-suave);
   --color-info: var(--info);
   --color-info-suave: var(--info-suave);
+  --color-evento: var(--evento);
+  --color-evento-suave: var(--evento-suave);
 
   --font-sans: var(--fuente-texto);
   --font-titulo: var(--fuente-titulo);

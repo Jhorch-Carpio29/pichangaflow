@@ -539,6 +539,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     mostradorDe: (empresa) => mostradorDe(empresa).repositorio,
     tiendaDe: (empresa) => tiendaDe(empresa).repositorio,
     eventosDe: (empresa) => eventosDe(empresa).repositorio,
+    entradasDe: (empresa) => eventosDe(empresa).repositorioEntradas,
     leerJunto: (_empresa, trabajo) => trabajo(),
     candado: {
       tomar: async (clave, duenio) => {

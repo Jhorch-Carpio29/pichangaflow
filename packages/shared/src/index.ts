@@ -8,3 +8,5 @@ export * from "./reservas";
 export * from "./salud";
 export * from "./subdominio";
 export * from "./tienda";
+export * from "./cochera";
+export * from "./eventos";

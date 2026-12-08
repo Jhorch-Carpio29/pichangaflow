@@ -1,0 +1,148 @@
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { NuevoEventoGuardado } from "../../apps/api/src/application/puertos/eventos";
+import { rangoDelEvento } from "../../apps/api/src/domain/eventos/eventos";
+import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/src/infrastructure/base-de-datos/conexion";
+import { ConexionesDeEmpresa, enEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/conexion-empresa";
+import { migrarBaseControl, migrarBaseEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
+import { CanchasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-canchas";
+import { EventosPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-eventos";
+import { ReservasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-reservas";
+
+const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
+const sufijo = Date.now().toString(36);
+const baseControl = `pf_prueba_ctl_eventos_${sufijo}`;
+const baseEmpresa = `pf_prueba_eventos_${sufijo}`;
+
+const EMPRESA = crypto.randomUUID();
+const OTRA = crypto.randomUUID();
+const ADMIN = crypto.randomUUID();
+const CLIENTE = crypto.randomUUID();
+
+describe("eventos y cochera con PostgreSQL real", () => {
+  let servidor: ConexionSql;
+  let control: ConexionSql;
+  let empresa: ConexionSql;
+  let conexiones: ConexionesDeEmpresa;
+  const eventos = () => new EventosPostgres(conexiones.base(baseEmpresa), EMPRESA);
+  const reservas = () => new ReservasPostgres(conexiones.base(baseEmpresa), EMPRESA);
+  const enLaEmpresa = <R>(empresaId: string, trabajo: Parameters<typeof enEmpresa<R>>[2]) => enEmpresa(conexiones.base(baseEmpresa), empresaId, trabajo);
+  let uno: string;
+  let dos: string;
+
+  /** Un campeonato de dos días; con `aprobar`, nace aprobado y aparta sus días. */
+  const campeonato = (primerDia: string, ultimoDia: string, canchaIds: string[], aprobar: boolean): NuevoEventoGuardado => ({
+    tipo: "campeonato",
+    cliente: { usuarioId: CLIENTE, clienteMostradorId: null, nombre: "Ana Torres", correo: "ana@ejemplo.pe" },
+    contacto: { nombre: "Ana Torres", celular: "987111222" },
+    primerDia,
+    ultimoDia,
+    complejoCompleto: false,
+    canchas: canchaIds.map((id) => ({ id, tarifaDia: 40_000 })),
+    asistentes: 80,
+    aforo: null,
+    comentario: null,
+    totalCalculado: 80_000,
+    total: 80_000,
+    motivoAjuste: null,
+    creadoPor: ADMIN,
+    aprobacion: aprobar ? { usuarioId: ADMIN, adelanto: 40_000, venceEn: new Date(Date.now() + 3 * 86_400_000), canchaIds, ...rangoDelEvento(primerDia, ultimoDia) } : undefined,
+  });
+
+  beforeAll(async () => {
+    if (!cadenaServidor) throw new Error("Define TEST_DATABASE_URL para correr las pruebas de integración.");
+
+    servidor = abrirConexion(cadenaServidor);
+    await servidor.unsafe(`create database "${baseControl}"`);
+    await servidor.unsafe(`create database "${baseEmpresa}"`);
+
+    control = abrirConexion(cadenaParaBase(cadenaServidor, baseControl));
+    empresa = abrirConexion(cadenaParaBase(cadenaServidor, baseEmpresa));
+    await migrarBaseControl(control);
+    await control`
+      insert into empresa (id, nombre, ruc, subdominio, estado, plan_id, nombre_base)
+      select ${EMPRESA}, 'Eventos Prueba', '20999999994', ${`eventos-${sufijo}`}, 'activa', id, ${baseEmpresa} from plan limit 1
+    `;
+    await migrarBaseEmpresa(empresa, control, EMPRESA);
+    conexiones = new ConexionesDeEmpresa(cadenaServidor);
+    const canchas = new CanchasPostgres(conexiones.base(baseEmpresa), EMPRESA);
+    uno = (await canchas.crear({ nombre: "Uno", deporte: "futbol", superficie: "grass_sintetico", techada: false, capacidad: 14 }, { x: 20, y: 20, giro: 0 })).id;
+    dos = (await canchas.crear({ nombre: "Dos", deporte: "futbol", superficie: "grass_sintetico", techada: false, capacidad: 14 }, { x: 60, y: 20, giro: 0 })).id;
+  });
+
+  afterAll(async () => {
+    await conexiones?.cerrar();
+    await Promise.all([control?.end({ timeout: 5 }), empresa?.end({ timeout: 5 })]);
+    for (const base of [baseEmpresa, baseControl]) await servidor?.unsafe(`drop database if exists "${base}" with (force)`);
+    await servidor?.end({ timeout: 5 });
+  });
+
+  it("las tarifas por día se guardan con auditoría", async () => {
+    expect(await eventos().fijarTarifaCancha(uno, 40_000, ADMIN)).toBe(true);
+    expect(await eventos().fijarTarifaCancha(crypto.randomUUID(), 40_000, ADMIN)).toBe(false);
+    await eventos().fijarTarifaComplejo(100_000, ADMIN);
+
+    expect((await eventos().canchasConTarifa()).map(({ nombre, tarifaDia }) => [nombre, tarifaDia])).toEqual([["Dos", null], ["Uno", 40_000]]);
+    expect(await eventos().tarifaComplejo()).toBe(100_000);
+    const acciones = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select accion from auditoria where accion like '%tarifa%' order by id`));
+    expect((acciones as unknown as { accion: string }[]).map(({ accion }) => accion)).toEqual(["cancha.tarifa_dia", "politica.tarifa_complejo_dia"]);
+  });
+
+  it("una solicitud no aparta días; un evento registrado sí, con una reserva por cancha", async () => {
+    const solicitado = await eventos().crear(campeonato("2030-03-09", "2030-03-10", [uno], false));
+    expect(solicitado).toMatchObject({ estado: "solicitado", adelanto: null, canchas: [{ nombre: "Uno", tarifaDia: 40_000 }] });
+
+    const registrado = await eventos().crear(campeonato("2030-03-16", "2030-03-17", [uno, dos], true));
+    expect(registrado).toMatchObject({ estado: "aprobado", adelanto: 40_000 });
+    const apartadas = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select count(*)::int as n from reserva where evento_id = ${registrado.id} and origen = 'evento' and estado = 'pagada'`));
+    expect((apartadas as unknown as { n: number }[])[0]?.n).toBe(2);
+
+    // Los días apartados ya no se pueden separar.
+    const { inicio } = rangoDelEvento("2030-03-16", "2030-03-16");
+    await expect(
+      reservas().separar({ canchaId: uno, inicio: new Date(inicio.getTime() + 19 * 3_600_000), fin: new Date(inicio.getTime() + 20 * 3_600_000), turnos: 1, monto: 9_000, venceEn: new Date(Date.now() + 300_000), cliente: { usuarioId: CLIENTE, nombre: "Beto", correo: "beto@ejemplo.pe", celular: null } }),
+    ).rejects.toMatchObject({ codigo: "turno_ocupado" });
+  });
+
+  it("los choques muestran reservas, eventos, días cerrados y bloqueos", async () => {
+    const { inicio, fin } = rangoDelEvento("2030-03-16", "2030-03-17");
+    await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`insert into dia_especial (fecha, tipo, motivo) values ('2030-03-17', 'cierre_propio', 'Mantenimiento general')`));
+    const choques = await eventos().choques({ canchaIds: [uno], inicio, fin, primerDia: "2030-03-16", ultimoDia: "2030-03-17" });
+    expect(choques.map(({ tipo, detalle }) => [tipo, detalle])).toEqual([
+      ["evento", "Evento de Ana Torres"],
+      ["cierre", "Mantenimiento general"],
+    ]);
+  });
+
+  it("10 registros a la vez de los mismos días: solo uno aparta (SC-002)", async () => {
+    const intentos = await Promise.allSettled(Array.from({ length: 10 }, () => eventos().crear(campeonato("2030-04-06", "2030-04-06", [uno, dos], true))));
+    expect(intentos.filter((intento) => intento.status === "fulfilled")).toHaveLength(1);
+    const fallas = intentos.filter((intento): intento is PromiseRejectedResult => intento.status === "rejected");
+    expect(new Set(fallas.map(({ reason }) => (reason as { codigo?: string }).codigo))).toEqual(new Set(["turno_ocupado"]));
+    const eventosGuardados = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select count(*)::int as n from evento where primer_dia = '2030-04-06'`));
+    expect((eventosGuardados as unknown as { n: number }[])[0]?.n).toBe(1);
+  });
+
+  it("ajustar el total exige no bajar de lo pagado y queda auditado", async () => {
+    const [evento] = await eventos().listar({ estado: "solicitado" });
+    const ajustado = await eventos().ajustarTotal(evento?.id as string, { total: 70_000, motivo: "Cliente frecuente", usuarioId: ADMIN });
+    expect(ajustado).toMatchObject({ total: 70_000, totalCalculado: 80_000, motivoAjuste: "Cliente frecuente" });
+    expect(await eventos().ajustarTotal(crypto.randomUUID(), { total: 1, motivo: "Nada", usuarioId: ADMIN })).toBeNull();
+  });
+
+  it("la RLS esconde los eventos, entradas y cochera de otra empresa", async () => {
+    const tablas = ["evento", "evento_cancha", "pago_evento", "tipo_entrada", "entrada", "registro_ingreso", "cochera", "estadia_cochera"];
+    for (const tabla of tablas) {
+      const filas = await enLaEmpresa(OTRA, (tx) => tx.execute(sql`select count(*)::int as n from ${sql.identifier(tabla)}`));
+      expect([tabla, (filas as unknown as { n: number }[])[0]?.n]).toEqual([tabla, 0]);
+    }
+    expect((await eventos().listar({})).length).toBeGreaterThan(0);
+  });
+
+  it("la caja acepta los cobros de eventos y cochera, con su signo", async () => {
+    const turno = crypto.randomUUID();
+    await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`insert into turno_caja (id, usuario_id, usuario_nombre, inicial) values (${turno}, ${ADMIN}, 'Admin', 0)`));
+    await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`insert into movimiento_caja (turno_id, tipo, medio, monto, creado_por) values (${turno}, 'evento', 'yape', 40000, ${ADMIN}), (${turno}, 'cochera', 'efectivo', 900, ${ADMIN})`));
+    await expect(enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`insert into movimiento_caja (turno_id, tipo, medio, monto, creado_por) values (${turno}, 'cochera', 'efectivo', -900, ${ADMIN})`))).rejects.toThrow();
+  });
+});

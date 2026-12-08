@@ -1,0 +1,165 @@
+import { z } from "zod";
+import { esquemaCobro, esquemaMontoPositivo, esquemaMotivo } from "../caja";
+
+// ── Tipos y estados ───────────────────────────────────────────
+
+export const TIPOS_EVENTO = {
+  campeonato: "Campeonato",
+  concierto: "Concierto",
+  corporativo: "Evento corporativo",
+  celebracion: "Celebración",
+  otro: "Otro",
+} as const;
+export type TipoEvento = keyof typeof TIPOS_EVENTO;
+const esquemaTipoEvento = z.enum(Object.keys(TIPOS_EVENTO) as [TipoEvento, ...TipoEvento[]], "Elige el tipo de evento.");
+
+export const ESTADOS_EVENTO = {
+  solicitado: "Solicitado",
+  aprobado: "Aprobado",
+  confirmado: "Confirmado",
+  finalizado: "Finalizado",
+  rechazado: "Rechazado",
+  cancelado: "Cancelado",
+} as const;
+export type EstadoEvento = keyof typeof ESTADOS_EVENTO;
+export const esquemaEstadoEvento = z.enum(Object.keys(ESTADOS_EVENTO) as [EstadoEvento, ...EstadoEvento[]]);
+
+/** Un evento dura como máximo 30 días seguidos. */
+export const MAXIMO_DIAS_EVENTO = 30;
+
+// ── Tarifas por día ───────────────────────────────────────────
+
+export const esquemaTarifaDia = z.object({ tarifaDia: esquemaMontoPositivo("Escribe una tarifa mayor a cero.").nullable() });
+
+export const esquemaTarifasEventos = z.object({
+  canchas: z.array(z.object({ id: z.uuid(), nombre: z.string(), tarifaDia: z.number().int().nullable() })),
+  /** Tarifa por día del complejo completo; nula si no se alquila entero. */
+  complejo: z.number().int().nullable(),
+});
+
+// ── Solicitud y registro ──────────────────────────────────────
+
+const esquemaDia = z.iso.date("Elige la fecha.");
+const esquemaCelular = z.string().trim().regex(/^9[0-9]{8}$/, "El celular tiene 9 dígitos y empieza en 9.");
+
+const camposEvento = {
+  tipo: esquemaTipoEvento,
+  primerDia: esquemaDia,
+  ultimoDia: esquemaDia,
+  /** Las canchas elegidas o todo el complejo. */
+  canchas: z.union([z.array(z.uuid()).min(1, "Elige al menos una cancha.").max(30), z.literal("complejo")], "Elige las canchas o el complejo completo."),
+  asistentes: z.number("Escribe cuántas personas asistirán.").int("Escribe un número entero.").min(1, "Escribe cuántas personas asistirán.").max(100_000, "Son demasiadas personas."),
+  aforo: z.number().int("Escribe un número entero.").min(1, "Escribe el aforo.").max(100_000, "El aforo es muy alto.").nullable().optional(),
+  contacto: z.object({ nombre: z.string().trim().min(2, "Escribe el nombre de contacto.").max(120, "El nombre es muy largo."), celular: esquemaCelular }),
+  comentario: z
+    .string()
+    .trim()
+    .max(500, "Usa como máximo 500 caracteres.")
+    .transform((texto) => texto || null)
+    .nullable()
+    .optional(),
+};
+
+type CamposEvento = { tipo: TipoEvento; primerDia: string; ultimoDia: string; aforo?: number | null };
+
+/** Reglas comunes a la solicitud y al registro desde el panel. */
+function reglasEvento<T extends z.ZodType<CamposEvento>>(esquema: T) {
+  return esquema
+    .refine((evento) => evento.ultimoDia >= evento.primerDia, { message: "El último día no puede ser antes del primero.", path: ["ultimoDia"] })
+    .refine((evento) => diasDelEvento(evento.primerDia, evento.ultimoDia) <= MAXIMO_DIAS_EVENTO, {
+      message: `Un evento dura como máximo ${MAXIMO_DIAS_EVENTO} días.`,
+      path: ["ultimoDia"],
+    })
+    .refine((evento) => (evento.tipo === "concierto") === (evento.aforo != null), {
+      message: "El aforo se indica solo en los conciertos.",
+      path: ["aforo"],
+    });
+}
+
+export const esquemaSolicitudEvento = reglasEvento(z.object(camposEvento));
+
+/** El admin registra acuerdos hechos en persona o por teléfono: para un cliente con cuenta o de mostrador. */
+export const esquemaNuevoEvento = reglasEvento(
+  z.object({
+    ...camposEvento,
+    cliente: z.discriminatedUnion("tipo", [z.object({ tipo: z.literal("cuenta"), correo: z.email("Revisa el correo.").trim().toLowerCase() }), z.object({ tipo: z.literal("mostrador"), id: z.uuid() })], "Elige al cliente."),
+    total: esquemaMontoPositivo("Escribe el total.").optional(),
+    motivoAjuste: esquemaMotivo.optional(),
+  }),
+);
+
+export const esquemaAjusteTotal = z.object({ total: esquemaMontoPositivo("Escribe el total."), motivo: esquemaMotivo });
+export const esquemaRechazoEvento = z.object({ motivo: esquemaMotivo });
+export const esquemaCancelacionEvento = z.object({ motivo: esquemaMotivo, devolverTodo: z.boolean().default(false) });
+
+/** Un cobro del adelanto o del saldo: el id lo genera el navegador (repetir no cobra dos veces). */
+export const esquemaPagoEventoNuevo = z.object({ id: z.uuid(), monto: esquemaMontoPositivo("Escribe un monto mayor a cero."), ...esquemaCobro });
+
+// ── Lo que devuelve la API ────────────────────────────────────
+
+export const esquemaEvento = z.object({
+  id: z.uuid(),
+  tipo: esquemaTipoEvento,
+  estado: esquemaEstadoEvento,
+  cliente: z.object({ nombre: z.string(), correo: z.string().nullable() }),
+  contacto: z.object({ nombre: z.string(), celular: z.string() }),
+  primerDia: z.string(),
+  ultimoDia: z.string(),
+  dias: z.number().int(),
+  complejoCompleto: z.boolean(),
+  canchas: z.array(z.object({ id: z.uuid(), nombre: z.string(), tarifaDia: z.number().int() })),
+  asistentes: z.number().int(),
+  aforo: z.number().int().nullable(),
+  comentario: z.string().nullable(),
+  totalCalculado: z.number().int(),
+  total: z.number().int(),
+  motivoAjuste: z.string().nullable(),
+  adelanto: z.number().int().nullable(),
+  pagado: z.number().int(),
+  saldo: z.number().int(),
+  motivo: z.string().nullable(),
+  venceEn: z.string().nullable(),
+  creadoEn: z.string(),
+});
+export const esquemaEventos = z.array(esquemaEvento);
+
+export const TIPOS_CHOQUE = { reserva: "Reserva", evento: "Evento", cierre: "Día cerrado", bloqueo: "Bloqueo" } as const;
+export type TipoChoque = keyof typeof TIPOS_CHOQUE;
+
+/** Lo que impide aprobar: hay que reprogramarlo, cancelarlo o quitarlo antes. */
+export const esquemaChoque = z.object({
+  tipo: z.enum(Object.keys(TIPOS_CHOQUE) as [TipoChoque, ...TipoChoque[]]),
+  id: z.string(),
+  canchaNombre: z.string().nullable(),
+  inicio: z.string(),
+  fin: z.string(),
+  detalle: z.string(),
+});
+
+export const esquemaPagoEvento = z.object({
+  id: z.uuid(),
+  monto: z.number().int(),
+  medio: z.enum(["efectivo", "yape", "plin"]),
+  cobradoPor: z.string(),
+  creadoEn: z.string(),
+});
+
+export const esquemaDetalleEvento = z.object({ evento: esquemaEvento, choques: z.array(esquemaChoque), pagos: z.array(esquemaPagoEvento) });
+
+export type TarifaDia = z.infer<typeof esquemaTarifaDia>;
+export type TarifasEventos = z.infer<typeof esquemaTarifasEventos>;
+export type SolicitudEvento = z.infer<typeof esquemaSolicitudEvento>;
+export type NuevoEvento = z.infer<typeof esquemaNuevoEvento>;
+export type AjusteTotal = z.infer<typeof esquemaAjusteTotal>;
+export type RechazoEvento = z.infer<typeof esquemaRechazoEvento>;
+export type CancelacionEvento = z.infer<typeof esquemaCancelacionEvento>;
+export type PagoEventoNuevo = z.infer<typeof esquemaPagoEventoNuevo>;
+export type Evento = z.infer<typeof esquemaEvento>;
+export type Choque = z.infer<typeof esquemaChoque>;
+export type PagoEvento = z.infer<typeof esquemaPagoEvento>;
+export type DetalleEvento = z.infer<typeof esquemaDetalleEvento>;
+
+/** Días que dura un evento, contando el primero y el último. */
+export function diasDelEvento(primerDia: string, ultimoDia: string): number {
+  return Math.round((Date.parse(`${ultimoDia}T00:00:00Z`) - Date.parse(`${primerDia}T00:00:00Z`)) / 86_400_000) + 1;
+}

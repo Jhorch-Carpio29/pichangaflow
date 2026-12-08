@@ -61,16 +61,18 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 | Cliente de mostrador | Persona que reserva o compra en caja sin cuenta en línea | DNI (único en la empresa), nombre, celular, correo opcional |
 | Reserva | Uno o varios turnos seguidos en una cancha | Cancha, cliente (usuario en línea o cliente de mostrador, y copia de nombre, correo y celular), rango de fecha y hora, turnos, estado (`separada`, `por_verificar`, `pagada`, `vencida`, `cancelada`, `no_se_presento`), vencimiento de la separación, monto en céntimos, motivo, reprogramada desde, diferencia por cobrar, origen (web, mostrador o evento) |
 | Pago | Cada pago de una reserva o de un evento | Reserva o evento, medio (Yape, Plin, efectivo, Culqi), monto, ruta de la captura en R2, número de operación, estado, verificado por y cuándo |
-| Devolución | Dinero por devolver o devuelto | Reserva, monto, estado (pendiente o hecha), motivo, medio, quién la hizo, cuándo y en qué turno |
+| Devolución | Dinero por devolver o devuelto | Reserva o evento, monto, estado (pendiente o hecha), motivo, medio, quién la hizo, cuándo y en qué turno |
 | Historial de la reserva | Cada cambio de estado | Reserva, estado anterior y nuevo, usuario (o el sistema), motivo, fecha (solo inserción) |
 
 **Eventos y conciertos**
 
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
-| Evento | Alquiler por uno o varios días | Tipo (campeonato, concierto, corporativo, celebración, otro), cliente, fechas, canchas o complejo completo, asistentes, total, adelanto, estado, aprobado por |
-| Tipo de entrada | Solo conciertos | Evento, nombre (General, VIP), aforo |
-| Entrada | Solo conciertos: una por persona | Tipo de entrada, código QR (hash), estado (disponible, usada o anulada) |
+| Tarifa por día | Precio del alquiler por día | De cada cancha (nula si no se alquila por día) y del complejo completo (en la política) |
+| Evento | Alquiler por uno o varios días | Tipo (campeonato, concierto, corporativo, celebración, otro), cliente, fechas, canchas o complejo completo, asistentes, aforo, total calculado y ajustado (con motivo), adelanto, pagado, vencimiento del adelanto, estado, aprobado por |
+| Pago de evento | Cada cobro del adelanto o del saldo (solo inserción) | Evento, turno de caja, medio, monto, recibido, número de operación, quién |
+| Tipo de entrada | Solo conciertos | Evento, nombre (General, VIP), cantidad (la suma no pasa el aforo del concierto) |
+| Entrada | Solo conciertos: una por persona | Tipo de entrada, código aleatorio de 16 caracteres (80 bits, único; se guarda tal cual para volver a descargarlo), estado (válida, usada o anulada), quién la usó o anuló y cuándo |
 | Registro de ingreso | Cada escaneo en la puerta del concierto | Entrada, garitero, fecha y hora, resultado |
 
 **Caja y tienda**
@@ -78,7 +80,7 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
 | Turno de caja | Apertura y cierre de un cajero (uno abierto por persona) | Cajero, apertura, cierre, monto inicial, esperado y contado por medio de pago, diferencia |
-| Movimiento de caja | Todo lo que mueve dinero en un turno: cobro de reserva, diferencia, venta, ingreso, egreso, devolución y anulación (solo inserción) | Turno, tipo, medio, monto con signo (+ entra, − sale), motivo, reserva, venta o devolución |
+| Movimiento de caja | Todo lo que mueve dinero en un turno: cobro de reserva, diferencia, venta, pago de evento, cochera, ingreso, egreso, devolución y anulación (solo inserción) | Turno, tipo, medio, monto con signo (+ entra, − sale), motivo, reserva, venta, evento, estadía o devolución |
 | Producto y Categoría | Lo que se vende en la tienda (gaseosas, aguas, cervezas, galletas…) | Nombre, categoría, código único, precio, costo, foto, stock, stock mínimo, activo |
 | Movimiento de inventario | Entradas, ventas y ajustes | Producto, cantidad (+/−), motivo, quién |
 | Venta y Detalle de venta | Un carrito cobrado en la tienda | Turno, cliente opcional, reserva opcional, productos, cantidades, total, medio de pago, estado (anulada o no) |
@@ -88,7 +90,8 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
-| Estadía en cochera | Un vehículo dentro del complejo | Placa, tipo, espacio, ingreso, salida, monto, reserva asociada |
+| Cochera | Configuración (una fila) | Espacios, tarifa por hora, horas gratis con reserva, activa |
+| Estadía en cochera | Un vehículo dentro del complejo (una abierta por placa) | Placa, tipo, ingreso, salida, quién, minutos, monto, medio, turno de caja, reserva asociada |
 | Notificación | Avisos de la campana | Usuario o rol destino, tipo, texto, leída |
 | Conocimiento | Información del complejo para el chatbot | Título, texto (sus fragmentos van a Vectorize) |
 | Auditoría | Cambios de dinero, precios y permisos | Usuario, acción, entidad, antes y después, IP, fecha |

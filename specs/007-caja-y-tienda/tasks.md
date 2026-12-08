@@ -75,7 +75,7 @@
 - [X] T033 Pruebas de cada rol contra cada ruta nueva (SC-006) en `tests/pruebas-unitarias/api/rutas-caja-y-tienda.test.ts`
 - [X] T034 Pruebas end-to-end con axe (turno, mostrador con comprobante, tienda con escáner simulado, inventario, stock en vivo entre dos cajas, cierre) en `tests/pruebas-end-to-end/caja-y-tienda.spec.ts`
 - [X] T035 Revisar cada escenario de `specs/007-caja-y-tienda/quickstart.md` y anotar su prueba automática
-- [ ] T036 Publicar y probar en `pichangaflow.online`
+- [X] T036 Publicar y probar en `pichangaflow.online`
 
 ## Dependencies
 

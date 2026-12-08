@@ -1,0 +1,95 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+/** US1 de eventos (quickstart 1 a 3): el cliente solicita, el admin registra y revisa choques. */
+
+const puerto = process.env.PUERTO_E2E ?? "3100";
+const COMPLEJO = `http://canchas.localhost:${puerto}`;
+
+const UNO = { id: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", nombre: "Cancha Uno", tarifaDia: 50_000 };
+const DOS = { id: "2a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d", nombre: "Cancha Dos", tarifaDia: 40_000 };
+const TARIFAS = { canchas: [UNO, DOS], complejo: 120_000 };
+
+const EVENTO = {
+  id: "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b", tipo: "campeonato", estado: "solicitado",
+  cliente: { nombre: "Ana Torres", correo: "ana@ejemplo.pe" }, contacto: { nombre: "Ana Torres", celular: "987654321" },
+  primerDia: "2031-02-10", ultimoDia: "2031-02-11", dias: 2, complejoCompleto: false, canchas: [UNO, DOS], asistentes: 80, aforo: null,
+  comentario: null, totalCalculado: 180_000, total: 180_000, motivoAjuste: null, adelanto: null, pagado: 0, saldo: 180_000,
+  motivo: null, venceEn: null, creadoEn: "2031-01-20T15:00:00.000Z",
+};
+
+async function sinErroresDeAccesibilidad(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(violations.map((falla) => `${falla.id}: ${falla.nodes[0]?.target}`)).toEqual([]);
+}
+
+async function preparar(page: Page, rol: "cliente" | "admin_empresa") {
+  await page.routeWebSocket(/\/api\/en-vivo/, () => undefined);
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Ana Torres", correo: "ana@ejemplo.pe", rol, correoConfirmado: true } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
+  await page.route("**/api/publico/eventos/tarifas", (ruta) => ruta.fulfill({ json: TARIFAS }));
+}
+
+test.describe("Eventos", () => {
+  test("el cliente solicita dos días de dos canchas con el total estimado, sin errores de accesibilidad", async ({ page }) => {
+    await preparar(page, "cliente");
+    let enviado: Record<string, unknown> | null = null;
+    await page.route("**/api/eventos/solicitudes", (ruta) => {
+      enviado = ruta.request().postDataJSON();
+      return ruta.fulfill({ status: 201, json: EVENTO });
+    });
+
+    await page.goto(`${COMPLEJO}/cuenta/eventos/solicitar`);
+    await expect(page.getByRole("heading", { name: "Tu evento" })).toBeVisible();
+    await sinErroresDeAccesibilidad(page);
+
+    await page.getByLabel("Asistentes estimados").fill("80");
+    await page.getByLabel("Primer día").fill("2031-02-10");
+    await page.getByLabel("Último día").fill("2031-02-11");
+    await page.getByLabel(/Cancha Uno/).check();
+    await page.getByLabel(/Cancha Dos/).check();
+    await page.getByLabel("Celular de contacto").fill("987654321");
+    await expect(page.getByText("S/ 1,800.00")).toBeVisible();
+
+    await page.getByRole("button", { name: "Enviar solicitud" }).click();
+    await expect(page.getByRole("heading", { name: "Solicitud enviada" })).toBeVisible();
+    expect(enviado).toMatchObject({ tipo: "campeonato", primerDia: "2031-02-10", ultimoDia: "2031-02-11", canchas: [UNO.id, DOS.id], asistentes: 80 });
+  });
+
+  test("el admin ve la solicitud con sus choques y registra un evento que nace aprobado", async ({ page }) => {
+    await preparar(page, "admin_empresa");
+    const registrados: Record<string, unknown>[] = [];
+    await page.route(/\/api\/eventos(\?.*)?$/, (ruta) => {
+      if (ruta.request().method() === "POST") {
+        registrados.push(ruta.request().postDataJSON());
+        return ruta.fulfill({ status: 201, json: { ...EVENTO, id: "8e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b", estado: "aprobado" } });
+      }
+      return ruta.fulfill({ json: [EVENTO] });
+    });
+    await page.route(`**/api/eventos/${EVENTO.id}`, (ruta) =>
+      ruta.fulfill({
+        json: { evento: EVENTO, pagos: [], choques: [{ tipo: "reserva", id: "r1", canchaNombre: "Cancha Uno", inicio: "2031-02-10T23:00:00.000Z", fin: "2031-02-11T00:00:00.000Z", detalle: "Reserva de Luis, 18:00" }] },
+      }),
+    );
+
+    await page.goto(`${COMPLEJO}/panel/eventos/solicitudes`);
+    await expect(page.getByText("1 choque(s) por resolver")).toBeVisible();
+    await expect(page.getByText("Cancha Uno: Reserva de Luis, 18:00")).toBeVisible();
+    await sinErroresDeAccesibilidad(page);
+
+    await page.goto(`${COMPLEJO}/panel/eventos`);
+    await page.getByRole("button", { name: "Registrar evento" }).click();
+    const dialogo = page.getByRole("dialog");
+    await dialogo.getByLabel("Asistentes estimados").fill("200");
+    await dialogo.getByLabel("Primer día").fill("2031-03-01");
+    await dialogo.getByLabel(/Todo el complejo/).check();
+    await dialogo.getByLabel("Nombre de contacto").fill("Ana Torres");
+    await dialogo.getByLabel("Celular de contacto").fill("987654321");
+    await dialogo.getByLabel("Correo del cliente").fill("ana@ejemplo.pe");
+    await expect(dialogo.getByText("S/ 1,200.00")).toBeVisible();
+    await sinErroresDeAccesibilidad(page);
+    await dialogo.getByRole("button", { name: "Registrar evento" }).click();
+    await expect(dialogo).toHaveCount(0);
+    expect(registrados[0]).toMatchObject({ canchas: "complejo", primerDia: "2031-03-01", ultimoDia: "2031-03-01", cliente: { tipo: "cuenta", correo: "ana@ejemplo.pe" } });
+  });
+});

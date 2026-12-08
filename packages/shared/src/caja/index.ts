@@ -27,6 +27,8 @@ export const TIPOS_MOVIMIENTO = {
   reserva: "Reserva",
   diferencia: "Diferencia de reprogramación",
   venta: "Venta",
+  evento: "Pago de evento",
+  cochera: "Cochera",
   ingreso: "Ingreso",
   egreso: "Egreso",
   devolucion: "Devolución",
@@ -165,4 +167,4 @@ export type DocumentoComprobante = z.infer<typeof esquemaDocumentoComprobante>;
 export type NuevoComprobante = z.infer<typeof esquemaNuevoComprobante>;
 export type Comprobante = z.infer<typeof esquemaComprobante>;
 
-export { esquemaCobro, esquemaMonto, esquemaMotivo, esquemaOperacion };
+export { esquemaCobro, esquemaMonto, esquemaMontoPositivo, esquemaMotivo, esquemaOperacion };

@@ -5,6 +5,7 @@ import { AprovisionadorPostgres } from "./base-de-datos/aprovisionador-postgres"
 import { abrirConexion } from "./base-de-datos/conexion";
 import { ConexionesDeEmpresa, enUnaLectura } from "./base-de-datos/conexion-empresa";
 import { CajaPostgres } from "./base-de-datos/repositorio-caja";
+import { EventosPostgres } from "./base-de-datos/repositorio-eventos";
 import { MostradorPostgres } from "./base-de-datos/repositorio-mostrador";
 import { TiendaPostgres } from "./base-de-datos/repositorio-tienda";
 import { CalendarioPostgres, FeriadosPostgres } from "./base-de-datos/repositorio-calendario";
@@ -56,6 +57,7 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     cajaDe: (empresa) => new CajaPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     mostradorDe: (empresa) => new MostradorPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     tiendaDe: (empresa) => new TiendaPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    eventosDe: (empresa) => new EventosPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     leerJunto: (empresa, trabajo) => enUnaLectura(basesDeEmpresa.base(empresa.nombreBase), empresa.id, trabajo),
     candado: redis ? new CandadoRedis(redis) : new SinCandado(),
     cacheDisponibilidad: redis ? new CacheDisponibilidadRedis(redis) : new SinCacheDisponibilidad(),

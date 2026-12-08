@@ -46,6 +46,7 @@ export const cancha = pgTable("cancha", {
   planoY: numeric("plano_y", { mode: "number" }).notNull(),
   planoGiro: integer("plano_giro").notNull(),
   precioFeriado: integer("precio_feriado"),
+  tarifaDia: integer("tarifa_dia"),
   creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -107,6 +108,7 @@ export const politica = pgTable("politica", {
   cancelacionHoras: integer("cancelacion_horas").notNull(),
   adelantoEventoPct: integer("adelanto_evento_pct").notNull(),
   plazoAdelantoDias: integer("plazo_adelanto_dias").notNull(),
+  tarifaComplejoDia: integer("tarifa_complejo_dia"),
 });
 
 export const medioPago = pgTable(
@@ -148,6 +150,7 @@ export const reserva = pgTable("reserva", {
   diferenciaPorCobrar: integer("diferencia_por_cobrar").notNull(),
   origen: text("origen", { enum: ["web", "mostrador", "evento"] }).notNull(),
   cobradaPor: uuid("cobrada_por"),
+  eventoId: uuid("evento_id"),
   creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -166,7 +169,8 @@ export const pago = pgTable("pago", {
 
 export const devolucion = pgTable("devolucion", {
   id: uuid("id").primaryKey().defaultRandom(),
-  reservaId: uuid("reserva_id").notNull(),
+  reservaId: uuid("reserva_id"),
+  eventoId: uuid("evento_id"),
   monto: integer("monto").notNull(),
   estado: text("estado", { enum: ["pendiente", "hecha"] }).notNull(),
   motivo: text("motivo"),
@@ -207,13 +211,15 @@ export const turnoCaja = pgTable("turno_caja", {
 export const movimientoCaja = pgTable("movimiento_caja", {
   id: uuid("id").primaryKey().defaultRandom(),
   turnoId: uuid("turno_id").notNull(),
-  tipo: text("tipo", { enum: ["reserva", "diferencia", "venta", "ingreso", "egreso", "devolucion", "anulacion"] }).notNull(),
+  tipo: text("tipo", { enum: ["reserva", "diferencia", "venta", "evento", "cochera", "ingreso", "egreso", "devolucion", "anulacion"] }).notNull(),
   medio: text("medio", { enum: MEDIOS_CAJA }).notNull(),
   monto: integer("monto").notNull(),
   motivo: text("motivo"),
   reservaId: uuid("reserva_id"),
   ventaId: uuid("venta_id"),
   devolucionId: uuid("devolucion_id"),
+  eventoId: uuid("evento_id"),
+  estadiaId: uuid("estadia_id"),
   numeroOperacion: text("numero_operacion"),
   creadoPor: uuid("creado_por").notNull(),
   creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
@@ -233,6 +239,7 @@ export const comprobante = pgTable("comprobante", {
   numero: bigint("numero", { mode: "number" }).primaryKey().default(sql`nextval('comprobante_numero')`),
   ventaId: uuid("venta_id"),
   reservaId: uuid("reserva_id"),
+  pagoEventoId: uuid("pago_evento_id"),
   documentoTipo: text("documento_tipo", { enum: ["dni", "ruc"] }),
   documentoNumero: text("documento_numero"),
   clienteNombre: text("cliente_nombre"),
@@ -297,3 +304,108 @@ export const ventaLinea = pgTable(
   },
   (tabla) => [primaryKey({ columns: [tabla.ventaId, tabla.productoId] })],
 );
+
+export const evento = pgTable("evento", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tipo: text("tipo", { enum: ["campeonato", "concierto", "corporativo", "celebracion", "otro"] }).notNull(),
+  usuarioId: uuid("usuario_id"),
+  clienteMostradorId: uuid("cliente_mostrador_id"),
+  clienteNombre: text("cliente_nombre").notNull(),
+  clienteCorreo: text("cliente_correo"),
+  contactoNombre: text("contacto_nombre").notNull(),
+  contactoCelular: text("contacto_celular").notNull(),
+  primerDia: date("primer_dia").notNull(),
+  ultimoDia: date("ultimo_dia").notNull(),
+  complejoCompleto: boolean("complejo_completo").notNull(),
+  asistentes: integer("asistentes").notNull(),
+  aforo: integer("aforo"),
+  comentario: text("comentario"),
+  totalCalculado: integer("total_calculado").notNull(),
+  total: integer("total").notNull(),
+  motivoAjuste: text("motivo_ajuste"),
+  adelanto: integer("adelanto"),
+  pagado: integer("pagado").notNull().default(0),
+  estado: text("estado", { enum: ["solicitado", "aprobado", "confirmado", "finalizado", "rechazado", "cancelado"] }).notNull(),
+  motivo: text("motivo"),
+  venceEn: timestamp("vence_en", { withTimezone: true }),
+  aprobadoPor: uuid("aprobado_por"),
+  aprobadoEn: timestamp("aprobado_en", { withTimezone: true }),
+  creadoPor: uuid("creado_por").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/** Copia de la tarifa por día de cada cancha al pedir: el total no cambia si luego cambia la tarifa. */
+export const eventoCancha = pgTable(
+  "evento_cancha",
+  {
+    eventoId: uuid("evento_id").notNull(),
+    canchaId: uuid("cancha_id").notNull(),
+    tarifaDia: integer("tarifa_dia").notNull(),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.eventoId, tabla.canchaId] })],
+);
+
+export const pagoEvento = pgTable("pago_evento", {
+  id: uuid("id").primaryKey(),
+  eventoId: uuid("evento_id").notNull(),
+  turnoId: uuid("turno_id").notNull(),
+  medio: text("medio", { enum: MEDIOS_CAJA }).notNull(),
+  monto: integer("monto").notNull(),
+  recibido: integer("recibido"),
+  numeroOperacion: text("numero_operacion"),
+  creadoPor: uuid("creado_por").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const tipoEntrada = pgTable("tipo_entrada", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  eventoId: uuid("evento_id").notNull(),
+  nombre: text("nombre").notNull(),
+  cantidad: integer("cantidad").notNull(),
+});
+
+export const entrada = pgTable("entrada", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tipoEntradaId: uuid("tipo_entrada_id").notNull(),
+  eventoId: uuid("evento_id").notNull(),
+  codigo: text("codigo").notNull(),
+  estado: text("estado", { enum: ["valida", "usada", "anulada"] }).notNull().default("valida"),
+  usadaPor: uuid("usada_por"),
+  usadaEn: timestamp("usada_en", { withTimezone: true }),
+  motivoAnulacion: text("motivo_anulacion"),
+  anuladaPor: uuid("anulada_por"),
+  anuladaEn: timestamp("anulada_en", { withTimezone: true }),
+});
+
+/** Cada intento en la puerta, válido o no: solo inserción. */
+export const registroIngreso = pgTable("registro_ingreso", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  entradaId: uuid("entrada_id"),
+  codigo: text("codigo").notNull(),
+  resultado: text("resultado", { enum: ["valida", "no_existe", "otro_evento", "otra_fecha", "usada", "anulada"] }).notNull(),
+  gariteroId: uuid("garitero_id").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const cochera = pgTable("cochera", {
+  empresaId: uuid("empresa_id").primaryKey(),
+  espacios: integer("espacios").notNull(),
+  tarifaHora: integer("tarifa_hora").notNull(),
+  horasGratis: integer("horas_gratis").notNull(),
+  activa: boolean("activa").notNull(),
+});
+
+export const estadiaCochera = pgTable("estadia_cochera", {
+  id: uuid("id").primaryKey(),
+  placa: text("placa").notNull(),
+  tipo: text("tipo", { enum: ["auto", "moto", "otro"] }).notNull(),
+  reservaId: uuid("reserva_id"),
+  ingreso: timestamp("ingreso", { withTimezone: true }).notNull().defaultNow(),
+  ingresoPor: uuid("ingreso_por").notNull(),
+  salida: timestamp("salida", { withTimezone: true }),
+  salidaPor: uuid("salida_por"),
+  minutos: integer("minutos"),
+  monto: integer("monto"),
+  medio: text("medio", { enum: MEDIOS_CAJA }),
+  turnoId: uuid("turno_id"),
+});

@@ -91,3 +91,4 @@ export type NuevoMovimientoInventario = z.infer<typeof esquemaNuevoMovimientoInv
 export type MovimientoInventario = z.infer<typeof esquemaMovimientoInventario>;
 export type NuevaVenta = z.infer<typeof esquemaNuevaVenta>;
 export type Venta = z.infer<typeof esquemaVenta>;
+export type AnulacionVenta = z.infer<typeof esquemaAnulacionVenta>;

@@ -28,3 +28,7 @@ export function totalDeLineas(lineas: readonly LineaCobrada[]): number {
 export function mensajeSinStock(nombre: string, disponible: number): string {
   return disponible === 0 ? `${nombre} se agotó.` : `De ${nombre} solo quedan ${disponible}.`;
 }
+
+/** Una venta solo se anula mientras su turno sigue abierto: después, se corrige con un ajuste (FR-020). */
+export const TURNO_CERRADO =
+  "El turno de esta venta ya se cerró. Corrígelo con un ajuste de inventario y un ingreso o egreso en el turno actual.";

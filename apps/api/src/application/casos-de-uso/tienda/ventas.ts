@@ -1,4 +1,4 @@
-import type { NuevaVenta, Venta } from "@pichangaflow/shared";
+import type { AnulacionVenta, NuevaVenta, Venta } from "@pichangaflow/shared";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
 import type { VentaGuardada } from "../../puertos/tienda";
@@ -45,4 +45,19 @@ export async function ventasDelTurno(turnoId: string | undefined, contexto: Cont
   if (contexto.rol !== "admin_empresa" && turno.usuarioId !== contexto.usuario.id) throw new ErrorDeNegocio("sin_permiso", "Solo ves las ventas de tu turno.");
 
   return (await deps.tiendaDe(contexto.empresa).ventasDelTurno(turno.id)).map(aVenta);
+}
+
+/**
+ * Solo el admin anula una venta de un turno abierto, con motivo (FR-020): el stock vuelve, la venta sale
+ * de lo esperado del turno y queda en la auditoría. Las cajas, el inventario y los cierres se ponen al día en vivo.
+ */
+export async function anularVenta(id: string, { motivo }: AnulacionVenta, contexto: ContextoTienda, deps: Deps): Promise<Venta> {
+  if (contexto.rol !== "admin_empresa") throw new ErrorDeNegocio("sin_permiso", "Solo el administrador puede anular una venta.");
+
+  const anulada = await deps.tiendaDe(contexto.empresa).anular(id, { motivo, usuarioId: contexto.usuario.id });
+  if (!anulada) throw new ErrorDeNegocio("recurso_no_encontrado", "No encontramos esa venta.");
+
+  await avisarStock(contexto, deps);
+  await deps.sala.avisar(contexto.empresa.id, { tipo: "caja" });
+  return aVenta(anulada);
 }

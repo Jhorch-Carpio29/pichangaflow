@@ -4,7 +4,7 @@ import type { CambioAuditado } from "../../../apps/api/src/application/puertos/c
 import type { MovimientoInventarioGuardado, ProductoGuardado, RepositorioTienda, VentaGuardada } from "../../../apps/api/src/application/puertos/tienda";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
 import { calcularVuelto, SIN_TURNO } from "../../../apps/api/src/domain/caja/caja";
-import { mensajeSinStock, stockTrasMovimiento, totalDeLineas } from "../../../apps/api/src/domain/tienda/tienda";
+import { mensajeSinStock, stockTrasMovimiento, totalDeLineas, TURNO_CERRADO } from "../../../apps/api/src/domain/tienda/tienda";
 
 type TurnoEnMemoria = Omit<TurnoGuardado, "sumas" | "movimientos">;
 
@@ -216,6 +216,29 @@ export function tiendaEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeof 
         datos.auditoria.push({ usuarioId: nueva.usuarioId, accion: "venta.cobrar", despues: { ventaId: venta.id, turnoId: turno.id, total, medio: nueva.medio } });
         return { venta: structuredClone(venta), nueva: true };
       });
+    },
+    anular: async (id, { motivo, usuarioId }) => {
+      const venta = datos.ventas.find((actual) => actual.id === id);
+      if (!venta) return null;
+      if (venta.estado === "anulada") throw new ErrorDeNegocio("accion_no_permitida", "Esta venta ya está anulada.");
+      const turno = caja.datos.turnos.find((actual) => actual.id === venta.turnoId);
+      if (turno?.estado !== "abierto") throw new ErrorDeNegocio("accion_no_permitida", TURNO_CERRADO);
+
+      for (const linea of venta.lineas) {
+        const actual = porId(linea.productoId);
+        if (!actual) continue;
+        actual.stock += linea.cantidad;
+        anotar(actual.id, { tipo: "anulacion", cantidad: linea.cantidad, stockDespues: actual.stock, motivo, usuarioId });
+      }
+      if (venta.total > 0) {
+        caja.datos.movimientos.push({
+          turnoId: turno.id,
+          movimiento: { id: crypto.randomUUID(), tipo: "anulacion", medio: venta.medio, monto: -venta.total, motivo, numeroOperacion: null, creadoPor: usuarioId, creadoEn: new Date(reloj.ahora) },
+        });
+      }
+      Object.assign(venta, { estado: "anulada", motivoAnulacion: motivo });
+      datos.auditoria.push({ usuarioId, accion: "venta.anular", antes: { estado: "cobrada" }, despues: { ventaId: id, turnoId: turno.id, total: venta.total, medio: venta.medio, motivo } });
+      return structuredClone(venta);
     },
     venta: async (id) => structuredClone(datos.ventas.find((venta) => venta.id === id) ?? null),
     ventasDelTurno: async (turnoId) => structuredClone(datos.ventas.filter((venta) => venta.turnoId === turnoId).reverse()),

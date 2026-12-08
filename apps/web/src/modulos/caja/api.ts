@@ -9,12 +9,14 @@ import {
   esquemaTurnoActual,
   esquemaTurnoCaja,
   esquemaTurnosCaja,
+  esquemaVenta,
   type AvisoEnVivo,
   type CierreTurno,
   type DevolucionHecha,
   type NuevoMovimiento,
 } from "@pichangaflow/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 import { pedirApi } from "@/lib/api";
 import { useRecargarConAvisos } from "@/lib/en-vivo";
 
@@ -23,8 +25,9 @@ const MOVIMIENTOS = "caja-movimientos";
 const TURNOS = "caja-turnos";
 const TURNO_DETALLE = "caja-turno-detalle";
 const DEVOLUCIONES = "caja-devoluciones";
+const VENTAS = "caja-ventas";
 
-const CLAVES_CAJA = [TURNO, MOVIMIENTOS, TURNOS, TURNO_DETALLE, DEVOLUCIONES] as const;
+const CLAVES_CAJA = [TURNO, MOVIMIENTOS, TURNOS, TURNO_DETALLE, DEVOLUCIONES, VENTAS] as const;
 const esAvisoDeCaja = (aviso: AvisoEnVivo) => aviso.tipo === "caja";
 
 /** Mi turno abierto (o `null`), al día con cada cobro o movimiento. */
@@ -101,5 +104,28 @@ export function useMarcarDevolucionHecha() {
   return useMutation({
     mutationFn: ({ id, ...datos }: DevolucionHecha & { id: string }) => pedirApi(`/api/devoluciones/${id}/hecha`, { metodo: "POST", cuerpo: datos, esquema: esquemaDevolucion }),
     onSettled: alCambiar,
+  });
+}
+
+/** Las ventas de un turno, al día con cada venta o anulación. */
+export function useVentasDelTurno(turnoId: string | null) {
+  return useQuery({
+    queryKey: [VENTAS, turnoId],
+    queryFn: () => pedirApi(`/api/ventas?turno=${turnoId}`, { esquema: z.array(esquemaVenta) }),
+    enabled: turnoId !== null,
+  });
+}
+
+/** Solo el admin: la venta sale de lo esperado del turno y el stock vuelve (FR-020). */
+export function useAnularVenta() {
+  const alCambiar = useAlCambiarCaja();
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, motivo }: { id: string; motivo: string }) => pedirApi(`/api/ventas/${id}/anular`, { metodo: "POST", cuerpo: { motivo }, esquema: esquemaVenta }),
+    onSettled: () => {
+      alCambiar();
+      // El stock cambió: la tienda y el inventario de esta pantalla también.
+      for (const clave of ["productos", "inventario", "inventario-historial"]) void cliente.invalidateQueries({ queryKey: [clave] });
+    },
   });
 }

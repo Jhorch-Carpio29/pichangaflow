@@ -13,6 +13,7 @@ import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarje
 import { useSesion } from "@/modulos/acceso/api";
 import { useAprobarEvento, useDetalleEvento, useRechazarEvento } from "./api";
 import { CancelarEvento, CobrarEvento } from "./cobro-evento";
+import { PanelEntradas } from "./entradas/panel-entradas";
 import { Choques, TarjetaEvento } from "./lista-eventos";
 
 const formatoPlazo = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
@@ -111,6 +112,7 @@ export function PantallaDetalleEvento({ id }: { id: string }) {
           </CuerpoTarjeta>
         </Tarjeta>
       )}
+      {data && esAdmin && data.evento.tipo === "concierto" && (data.evento.estado === "confirmado" || data.evento.estado === "aprobado" || data.evento.estado === "finalizado") && <PanelEntradas evento={data.evento} />}
       {data && data.pagos.length > 0 && (
         <Tarjeta>
           <EncabezadoTarjeta titulo="Pagos" descripcion={data.evento.saldo === 0 ? "El evento está pagado." : `Saldo: ${formatearSoles(data.evento.saldo)}`} />

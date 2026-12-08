@@ -11,6 +11,7 @@ import { registrarRutasCanchas } from "./rutas/canchas";
 import { registrarRutasComplejo } from "./rutas/complejo";
 import { registrarRutaEmpresaActual } from "./rutas/empresa-actual";
 import { registrarRutaEnVivo } from "./rutas/en-vivo";
+import { registrarRutasEntradas } from "./rutas/entradas";
 import { registrarRutasEventos } from "./rutas/eventos";
 import { registrarRutasHorario } from "./rutas/horario";
 import { registrarRutasEmpresas } from "./rutas/empresas";
@@ -69,7 +70,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
-  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/clientes-mostrador", "/api/comprobantes", "/api/comprobantes/*", "/api/productos", "/api/productos/*", "/api/inventario", "/api/ventas", "/api/ventas/*", "/api/devoluciones", "/api/devoluciones/*", "/api/eventos", "/api/eventos/*", "/api/mis-eventos", "/api/archivos/*"]) {
+  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/clientes-mostrador", "/api/comprobantes", "/api/comprobantes/*", "/api/productos", "/api/productos/*", "/api/inventario", "/api/ventas", "/api/ventas/*", "/api/devoluciones", "/api/devoluciones/*", "/api/eventos", "/api/eventos/*", "/api/mis-eventos", "/api/entradas/*", "/api/archivos/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
 
@@ -91,6 +92,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
   registrarRutasProductos(app);
   registrarRutasVentas(app);
   registrarRutasEventos(app);
+  registrarRutasEntradas(app);
   registrarRutaArchivos(app);
 
   app.doc31("/api/openapi.json", {

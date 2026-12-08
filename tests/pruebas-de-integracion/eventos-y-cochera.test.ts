@@ -6,6 +6,7 @@ import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/
 import { ConexionesDeEmpresa, enEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/conexion-empresa";
 import { migrarBaseControl, migrarBaseEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
 import { CanchasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-canchas";
+import { EntradasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-entradas";
 import { EventosPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-eventos";
 import { ReservasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-reservas";
 
@@ -27,6 +28,7 @@ describe("eventos y cochera con PostgreSQL real", () => {
   let conexiones: ConexionesDeEmpresa;
   const eventos = () => new EventosPostgres(conexiones.base(baseEmpresa), EMPRESA);
   const reservas = () => new ReservasPostgres(conexiones.base(baseEmpresa), EMPRESA);
+  const entradas = () => new EntradasPostgres(conexiones.base(baseEmpresa), EMPRESA);
   const enLaEmpresa = <R>(empresaId: string, trabajo: Parameters<typeof enEmpresa<R>>[2]) => enEmpresa(conexiones.base(baseEmpresa), empresaId, trabajo);
   let uno: string;
   let dos: string;
@@ -207,6 +209,35 @@ describe("eventos y cochera con PostgreSQL real", () => {
     expect(ajustado).toMatchObject({ total: 70_000, totalCalculado: 80_000, motivoAjuste: "Cliente frecuente" });
     expect(await eventos().ajustarTotal(crypto.randomUUID(), { total: 1, motivo: "Nada", usuarioId: ADMIN })).toBeNull();
   });
+
+  it("entradas: solo en conciertos confirmados, códigos únicos, dos generaciones a la vez no pasan el aforo; anular y contar", async () => {
+    const concierto = await eventos().crear({ ...campeonato("2030-08-03", "2030-08-03", [uno], true), tipo: "concierto", aforo: 300 });
+    const generar = (tipos: { nombre: string; cantidad: number }[], id: string = crypto.randomUUID()) => entradas().generar(concierto.id, { id, tipos, usuarioId: ADMIN });
+
+    await expect(generar([{ nombre: "General", cantidad: 1 }])).rejects.toMatchObject({ codigo: "accion_no_permitida" });
+    await eventos().pagar(concierto.id, { id: crypto.randomUUID(), monto: 40_000, medio: "yape", recibido: null, numeroOperacion: "000125", creadoPor: CAJERO });
+    expect(await entradas().generar(crypto.randomUUID(), { id: crypto.randomUUID(), tipos: [{ nombre: "General", cantidad: 1 }], usuarioId: ADMIN })).toBeNull();
+
+    const intentos = await Promise.allSettled([generar([{ nombre: "General", cantidad: 200 }]), generar([{ nombre: "General", cantidad: 200 }])]);
+    expect(intentos.map((intento) => (intento.status === "fulfilled" ? "ok" : (intento.reason as { codigo?: string }).codigo)).sort()).toEqual(["accion_no_permitida", "ok"]);
+    const id = crypto.randomUUID();
+    const repetidos = await Promise.all([generar([{ nombre: "VIP", cantidad: 50 }], id), generar([{ nombre: "VIP", cantidad: 50 }], id)]);
+    expect(repetidos.map((resultado) => resultado?.nuevo).sort()).toEqual([false, true]);
+
+    const lista = await entradas().listar(concierto.id);
+    expect(lista).toHaveLength(250);
+    expect(new Set(lista.map(({ codigo }) => codigo)).size).toBe(250);
+    const anulada = await entradas().anular(lista[0]!.id, { motivo: "Se perdió", usuarioId: ADMIN });
+    expect(anulada).toMatchObject({ estado: "anulada", motivoAnulacion: "Se perdió", tipo: "General", eventoId: concierto.id });
+    await expect(entradas().anular(lista[0]!.id, { motivo: "Otra vez", usuarioId: ADMIN })).rejects.toMatchObject({ codigo: "transicion_invalida" });
+    expect(await entradas().anular(crypto.randomUUID(), { motivo: "Nada", usuarioId: ADMIN })).toBeNull();
+    expect(await entradas().conteo(concierto.id)).toEqual([
+      { nombre: "General", cantidad: 200, usadas: 0, anuladas: 1 },
+      { nombre: "VIP", cantidad: 50, usadas: 0, anuladas: 0 },
+    ]);
+    const auditadas = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select accion from auditoria where accion in ('entradas.generar', 'entrada.anular') order by id`));
+    expect((auditadas as unknown as { accion: string }[]).map(({ accion }) => accion)).toEqual(["entradas.generar", "entradas.generar", "entrada.anular"]);
+  }, 120_000);
 
   it("la RLS esconde los eventos, entradas y cochera de otra empresa", async () => {
     const tablas = ["evento", "evento_cancha", "pago_evento", "tipo_entrada", "entrada", "registro_ingreso", "cochera", "estadia_cochera"];

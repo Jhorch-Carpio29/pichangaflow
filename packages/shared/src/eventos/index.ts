@@ -171,3 +171,53 @@ export type EventoCancelado = z.infer<typeof esquemaEventoCancelado>;
 export function diasDelEvento(primerDia: string, ultimoDia: string): number {
   return Math.round((Date.parse(`${ultimoDia}T00:00:00Z`) - Date.parse(`${primerDia}T00:00:00Z`)) / 86_400_000) + 1;
 }
+
+// ── Entradas de concierto ─────────────────────────────────────
+
+export const ESTADOS_ENTRADA = { valida: "Válida", usada: "Usada", anulada: "Anulada" } as const;
+export type EstadoEntrada = keyof typeof ESTADOS_ENTRADA;
+
+/** Tipos a generar: se suman a los ya generados con el mismo nombre. El id lo genera el navegador (repetir no duplica). */
+export const esquemaNuevasEntradas = z.object({
+  id: z.uuid(),
+  tipos: z
+    .array(
+      z.object({
+        nombre: z.string().trim().min(2, "Escribe el nombre del tipo.").max(40, "Usa como máximo 40 caracteres."),
+        cantidad: z.number().int("Escribe un número entero.").min(1, "Escribe la cantidad.").max(100_000, "La cantidad es muy alta."),
+      }),
+    )
+    .min(1, "Agrega al menos un tipo de entrada.")
+    .max(10, "Usa como máximo 10 tipos.")
+    .refine((tipos) => new Set(tipos.map(({ nombre }) => nombre.toLowerCase())).size === tipos.length, { message: "No repitas el nombre de un tipo." }),
+});
+
+export const esquemaAnulacionEntrada = z.object({ motivo: z.string().trim().min(3, "Escribe el motivo.").max(200, "Usa como máximo 200 caracteres.") });
+
+export const esquemaEntrada = z.object({
+  id: z.uuid(),
+  codigo: z.string(),
+  tipo: z.string(),
+  estado: z.enum(Object.keys(ESTADOS_ENTRADA) as [EstadoEntrada, ...EstadoEntrada[]]),
+  usadaEn: z.string().nullable(),
+  motivoAnulacion: z.string().nullable(),
+});
+export const esquemaEntradas = z.array(esquemaEntrada);
+
+/** Disponibles: válidas que aún no entraron. */
+export const esquemaConteoEntradas = z.object({ generadas: z.number().int(), usadas: z.number().int(), anuladas: z.number().int(), disponibles: z.number().int() });
+
+/** El aforo en vivo de un concierto: por tipo, el total y cuántas entradas aún se pueden generar. */
+export const esquemaAforo = z.object({
+  eventoId: z.uuid(),
+  aforo: z.number().int(),
+  porGenerar: z.number().int(),
+  tipos: z.array(esquemaConteoEntradas.extend({ nombre: z.string() })),
+  total: esquemaConteoEntradas,
+});
+
+export type NuevasEntradas = z.infer<typeof esquemaNuevasEntradas>;
+export type AnulacionEntrada = z.infer<typeof esquemaAnulacionEntrada>;
+export type Entrada = z.infer<typeof esquemaEntrada>;
+export type ConteoEntradas = z.infer<typeof esquemaConteoEntradas>;
+export type Aforo = z.infer<typeof esquemaAforo>;

@@ -197,4 +197,84 @@ test.describe("Eventos", () => {
     await expect(page.getByText("Confirmado")).toBeVisible();
     await sinErroresDeAccesibilidad(page);
   });
+
+  test("en un concierto confirmado el admin genera entradas, ve el aforo, anula por código y descarga el CSV", async ({ page }) => {
+    await preparar(page, "admin_empresa");
+    const concierto = { ...APROBADO, tipo: "concierto", aforo: 300, estado: "confirmado", pagado: 90_000, saldo: 90_000 };
+    const entradas = [
+      { id: "3c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", codigo: "0A1B2C3D4E5F6G7H", tipo: "General", estado: "valida", usadaEn: null, motivoAnulacion: null },
+      { id: "4c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", codigo: "9Z8Y7X6W5V4T3S2R", tipo: "VIP", estado: "valida", usadaEn: null, motivoAnulacion: null },
+    ];
+    let generadas = 0;
+    const aforo = () => ({
+      eventoId: EVENTO.id, aforo: 300, porGenerar: 300 - generadas,
+      tipos: generadas ? [{ nombre: "General", generadas, usadas: 0, anuladas: 0, disponibles: generadas }] : [],
+      total: { generadas, usadas: 0, anuladas: 0, disponibles: generadas },
+    });
+    await page.route(`**/api/eventos/${EVENTO.id}`, (ruta) => ruta.fulfill({ json: { evento: concierto, choques: [], pagos: [] } }));
+    await page.route(`**/api/eventos/${EVENTO.id}/aforo`, (ruta) => ruta.fulfill({ json: aforo() }));
+    let pedido: Record<string, unknown> | null = null;
+    await page.route(`**/api/eventos/${EVENTO.id}/entradas`, (ruta) => {
+      if (ruta.request().method() === "GET") return ruta.fulfill({ json: entradas });
+      pedido = ruta.request().postDataJSON();
+      generadas = 200;
+      return ruta.fulfill({ status: 201, json: aforo() });
+    });
+    let anulacion: Record<string, unknown> | null = null;
+    await page.route(`**/api/entradas/${entradas[0]?.id}/anular`, (ruta) => {
+      anulacion = ruta.request().postDataJSON();
+      return ruta.fulfill({ json: { ...entradas[0], estado: "anulada", motivoAnulacion: "Se perdió" } });
+    });
+
+    await page.goto(`${COMPLEJO}/panel/eventos/${EVENTO.id}`);
+    await expect(page.getByRole("heading", { name: "Entradas" })).toBeVisible();
+    await page.getByRole("button", { name: "Generar entradas" }).click();
+    const dialogo = page.getByRole("dialog");
+    await dialogo.getByLabel("Cantidad").fill("200");
+    await sinErroresDeAccesibilidad(page);
+    await dialogo.getByRole("button", { name: "Generar", exact: true }).click();
+    await expect(dialogo).toBeHidden();
+    expect((pedido as Record<string, unknown> | null)?.tipos).toEqual([{ nombre: "General", cantidad: 200 }]);
+    await expect(page.getByText("Aforo de 300: 200 generadas, 0 ya entraron.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Aforo por tipo de entrada" })).toContainText("General");
+
+    await page.getByRole("button", { name: "Anular" }).click();
+    await dialogo.getByLabel("Código de la entrada").fill("0a1b-2c3d-4e5f-6g7h");
+    await dialogo.getByLabel("Motivo").fill("Se perdió");
+    await dialogo.getByRole("button", { name: "Anular entrada" }).click();
+    await expect(dialogo).toBeHidden();
+    expect(anulacion).toEqual({ motivo: "Se perdió" });
+
+    const descarga = page.waitForEvent("download");
+    await page.getByRole("button", { name: "CSV" }).click();
+    expect((await descarga).suggestedFilename()).toBe(`entradas-${EVENTO.primerDia}.csv`);
+  });
+
+  test("la hoja para imprimir trae un QR por entrada válida; un campeonato no tiene entradas", async ({ page }) => {
+    await preparar(page, "admin_empresa");
+    const concierto = { ...APROBADO, tipo: "concierto", aforo: 300, estado: "confirmado" };
+    await page.route(`**/api/eventos/${EVENTO.id}`, (ruta) => ruta.fulfill({ json: { evento: concierto, choques: [], pagos: [] } }));
+    await page.route(`**/api/eventos/${EVENTO.id}/entradas`, (ruta) =>
+      ruta.fulfill({
+        json: [
+          { id: "3c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", codigo: "0A1B2C3D4E5F6G7H", tipo: "General", estado: "valida", usadaEn: null, motivoAnulacion: null },
+          { id: "4c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", codigo: "9Z8Y7X6W5V4T3S2R", tipo: "VIP", estado: "valida", usadaEn: null, motivoAnulacion: null },
+          { id: "5c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", codigo: "1111222233334444", tipo: "VIP", estado: "anulada", usadaEn: null, motivoAnulacion: "Duplicada" },
+        ],
+      }),
+    );
+
+    await page.goto(`${COMPLEJO}/panel/eventos/${EVENTO.id}/entradas`);
+    const hoja = page.getByRole("region", { name: "Entradas para imprimir" });
+    await expect(hoja.locator("article svg")).toHaveCount(2);
+    await expect(hoja).toContainText("0A1B-2C3D-4E5F-6G7H");
+    await expect(page.getByRole("button", { name: "Imprimir o guardar PDF (2)" })).toBeEnabled();
+    await sinErroresDeAccesibilidad(page);
+
+    await page.unroute(`**/api/eventos/${EVENTO.id}`);
+    await page.route(`**/api/eventos/${EVENTO.id}`, (ruta) => ruta.fulfill({ json: { evento: { ...APROBADO, estado: "confirmado" }, choques: [], pagos: [] } }));
+    await page.goto(`${COMPLEJO}/panel/eventos/${EVENTO.id}`);
+    await expect(page.getByRole("heading", { name: "Evento", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Entradas" })).toHaveCount(0);
+  });
 });

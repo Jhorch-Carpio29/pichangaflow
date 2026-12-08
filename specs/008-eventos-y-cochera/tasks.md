@@ -47,9 +47,9 @@
 
 **Prueba independiente**: concierto de aforo 300, 200 General y 50 VIP, descargar 250, anular una y ver 249 válidas.
 
-- [ ] T021 [P] [US4] Pruebas de generar (solo conciertos confirmados, aforo, códigos únicos), listar, anular y aforo en `tests/pruebas-unitarias/api/entradas.test.ts`
-- [ ] T022 [US4] Crear generar, listar, anular y aforo con auditoría y aviso `aforo` en `apps/api/src/application/casos-de-uso/eventos/entradas.ts` y sus rutas en `apps/api/src/interface/http/rutas/entradas.ts`
-- [ ] T023 [US4] Crear "Entradas" en el detalle del concierto (tipos, generar, descarga CSV y página para imprimir con QR usando `qrcode` bajo demanda, anular, aforo en vivo) en `apps/web/src/modulos/eventos/entradas/`
+- [X] T021 [P] [US4] Pruebas de generar (solo conciertos confirmados, aforo, códigos únicos), listar, anular y aforo en `tests/pruebas-unitarias/api/entradas.test.ts`
+- [X] T022 [US4] Crear generar, listar, anular y aforo con auditoría y aviso `aforo` en `apps/api/src/application/casos-de-uso/eventos/entradas.ts` y sus rutas en `apps/api/src/interface/http/rutas/entradas.ts`
+- [X] T023 [US4] Crear "Entradas" en el detalle del concierto (tipos, generar, descarga CSV y página para imprimir con QR usando `qrcode` bajo demanda, anular, aforo en vivo) en `apps/web/src/modulos/eventos/entradas/`
 
 ## Phase 7: User Story 5 - El garitero en la puerta (P2)
 

@@ -1,8 +1,10 @@
 import type { Choque } from "@pichangaflow/shared";
 import type { BloqueoGuardado, DiaEspecial } from "../../../apps/api/src/application/puertos/complejo";
+import type { EntradaGuardada, RepositorioEntradas } from "../../../apps/api/src/application/puertos/entradas";
 import type { Aprobacion, EventoGuardado, PagoEventoGuardado, RepositorioEventos } from "../../../apps/api/src/application/puertos/eventos";
 import type { ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
+import { generarCodigoEntrada, validarEntradas } from "../../../apps/api/src/domain/eventos/entradas";
 import { validarPago, validarTransicionEvento } from "../../../apps/api/src/domain/eventos/eventos";
 import type { cajaEnMemoria } from "./dobles-caja";
 import type { canchasEnMemoria, reservasEnMemoria } from "./dobles";
@@ -223,5 +225,56 @@ export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, ca
     },
   };
 
-  return { eventos, pagos, tarifas, datos, reservaDeEvento, repositorio };
+  const entradas: EntradaGuardada[] = [];
+  /** De qué tipo es cada entrada (como `tipo_entrada_id`). */
+  const tipoDe = new Map<string, string>();
+  const tipos: { id: string; eventoId: string; nombre: string; cantidad: number }[] = [];
+  const solicitudes = new Set<string>();
+
+  /** Entradas de los conciertos con las mismas reglas que la base. */
+  const repositorioEntradas: RepositorioEntradas = {
+    generar: async (eventoId, { id, tipos: nuevos }) => {
+      const evento = buscar(eventoId);
+      if (!evento) return null;
+      if (solicitudes.has(id)) return { nuevo: false };
+      const delEvento = tipos.filter((tipo) => tipo.eventoId === eventoId);
+      validarEntradas(evento, delEvento.reduce((suma, tipo) => suma + tipo.cantidad, 0), nuevos.reduce((suma, tipo) => suma + tipo.cantidad, 0));
+      for (const { nombre, cantidad } of nuevos) {
+        let tipo = delEvento.find((actual) => actual.nombre.toLowerCase() === nombre.toLowerCase());
+        if (tipo) tipo.cantidad += cantidad;
+        else tipos.push((tipo = { id: crypto.randomUUID(), eventoId, nombre, cantidad }));
+        for (let i = 0; i < cantidad; i++) {
+          const entradaId = crypto.randomUUID();
+          tipoDe.set(entradaId, tipo.id);
+          entradas.push({ id: entradaId, eventoId, tipo: tipo.nombre, codigo: generarCodigoEntrada(), estado: "valida", usadaEn: null, motivoAnulacion: null });
+        }
+      }
+      solicitudes.add(id);
+      auditoria.push({ accion: "entradas.generar" });
+      return { nuevo: true };
+    },
+    listar: async (eventoId) =>
+      entradas
+        .filter((entrada) => entrada.eventoId === eventoId)
+        .sort((a, b) => a.tipo.localeCompare(b.tipo) || a.codigo.localeCompare(b.codigo))
+        .map((entrada) => structuredClone(entrada)),
+    anular: async (id, { motivo }) => {
+      const entrada = entradas.find((actual) => actual.id === id);
+      if (!entrada) return null;
+      if (entrada.estado !== "valida") throw new ErrorDeNegocio("transicion_invalida", entrada.estado === "usada" ? "Esta entrada ya se usó en la puerta." : "Esta entrada ya está anulada.");
+      Object.assign(entrada, { estado: "anulada", motivoAnulacion: motivo });
+      auditoria.push({ accion: "entrada.anular" });
+      return structuredClone(entrada);
+    },
+    conteo: async (eventoId) =>
+      tipos
+        .filter((tipo) => tipo.eventoId === eventoId)
+        .sort((a, b) => a.nombre.localeCompare(b.nombre))
+        .map((tipo) => {
+          const suyas = entradas.filter((entrada) => tipoDe.get(entrada.id) === tipo.id);
+          return { nombre: tipo.nombre, cantidad: suyas.length, usadas: suyas.filter((e) => e.estado === "usada").length, anuladas: suyas.filter((e) => e.estado === "anulada").length };
+        }),
+  };
+
+  return { eventos, pagos, tarifas, datos, reservaDeEvento, repositorio, entradas, repositorioEntradas };
 }

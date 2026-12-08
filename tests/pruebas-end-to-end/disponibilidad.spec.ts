@@ -169,10 +169,12 @@ async function comoCliente(page: Page, { correoConfirmado = true } = {}) {
     pedidos.separar.push(ruta.request().postDataJSON());
     return ruta.fulfill({ status: 201, json: reserva() });
   });
-  await page.route(`**/api/reservas/${RESERVA_ID}`, (ruta) => ruta.fulfill({ json: reserva() }));
+  // Como el servidor: tras subir la captura, recargar la reserva (por ejemplo al conectarse en vivo) ya la trae por verificar.
+  const conCaptura = () => reserva({ estado: "por_verificar", venceEn: null, mediosPago: [], pago: { medio: "plin", numeroOperacion: "00123", estado: "por_verificar", tieneCaptura: true } });
+  await page.route(`**/api/reservas/${RESERVA_ID}`, (ruta) => ruta.fulfill({ json: pedidos.captura.length > 0 ? conCaptura() : reserva() }));
   await page.route(`**/api/reservas/${RESERVA_ID}/captura?**`, (ruta) => {
     pedidos.captura.push(ruta.request().url());
-    return ruta.fulfill({ json: reserva({ estado: "por_verificar", venceEn: null, mediosPago: [], pago: { medio: "plin", numeroOperacion: "00123", estado: "por_verificar", tieneCaptura: true } }) });
+    return ruta.fulfill({ json: conCaptura() });
   });
   return pedidos;
 }

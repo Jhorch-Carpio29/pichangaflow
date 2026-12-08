@@ -130,6 +130,7 @@ export const MENUS: Record<Rol, MenuRol> = {
           { nombre: "Agenda del día", icono: CalendarDays, destino: "/panel/agenda" },
           { nombre: "Pagos por verificar", icono: BadgeCheck, destino: "/panel/pagos" },
           { nombre: "Nueva reserva", icono: CalendarPlus, destino: "/panel/reservas/nueva" },
+          { nombre: "Eventos", icono: CalendarRange, destino: "/panel/eventos" },
         ],
       },
       {

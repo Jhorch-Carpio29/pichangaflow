@@ -27,8 +27,8 @@ async function aDevoluciones(guardadas: DevolucionGuardada[], contexto: Contexto
     hechaPor: devolucion.hechaPor ? (personas.get(devolucion.hechaPor) ?? ALGUIEN) : null,
     hechaEn: devolucion.hechaEn?.toISOString() ?? null,
     reserva: {
-      id: devolucion.reservaId,
-      canchaNombre: canchas.get(devolucion.reserva.canchaId) ?? "Cancha",
+      id: (devolucion.reservaId ?? devolucion.eventoId) as string,
+      canchaNombre: devolucion.eventoId ? "Evento" : (canchas.get(devolucion.reserva.canchaId ?? "") ?? "Cancha"),
       inicio: devolucion.reserva.inicio.toISOString(),
       fin: devolucion.reserva.fin.toISOString(),
       clienteNombre: devolucion.reserva.clienteNombre,

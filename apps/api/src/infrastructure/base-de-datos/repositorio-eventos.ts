@@ -1,15 +1,18 @@
 import type { Choque } from "@pichangaflow/shared";
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql, type SQL } from "drizzle-orm";
-import type { Aprobacion, CanchaConTarifaDia, EventoGuardado, FiltroEventos, NuevoEventoGuardado, RepositorioEventos } from "../../application/puertos/eventos";
+import type { Aprobacion, CanchaConTarifaDia, EventoGuardado, NuevoPagoEvento, PagoEventoGuardado, FiltroEventos, NuevoEventoGuardado, RepositorioEventos } from "../../application/puertos/eventos";
 import { ErrorDeNegocio } from "../../domain/errores";
-import { validarTransicionEvento } from "../../domain/eventos/eventos";
+import { validarPago, validarTransicionEvento } from "../../domain/eventos/eventos";
 import { enEmpresa, type BaseEmpresa, type TransaccionEmpresa } from "./conexion-empresa";
-import { auditoria, bloqueo, cancha, diaEspecial, evento, eventoCancha, politica, reserva } from "./esquema-empresa";
+import { auditoria, bloqueo, cancha, devolucion, diaEspecial, evento, eventoCancha, movimientoCaja, pagoEvento, politica, reserva } from "./esquema-empresa";
+import { turnoAbiertoDe } from "./repositorio-reservas";
 
 /** Código de PostgreSQL cuando la restricción EXCLUDE impide una reserva cruzada, o cuando dos se esperan entre sí. */
 const RESERVA_CRUZADA = "23P01";
 const BLOQUEO_MUTUO = "40P01";
 const OCUPADO = "Alguien acaba de tomar esos días. Revisa los choques.";
+const CLAVE_REPETIDA = "23505";
+const SIN_ADELANTO = "No se pagó el adelanto a tiempo.";
 
 const codigoDe = (error: unknown) => (((error as { cause?: unknown }).cause ?? error) as { code?: string }).code;
 
@@ -165,6 +168,98 @@ export class EventosPostgres implements RepositorioEventos {
     });
   }
 
+  async pagar(id: string, nuevo: NuevoPagoEvento): Promise<{ evento: EventoGuardado; pago: PagoEventoGuardado; nuevo: boolean } | null> {
+    try {
+      return await this.en(async (tx) => {
+        // Un reintento del navegador: el pago ya existe y no se cobra otra vez.
+        const [yaHecho] = await tx.select().from(pagoEvento).where(eq(pagoEvento.id, nuevo.id));
+        if (yaHecho) return { evento: (await this.leer(tx, eq(evento.id, yaHecho.eventoId)))[0] as EventoGuardado, pago: yaHecho, nuevo: false };
+
+        const turnoId = await turnoAbiertoDe(tx, nuevo.creadoPor);
+        // Bloqueado: dos cobros a la vez nunca pasan el saldo.
+        const [actual] = await tx.select({ estado: evento.estado, total: evento.total, pagado: evento.pagado, adelanto: evento.adelanto }).from(evento).where(eq(evento.id, id)).for("update");
+        if (!actual) return null;
+        validarPago(actual.estado, actual.total, actual.pagado, nuevo.monto);
+
+        const pagado = actual.pagado + nuevo.monto;
+        const confirma = actual.estado === "aprobado" && pagado >= (actual.adelanto ?? 0);
+        const [pago] = await tx.insert(pagoEvento).values({ ...nuevo, eventoId: id, turnoId }).returning();
+        await tx.insert(movimientoCaja).values({ turnoId, tipo: "evento", medio: nuevo.medio, monto: nuevo.monto, eventoId: id, numeroOperacion: nuevo.numeroOperacion, creadoPor: nuevo.creadoPor });
+        await tx
+          .update(evento)
+          .set({ pagado, ...(confirma ? { estado: "confirmado" as const, venceEn: null } : {}) })
+          .where(eq(evento.id, id));
+        await tx.insert(auditoria).values({
+          usuarioId: nuevo.creadoPor,
+          accion: "evento.pagar",
+          antes: { eventoId: id, estado: actual.estado, pagado: actual.pagado },
+          despues: { eventoId: id, estado: confirma ? "confirmado" : actual.estado, pagado, pagoId: nuevo.id, turnoId, medio: nuevo.medio, monto: nuevo.monto },
+        });
+        return { evento: (await this.leer(tx, eq(evento.id, id)))[0] as EventoGuardado, pago: pago as PagoEventoGuardado, nuevo: true };
+      });
+    } catch (error) {
+      // El mismo cobro enviado dos veces a la vez: el segundo encuentra el del primero.
+      if (codigoDe(error) !== CLAVE_REPETIDA) throw error;
+      const pago = await this.pago(nuevo.id);
+      if (!pago) throw error;
+      return { evento: (await this.buscar(pago.eventoId)) as EventoGuardado, pago, nuevo: false };
+    }
+  }
+
+  pagos(eventoId: string): Promise<PagoEventoGuardado[]> {
+    return this.en((tx) => tx.select(CAMPOS_PAGO).from(pagoEvento).where(eq(pagoEvento.eventoId, eventoId)).orderBy(asc(pagoEvento.creadoEn)));
+  }
+
+  pago(id: string): Promise<PagoEventoGuardado | null> {
+    return this.en(async (tx) => (await tx.select(CAMPOS_PAGO).from(pagoEvento).where(eq(pagoEvento.id, id)))[0] ?? null);
+  }
+
+  cancelar(id: string, datos: { motivo: string; usuarioId: string; devolucion: (evento: EventoGuardado) => number }): Promise<{ evento: EventoGuardado; devolucion: number } | null> {
+    return this.en(async (tx) => {
+      await tx.select({ id: evento.id }).from(evento).where(eq(evento.id, id)).for("update");
+      const [actual] = await this.leer(tx, eq(evento.id, id));
+      if (!actual) return null;
+      validarTransicionEvento(actual.estado, "cancelado");
+      const monto = datos.devolucion(actual);
+      await this.anular(tx, actual, datos.motivo, monto);
+      await tx.insert(auditoria).values({
+        usuarioId: datos.usuarioId,
+        accion: "evento.cancelar",
+        antes: { eventoId: id, estado: actual.estado, pagado: actual.pagado },
+        despues: { eventoId: id, estado: "cancelado", motivo: datos.motivo, devolucion: monto },
+      });
+      return { evento: (await this.leer(tx, eq(evento.id, id)))[0] as EventoGuardado, devolucion: monto };
+    });
+  }
+
+  vencer(): Promise<EventoGuardado[]> {
+    return this.en(async (tx) => {
+      const vencidos = await this.leer(tx, and(eq(evento.estado, "aprobado"), lte(evento.venceEn, sql`now()`)));
+      for (const vencido of vencidos) {
+        // Bloqueado y releído: si justo pagó el adelanto, ya está confirmado y no se toca.
+        const [fila] = await tx.select({ estado: evento.estado }).from(evento).where(eq(evento.id, vencido.id)).for("update");
+        if (fila?.estado !== "aprobado") continue;
+        await this.anular(tx, vencido, SIN_ADELANTO, vencido.pagado);
+      }
+      const ids = vencidos.map(({ id }) => id);
+      return ids.length === 0 ? [] : this.leer(tx, and(inArray(evento.id, ids), eq(evento.estado, "cancelado")));
+    });
+  }
+
+  finalizar(hoy: string): Promise<EventoGuardado[]> {
+    return this.en(async (tx) => {
+      const filas = await tx.update(evento).set({ estado: "finalizado" }).where(and(eq(evento.estado, "confirmado"), sql`${evento.ultimoDia} < ${hoy}::date`)).returning({ id: evento.id });
+      return filas.length === 0 ? [] : this.leer(tx, inArray(evento.id, filas.map(({ id }) => id)));
+    });
+  }
+
+  /** Cancela, libera los días apartados y deja pendiente lo que haya que devolver. */
+  private async anular(tx: TransaccionEmpresa, actual: EventoGuardado, motivo: string, devolver: number) {
+    await tx.update(evento).set({ estado: "cancelado", motivo, venceEn: null }).where(eq(evento.id, actual.id));
+    await tx.update(reserva).set({ estado: "cancelada", motivo }).where(and(eq(reserva.eventoId, actual.id), eq(reserva.estado, "pagada")));
+    if (devolver > 0) await tx.insert(devolucion).values({ eventoId: actual.id, monto: devolver, estado: "pendiente", motivo });
+  }
+
   /** Una reserva de origen "evento" por cancha: el EXCLUDE de las reservas impide cualquier cruce. */
   private async apartarDias(tx: TransaccionEmpresa, eventoId: string, clienteNombre: string, aprobacion: Aprobacion) {
     // Las separaciones vencidas no deben chocar: se liberan antes.
@@ -286,6 +381,17 @@ export class EventosPostgres implements RepositorioEventos {
     });
   }
 }
+
+const CAMPOS_PAGO = {
+  id: pagoEvento.id,
+  eventoId: pagoEvento.eventoId,
+  monto: pagoEvento.monto,
+  medio: pagoEvento.medio,
+  recibido: pagoEvento.recibido,
+  numeroOperacion: pagoEvento.numeroOperacion,
+  creadoPor: pagoEvento.creadoPor,
+  creadoEn: pagoEvento.creadoEn,
+};
 
 const ESTADO_RESERVA: Record<string, string> = { separada: "Separada", por_verificar: "Pago por verificar", pagada: "Pagada" };
 

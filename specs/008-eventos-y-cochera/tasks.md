@@ -38,10 +38,10 @@
 
 **Prueba independiente**: aprobar S/ 800, cobrar S/ 400 en Yape, verlo confirmado con saldo S/ 400; otro sin adelanto vence y libera.
 
-- [ ] T017 [P] [US3] Pruebas de pagos (sin turno, más que el saldo, idempotente, confirma con el adelanto, movimiento en el turno), vencimiento, fin, cancelación con devolución y "Mis eventos" en `tests/pruebas-unitarias/api/pagos-eventos.test.ts`
-- [ ] T018 [US3] Crear cobrar, cancelar y "Mis eventos" en `apps/api/src/application/casos-de-uso/eventos/pagos.ts`; vencer y finalizar en la tarea programada de `apps/api/src/application/casos-de-uso/reservas/` (la de cada minuto); comprobante con `pagoEventoId`; rutas `pagos`, `cancelar` y `/api/mis-eventos`
-- [ ] T019 [US3] Pruebas de integración de dos cobros simultáneos que pasarían el saldo y del vencimiento que libera los días en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
-- [ ] T020 [US3] Sumar al detalle del evento el cobro (con `Cobro` y comprobante de la 007) y cancelar con devolución; crear "Mis eventos" en `cuenta/eventos`; la devolución de evento aparece en las pendientes del turno de caja
+- [X] T017 [P] [US3] Pruebas de pagos (sin turno, más que el saldo, idempotente, confirma con el adelanto, movimiento en el turno), vencimiento, fin, cancelación con devolución y "Mis eventos" en `tests/pruebas-unitarias/api/pagos-eventos.test.ts`
+- [X] T018 [US3] Crear cobrar, cancelar y "Mis eventos" en `apps/api/src/application/casos-de-uso/eventos/pagos.ts`; vencer y finalizar en la tarea programada de `apps/api/src/application/casos-de-uso/reservas/` (la de cada minuto); comprobante con `pagoEventoId`; rutas `pagos`, `cancelar` y `/api/mis-eventos` (el vencimiento automático avisa en vivo pero aún no manda correo: la tarea programada no conoce la dirección web del complejo; el cajero ve "Eventos" en su menú para cobrar)
+- [X] T019 [US3] Pruebas de integración de dos cobros simultáneos que pasarían el saldo y del vencimiento que libera los días en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
+- [X] T020 [US3] Sumar al detalle del evento el cobro (con `Cobro` y comprobante de la 007) y cancelar con devolución; crear "Mis eventos" en `cuenta/eventos`; la devolución de evento aparece en las pendientes del turno de caja
 
 ## Phase 6: User Story 4 - Entradas de concierto y aforo en vivo (P2)
 

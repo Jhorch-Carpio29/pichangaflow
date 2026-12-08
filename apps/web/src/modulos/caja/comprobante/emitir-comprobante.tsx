@@ -11,8 +11,8 @@ import { Segmentado } from "@/components/ui/segmentado";
 import { useEmitirComprobante } from "../mostrador/api";
 
 type EmitirComprobanteProps = {
-  /** El cobro que se comprueba: una reserva o una venta. */
-  cobro: { reservaId: string } | { ventaId: string };
+  /** El cobro que se comprueba: una reserva, una venta o un pago de evento. */
+  cobro: { reservaId: string } | { ventaId: string } | { pagoEventoId: string };
   /** Para llenar el DNI si el cliente ya se conoce. */
   dni?: string;
   nombre?: string;

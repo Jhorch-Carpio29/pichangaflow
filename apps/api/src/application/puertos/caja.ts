@@ -32,6 +32,7 @@ export type NuevoMovimientoGuardado = Pick<MovimientoGuardado, "tipo" | "medio" 
   creadoPor: string;
   reservaId?: string;
   ventaId?: string;
+  eventoId?: string;
   devolucionId?: string;
 };
 
@@ -67,6 +68,7 @@ export type ComprobanteGuardado = {
   numero: number;
   ventaId: string | null;
   reservaId: string | null;
+  pagoEventoId: string | null;
   documento: { tipo: "dni" | "ruc"; numero: string } | null;
   clienteNombre: string | null;
   detalle: LineaComprobante[];

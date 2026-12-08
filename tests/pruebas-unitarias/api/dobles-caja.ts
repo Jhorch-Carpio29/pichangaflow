@@ -97,7 +97,7 @@ export function mostradorEnMemoria(reloj: { ahora: Date }) {
     },
     emitirComprobante: async (nuevo) => {
       const existente = datos.comprobantes.find(
-        (actual) => (nuevo.reservaId && actual.reservaId === nuevo.reservaId) || (nuevo.ventaId && actual.ventaId === nuevo.ventaId),
+        (actual) => (nuevo.reservaId && actual.reservaId === nuevo.reservaId) || (nuevo.ventaId && actual.ventaId === nuevo.ventaId) || (nuevo.pagoEventoId && actual.pagoEventoId === nuevo.pagoEventoId),
       );
       // Como la secuencia de la base, el número se gasta aunque el cobro ya tuviera comprobante.
       const numero = datos.siguiente++;

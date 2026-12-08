@@ -65,7 +65,9 @@ export type CobroEnCaja = { usuarioId: string; medio: MedioCaja; numeroOperacion
 /** Dinero a devolver al cliente por una cancelación a tiempo (RF-PAG-07). */
 export type DevolucionGuardada = {
   id: string;
-  reservaId: string;
+  /** De una reserva o de un evento (008): uno de los dos. */
+  reservaId: string | null;
+  eventoId: string | null;
   monto: number;
   estado: "pendiente" | "hecha";
   motivo: string | null;
@@ -73,7 +75,8 @@ export type DevolucionGuardada = {
   medio: MedioCaja | null;
   hechaPor: string | null;
   hechaEn: Date | null;
-  reserva: { canchaId: string; inicio: Date; fin: Date; clienteNombre: string; clienteCelular: string | null };
+  /** Lo que se devolvió: la reserva, o los días del evento (sin cancha). */
+  reserva: { canchaId: string | null; inicio: Date; fin: Date; clienteNombre: string; clienteCelular: string | null };
 };
 
 /** Reservas de una empresa, en su base. La base es la verdad final contra la sobreventa (EXCLUDE). */

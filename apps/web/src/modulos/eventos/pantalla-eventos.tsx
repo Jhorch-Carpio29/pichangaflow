@@ -11,6 +11,7 @@ import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Selector } from "@/components/ui/selector";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
+import { useSesion } from "@/modulos/acceso/api";
 import { useEventos, useRegistrarEvento, useTarifasEventos } from "./api";
 import { FormularioEvento } from "./formulario-evento";
 import { TarjetaEvento } from "./lista-eventos";
@@ -57,10 +58,11 @@ export function PantallaEventos() {
   const [mes, setMes] = useState(mesActual);
   const [estado, setEstado] = useState<EstadoEvento | "">("");
   const { data: eventos, error } = useEventos({ mes, estado: estado || undefined });
+  const { data: sesion } = useSesion();
 
   return (
     <Tarjeta>
-      <EncabezadoTarjeta titulo="Eventos del mes" descripcion="Alquileres por días de canchas o de todo el complejo." acciones={<RegistrarEvento />} />
+      <EncabezadoTarjeta titulo="Eventos del mes" descripcion="Alquileres por días de canchas o de todo el complejo." acciones={sesion?.rol === "admin_empresa" ? <RegistrarEvento /> : undefined} />
       <CuerpoTarjeta className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo etiqueta="Mes" name="mes" type="month" value={mes} onChange={(e) => setMes(e.currentTarget.value)} />

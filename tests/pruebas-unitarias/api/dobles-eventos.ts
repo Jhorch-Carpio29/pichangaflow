@@ -1,21 +1,24 @@
 import type { Choque } from "@pichangaflow/shared";
 import type { BloqueoGuardado, DiaEspecial } from "../../../apps/api/src/application/puertos/complejo";
-import type { Aprobacion, EventoGuardado, RepositorioEventos } from "../../../apps/api/src/application/puertos/eventos";
+import type { Aprobacion, EventoGuardado, PagoEventoGuardado, RepositorioEventos } from "../../../apps/api/src/application/puertos/eventos";
 import type { ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
-import { validarTransicionEvento } from "../../../apps/api/src/domain/eventos/eventos";
+import { validarPago, validarTransicionEvento } from "../../../apps/api/src/domain/eventos/eventos";
+import type { cajaEnMemoria } from "./dobles-caja";
 import type { canchasEnMemoria, reservasEnMemoria } from "./dobles";
 
 type Fuentes = {
   canchas: ReturnType<typeof canchasEnMemoria>;
   reservas: ReturnType<typeof reservasEnMemoria>;
+  caja: ReturnType<typeof cajaEnMemoria>;
   calendario: { especiales: DiaEspecial[]; bloqueos: BloqueoGuardado[] };
   auditoria: { accion: string }[];
 };
 
 /** Eventos de una empresa en memoria, con las mismas reglas que la base: los días aprobados son reservas. */
-export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, calendario, auditoria }: Fuentes) {
+export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, caja, calendario, auditoria }: Fuentes) {
   const eventos: EventoGuardado[] = [];
+  const pagos: PagoEventoGuardado[] = [];
   const tarifas = new Map<string, number | null>();
   const datos = { tarifaComplejo: null as number | null };
   /** De qué evento es cada reserva que aparta días. */
@@ -52,6 +55,30 @@ export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, ca
         pago: null,
         // El doble de reservas lo usa para mostrar el turno como "evento".
         ...({ eventoId: evento.id } as object),
+      });
+    }
+  };
+
+  /** Cancela, libera sus días y deja pendiente lo que haya que devolver (como la base). */
+  const anular = (evento: EventoGuardado, motivo: string, devolver: number) => {
+    Object.assign(evento, { estado: "cancelado", motivo, venceEn: null });
+    for (const reserva of reservas.reservas) {
+      if (reservaDeEvento.get(reserva.id) === evento.id && reserva.estado === "pagada") Object.assign(reserva, { estado: "cancelada", motivo });
+    }
+    if (devolver > 0) {
+      const { inicio, fin } = { inicio: new Date(`${evento.primerDia}T05:00:00.000Z`), fin: new Date(`${evento.ultimoDia}T05:00:00.000Z`) };
+      reservas.devoluciones.push({
+        id: crypto.randomUUID(),
+        reservaId: null,
+        eventoId: evento.id,
+        monto: devolver,
+        estado: "pendiente",
+        motivo,
+        creadaEn: new Date(reloj.ahora),
+        medio: null,
+        hechaPor: null,
+        hechaEn: null,
+        reserva: { canchaId: null, inicio, fin: new Date(fin.getTime() + 86_400_000), clienteNombre: evento.cliente.nombre, clienteCelular: evento.contacto.celular },
       });
     }
   };
@@ -120,6 +147,45 @@ export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, ca
           )
           .sort((a, b) => (filtro.usuarioId ? b.primerDia.localeCompare(a.primerDia) : a.primerDia.localeCompare(b.primerDia))),
       ),
+    pagar: async (id, nuevo) => {
+      const yaHecho = pagos.find((pago) => pago.id === nuevo.id);
+      if (yaHecho) return { evento: structuredClone(buscar(yaHecho.eventoId) as EventoGuardado), pago: structuredClone(yaHecho), nuevo: false };
+      // Como en la base: el pago entra al turno de quien cobra en la misma transacción.
+      return caja.repositorio.enTurnoAbierto(nuevo.creadoPor, async ({ turno }, operaciones) => {
+        const evento = buscar(id);
+        if (!evento) return null;
+        validarPago(evento.estado, evento.total, evento.pagado, nuevo.monto);
+        await operaciones.agregarMovimiento({ tipo: "evento", medio: nuevo.medio, monto: nuevo.monto, motivo: null, numeroOperacion: nuevo.numeroOperacion, creadoPor: nuevo.creadoPor, eventoId: id });
+        await operaciones.auditar({ usuarioId: nuevo.creadoPor, accion: "evento.pagar", despues: { eventoId: id, turnoId: turno.id, monto: nuevo.monto } });
+        const pago: PagoEventoGuardado = { ...nuevo, eventoId: id, creadoEn: new Date(reloj.ahora) };
+        pagos.push(pago);
+        evento.pagado += nuevo.monto;
+        if (evento.estado === "aprobado" && evento.pagado >= (evento.adelanto ?? 0)) Object.assign(evento, { estado: "confirmado", venceEn: null });
+        auditoria.push({ accion: "evento.pagar" });
+        return { evento: structuredClone(evento), pago: structuredClone(pago), nuevo: true };
+      });
+    },
+    pagos: async (eventoId) => structuredClone(pagos.filter((pago) => pago.eventoId === eventoId)),
+    pago: async (id) => structuredClone(pagos.find((pago) => pago.id === id) ?? null),
+    cancelar: async (id, { motivo, devolucion }) => {
+      const evento = buscar(id);
+      if (!evento) return null;
+      validarTransicionEvento(evento.estado, "cancelado");
+      const monto = devolucion(structuredClone(evento));
+      anular(evento, motivo, monto);
+      auditoria.push({ accion: "evento.cancelar" });
+      return { evento: structuredClone(evento), devolucion: monto };
+    },
+    vencer: async () => {
+      const vencidos = eventos.filter((evento) => evento.estado === "aprobado" && evento.venceEn !== null && evento.venceEn <= reloj.ahora);
+      for (const evento of vencidos) anular(evento, "No se pagó el adelanto a tiempo.", evento.pagado);
+      return structuredClone(vencidos);
+    },
+    finalizar: async (hoy) => {
+      const terminados = eventos.filter((evento) => evento.estado === "confirmado" && evento.ultimoDia < hoy);
+      for (const evento of terminados) evento.estado = "finalizado";
+      return structuredClone(terminados);
+    },
     choques: async ({ canchaIds, inicio, fin, primerDia, ultimoDia, sinEvento }) => {
       const choques: Choque[] = [];
       for (const reserva of reservas.reservas) {
@@ -157,5 +223,5 @@ export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, ca
     },
   };
 
-  return { eventos, tarifas, datos, reservaDeEvento, repositorio };
+  return { eventos, pagos, tarifas, datos, reservaDeEvento, repositorio };
 }

@@ -1,11 +1,11 @@
-import { formatearSoles, LEYENDA_COMPROBANTE, MEDIOS_CAJA, type Comprobante, type NuevoComprobante } from "@pichangaflow/shared";
+import { formatearSoles, LEYENDA_COMPROBANTE, MEDIOS_CAJA, TIPOS_EVENTO, type Comprobante, type NuevoComprobante } from "@pichangaflow/shared";
 import { marcaDe } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias, DireccionDe } from "../../dependencias";
 import type { ComprobanteGuardado } from "../../puertos/caja";
 import { horarioEnTexto, type ContextoReserva } from "../reservas/comun";
 
-type Deps = Pick<Dependencias, "mostradorDe" | "reservasDe" | "canchasDe" | "complejoDe" | "usuarios" | "tiendaDe">;
+type Deps = Pick<Dependencias, "mostradorDe" | "reservasDe" | "canchasDe" | "complejoDe" | "usuarios" | "tiendaDe" | "eventosDe">;
 
 const NO_ENCONTRADO = "No encontramos ese comprobante.";
 
@@ -26,11 +26,32 @@ export async function emitirComprobante(pedido: NuevoComprobante, contexto: Cont
     const guardado = await deps.mostradorDe(empresa).emitirComprobante({
       ventaId: venta.id,
       reservaId: null,
+      pagoEventoId: null,
       documento,
       clienteNombre: pedido.documento?.nombre ?? null,
       detalle: venta.lineas.map(({ nombre, cantidad, precio }) => ({ descripcion: nombre, cantidad, precio })),
       total: venta.total,
       medio: venta.medio,
+      emitidoPor: usuario.id,
+    });
+    return armar(guardado, contexto, deps);
+  }
+
+  if (pedido.pagoEventoId) {
+    const repositorio = deps.eventosDe(empresa);
+    const pago = await repositorio.pago(pedido.pagoEventoId);
+    const evento = pago ? await repositorio.buscar(pago.eventoId) : null;
+    if (!pago || !evento) throw new ErrorDeNegocio("recurso_no_encontrado", "No encontramos ese pago del evento.");
+    const dias = evento.primerDia === evento.ultimoDia ? evento.primerDia : `${evento.primerDia} al ${evento.ultimoDia}`;
+    const guardado = await deps.mostradorDe(empresa).emitirComprobante({
+      ventaId: null,
+      reservaId: null,
+      pagoEventoId: pago.id,
+      documento,
+      clienteNombre: pedido.documento?.nombre ?? evento.cliente.nombre,
+      detalle: [{ descripcion: `Pago del evento (${TIPOS_EVENTO[evento.tipo]}), ${dias}`, cantidad: 1, precio: pago.monto }],
+      total: pago.monto,
+      medio: pago.medio,
       emitidoPor: usuario.id,
     });
     return armar(guardado, contexto, deps);
@@ -47,6 +68,7 @@ export async function emitirComprobante(pedido: NuevoComprobante, contexto: Cont
   const guardado = await deps.mostradorDe(empresa).emitirComprobante({
     ventaId: null,
     reservaId: reserva.id,
+    pagoEventoId: null,
     documento,
     clienteNombre: pedido.documento?.nombre ?? reserva.cliente.nombre,
     detalle: [{ descripcion: `Alquiler de ${cancha} (${turnos}), ${horarioEnTexto(reserva)}`, cantidad: 1, precio: reserva.monto }],

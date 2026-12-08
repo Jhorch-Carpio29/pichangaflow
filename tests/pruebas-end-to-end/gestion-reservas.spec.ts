@@ -9,7 +9,7 @@ const ANA = "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const BETO = "8a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4e";
 const DEVOLUCION = "9a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4f";
 
-const ACCIONES = { cancelar: false, devolucion: null, reprogramar: false, plazoHasta: "2030-01-07T00:00:00.000Z", inasistencia: false };
+const ACCIONES: { cancelar: boolean; devolucion: number | null; reprogramar: boolean; plazoHasta: string; inasistencia: boolean } = { cancelar: false, devolucion: null, reprogramar: false, plazoHasta: "2030-01-07T00:00:00.000Z", inasistencia: false };
 
 const reserva = (id: string, nombre: string, inicio: string, acciones: Partial<typeof ACCIONES> = {}, extra: object = {}) => ({
   id,

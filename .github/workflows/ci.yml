@@ -82,7 +82,7 @@ jobs:
     needs: [calidad, integracion, end-to-end]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLICAR == 'si'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     concurrency:
       group: publicacion
       cancel-in-progress: false
@@ -102,13 +102,32 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
 
+      # Si la API de Cloudflare falla un momento, la subida se reintenta hasta 3 veces.
       - name: Publicar el back
-        run: npm run desplegar -w @pichangaflow/api
+        working-directory: apps/api
+        run: |
+          for intento in 1 2 3; do
+            npx wrangler deploy --env production && exit 0
+            echo "::warning::Falló la publicación del back (intento $intento). Se reintenta en 30 s."
+            sleep 30
+          done
+          exit 1
 
-      - name: Publicar el front
-        run: npm run desplegar -w @pichangaflow/web
+      - name: Construir el front
+        working-directory: apps/web
+        run: npx opennextjs-cloudflare build
         env:
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
+
+      - name: Publicar el front
+        working-directory: apps/web
+        run: |
+          for intento in 1 2 3; do
+            npx opennextjs-cloudflare deploy && exit 0
+            echo "::warning::Falló la publicación del front (intento $intento). Se reintenta en 30 s."
+            sleep 30
+          done
+          exit 1
 
       - name: Prueba de humo
         run: |

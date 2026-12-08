@@ -43,3 +43,12 @@ export function useAgenda(fecha: string) {
     placeholderData: (anterior) => anterior,
   });
 }
+
+/** Marca que el cliente no llegó (15 minutos después del inicio). */
+export function useMarcarInasistencia() {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => pedirApi(`/api/reservas/${id}/inasistencia`, { metodo: "POST", esquema: esquemaReserva }),
+    onSettled: () => cliente.invalidateQueries({ queryKey: CLAVES_AGENDA }),
+  });
+}

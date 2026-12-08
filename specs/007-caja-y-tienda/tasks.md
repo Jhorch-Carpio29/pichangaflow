@@ -58,9 +58,9 @@
 
 **Prueba independiente**: cancelar una pagada desde la agenda, marcar la devolución en efectivo y ver el esperado menor.
 
-- [ ] T027 [P] [US5] Pruebas de cancelar y reprogramar por el personal (dentro y fuera de plazo, diferencia cobrada en el turno), devoluciones (marcar hecha, efectivo resta del turno, doble clic) e inasistencia (antes y después de 15 minutos) en `tests/pruebas-unitarias/api/gestion-reservas.test.ts`
-- [ ] T028 [US5] Ampliar cancelar y reprogramar al personal en `apps/api/src/application/casos-de-uso/reservas/mis-reservas.ts`; crear devoluciones e inasistencia en `apps/api/src/application/casos-de-uso/caja/devoluciones.ts`; rutas en `apps/api/src/interface/http/rutas/reservas.ts` y `caja.ts`
-- [ ] T029 [US5] Sumar a la "Agenda del día" las acciones cancelar, reprogramar, inasistencia y WhatsApp al cliente, y la lista de devoluciones pendientes en "Turno de caja", en `apps/web/src/modulos/reservas/caja/` y `apps/web/src/modulos/caja/`
+- [X] T027 [P] [US5] Pruebas de cancelar y reprogramar por el personal (dentro y fuera de plazo, diferencia cobrada en el turno), devoluciones (marcar hecha, efectivo resta del turno, doble clic) e inasistencia (antes y después de 15 minutos) en `tests/pruebas-unitarias/api/gestion-reservas.test.ts`
+- [X] T028 [US5] Ampliar cancelar y reprogramar al personal en `apps/api/src/application/casos-de-uso/reservas/mis-reservas.ts`; crear devoluciones e inasistencia en `apps/api/src/application/casos-de-uso/caja/devoluciones.ts`; rutas en `apps/api/src/interface/http/rutas/reservas.ts` y `caja.ts`
+- [X] T029 [US5] Sumar a la "Agenda del día" las acciones cancelar, reprogramar, inasistencia y WhatsApp al cliente, y la lista de devoluciones pendientes en "Turno de caja", en `apps/web/src/modulos/reservas/caja/` y `apps/web/src/modulos/caja/`
 
 ## Phase 8: User Story 6 - Anular ventas y stock en vivo (P2)
 

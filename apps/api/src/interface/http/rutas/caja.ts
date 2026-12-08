@@ -3,6 +3,9 @@ import {
   esquemaAperturaTurno,
   esquemaCierreTurno,
   esquemaDetalleTurno,
+  esquemaDevolucion,
+  esquemaDevoluciones,
+  esquemaDevolucionHecha,
   esquemaMovimientoCaja,
   esquemaMovimientosCaja,
   esquemaNuevoMovimiento,
@@ -11,6 +14,7 @@ import {
   esquemaTurnosCaja,
 } from "@pichangaflow/shared";
 import { exigirRol } from "../../../application/casos-de-uso/acceso/sesion";
+import { listarDevoluciones, marcarDevolucionHecha } from "../../../application/casos-de-uso/caja/devoluciones";
 import { abrirTurno, cerrarTurno, detalleTurno, listarTurnos, movimientosDelTurno, registrarMovimiento, turnoActual } from "../../../application/casos-de-uso/caja/turno";
 import type { EntornoApp } from "../contexto";
 import { exigirSesion } from "../middleware/peticion";
@@ -80,9 +84,25 @@ const rutaTurno = createRoute({
   responses: { 200: json("Turno y movimientos", esquemaDetalleTurno) },
 });
 
-/** Turno de caja: abrir, anotar, cerrar y revisar (RF-CAJ-01, RF-CAJ-07, RF-CAJ-08). */
+const rutaDevoluciones = createRoute({
+  method: "get",
+  path: "/api/devoluciones",
+  summary: "Devoluciones del complejo, las más antiguas primero",
+  request: { query: z.object({ estado: z.enum(["pendiente", "hecha"]).optional() }) },
+  responses: { 200: json("Devoluciones", esquemaDevoluciones) },
+});
+
+const rutaDevolucionHecha = createRoute({
+  method: "post",
+  path: "/api/devoluciones/{id}/hecha",
+  summary: "Marca una devolución como hecha; en efectivo sale de mi turno de caja",
+  request: { params: z.object({ id: z.uuid() }), body: { content: { "application/json": { schema: esquemaDevolucionHecha } } } },
+  responses: { 200: json("Devolución hecha", esquemaDevolucion) },
+});
+
+/** Turno de caja: abrir, anotar, cerrar y revisar (RF-CAJ-01, RF-CAJ-07, RF-CAJ-08); y devoluciones (FR-012). */
 export function registrarRutasCaja<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
-  app.use("/api/caja/*", exigirSesion<Env>());
+  for (const ruta of ["/api/caja/*", "/api/devoluciones", "/api/devoluciones/*"]) app.use(ruta, exigirSesion<Env>());
 
   const contexto = (sesion: Parameters<typeof contextoDe>[0]) => {
     exigirRol(sesion, CAJA);
@@ -106,4 +126,10 @@ export function registrarRutasCaja<Env extends object>(app: OpenAPIHono<EntornoA
   });
 
   app.openapi(rutaTurno, async (c) => c.json(await detalleTurno(c.req.valid("param").id, contexto(c.get("sesion")), c.get("deps")), 200));
+
+  app.openapi(rutaDevoluciones, async (c) => c.json(await listarDevoluciones(c.req.valid("query").estado, contexto(c.get("sesion")), c.get("deps")), 200));
+
+  app.openapi(rutaDevolucionHecha, async (c) =>
+    c.json(await marcarDevolucionHecha(c.req.valid("param").id, c.req.valid("json"), contexto(c.get("sesion")), c.get("deps")), 200),
+  );
 }

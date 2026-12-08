@@ -23,6 +23,7 @@ const TONO_ESTADO: Record<EstadoReserva, "neutro" | "exito" | "aviso" | "error" 
   pagada: "exito",
   vencida: "neutro",
   cancelada: "error",
+  no_se_presento: "neutro",
 };
 
 const NOMBRE_MEDIO = { yape: "Yape", plin: "Plin" } as const;

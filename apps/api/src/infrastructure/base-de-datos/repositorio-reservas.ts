@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, gt, inArray, lte, sql, type SQL } from "drizzle-orm";
-import type { NuevaReservaGuardada, PagoGuardado, RepositorioReservas, ReservaGuardada, ReservaMostradorGuardada } from "../../application/puertos/reservas";
+import type { CobroEnCaja, DevolucionGuardada, NuevaReservaGuardada, PagoGuardado, RepositorioReservas, ReservaGuardada, ReservaMostradorGuardada } from "../../application/puertos/reservas";
 import type { ReservaParaTurnos } from "../../domain/complejo/turnos";
 import { SIN_TURNO } from "../../domain/caja/caja";
 import { ErrorDeNegocio } from "../../domain/errores";
@@ -95,6 +95,40 @@ function traducirCruce(error: unknown): unknown {
  * Así cada intento ve al anterior ya terminado y el choque llega como "turno ocupado",
  * sin que Postgres tenga que cortar transacciones que se esperan entre sí.
  */
+/** Bloquea el turno de caja abierto de quien cobra: nadie lo cierra mientras entra este movimiento. */
+async function turnoAbiertoDe(tx: TransaccionEmpresa, usuarioId: string): Promise<string> {
+  const [turno] = await tx
+    .select({ id: turnoCaja.id })
+    .from(turnoCaja)
+    .where(and(eq(turnoCaja.usuarioId, usuarioId), eq(turnoCaja.estado, "abierto")))
+    .for("update");
+  if (!turno) throw new ErrorDeNegocio("sin_turno_caja", SIN_TURNO);
+  return turno.id;
+}
+
+const CAMPOS_DEVOLUCION = {
+  id: devolucion.id,
+  reservaId: devolucion.reservaId,
+  monto: devolucion.monto,
+  estado: devolucion.estado,
+  motivo: devolucion.motivo,
+  creadaEn: devolucion.creadaEn,
+  medio: devolucion.medio,
+  hechaPor: devolucion.hechaPor,
+  hechaEn: devolucion.hechaEn,
+  canchaId: reserva.canchaId,
+  inicio: CAMPOS.inicio,
+  fin: CAMPOS.fin,
+  clienteNombre: reserva.clienteNombre,
+  clienteCelular: reserva.clienteCelular,
+};
+
+type FilaDevolucion = Omit<DevolucionGuardada, "reserva"> & { canchaId: string; inicio: number; fin: number; clienteNombre: string; clienteCelular: string | null };
+
+function aDevolucion({ canchaId, inicio, fin, clienteNombre, clienteCelular, ...fila }: FilaDevolucion): DevolucionGuardada {
+  return { ...fila, reserva: { canchaId, inicio: segundos(inicio), fin: segundos(fin), clienteNombre, clienteCelular } };
+}
+
 async function enFilaPorCancha(tx: TransaccionEmpresa, canchaId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${canchaId}, 0))`);
 }
@@ -200,13 +234,7 @@ export class ReservasPostgres implements RepositorioReservas {
         const [yaHecha] = await this.leer(tx, eq(reserva.id, nueva.id));
         if (yaHecha) return { reserva: yaHecha, nueva: false };
 
-        // Bloquea el turno de caja: nadie lo cierra mientras entra este cobro.
-        const [turno] = await tx
-          .select({ id: turnoCaja.id })
-          .from(turnoCaja)
-          .where(and(eq(turnoCaja.usuarioId, nueva.cobro.usuarioId), eq(turnoCaja.estado, "abierto")))
-          .for("update");
-        if (!turno) throw new ErrorDeNegocio("sin_turno_caja", SIN_TURNO);
+        const turno = { id: await turnoAbiertoDe(tx, nueva.cobro.usuarioId) };
 
         await enFilaPorCancha(tx, nueva.canchaId);
         await this.liberarVencidas(tx, nueva.canchaId);
@@ -341,9 +369,12 @@ export class ReservasPostgres implements RepositorioReservas {
     });
   }
 
-  async reprogramar(id: string, datos: { canchaId: string; inicio: Date; fin: Date; diferencia: number; usuarioId: string }): Promise<ReservaGuardada | null> {
+  async reprogramar(id: string, datos: { canchaId: string; inicio: Date; fin: Date; diferencia: number; usuarioId: string; cobro?: CobroEnCaja }): Promise<ReservaGuardada | null> {
+    const { cobro } = datos;
     try {
       return await this.en(async (tx) => {
+        // Primero el turno de caja y luego la cancha, en el mismo orden que el mostrador.
+        const turnoId = cobro && datos.diferencia > 0 ? await turnoAbiertoDe(tx, cobro.usuarioId) : null;
         await enFilaPorCancha(tx, datos.canchaId);
 
         const [cambiada] = await tx
@@ -352,7 +383,8 @@ export class ReservasPostgres implements RepositorioReservas {
             canchaId: datos.canchaId,
             reprogramadaDesde: sql`${reserva.rango}` as unknown as string,
             rango: rango(datos.inicio, datos.fin),
-            diferenciaPorCobrar: datos.diferencia,
+            // El personal cobra la diferencia al momento: no queda nada pendiente.
+            diferenciaPorCobrar: turnoId ? 0 : datos.diferencia,
           })
           .where(and(eq(reserva.id, id), eq(reserva.estado, "pagada"), sql`${reserva.reprogramadaDesde} is null`))
           .returning({ id: reserva.id });
@@ -360,11 +392,90 @@ export class ReservasPostgres implements RepositorioReservas {
         if (!cambiada) return null;
 
         await this.historial(tx, id, "pagada", "pagada", datos.usuarioId, "Reprogramada");
+        if (turnoId && cobro) {
+          await tx.insert(movimientoCaja).values({
+            turnoId,
+            tipo: "diferencia",
+            medio: cobro.medio,
+            monto: datos.diferencia,
+            reservaId: id,
+            numeroOperacion: cobro.numeroOperacion,
+            creadoPor: cobro.usuarioId,
+          });
+          await tx.insert(auditoria).values({
+            usuarioId: cobro.usuarioId,
+            accion: "reserva.diferencia",
+            despues: { reservaId: id, turnoId, monto: datos.diferencia, medio: cobro.medio },
+          });
+        }
         return (await this.leer(tx, eq(reserva.id, id)))[0] ?? null;
       });
     } catch (error) {
       throw traducirCruce(error);
     }
+  }
+
+  marcarInasistencia(id: string, usuarioId: string): Promise<ReservaGuardada | null> {
+    return this.en(async (tx) => {
+      const motivo = "No se presentó";
+      const [cambiada] = await tx
+        .update(reserva)
+        .set({ estado: "no_se_presento", motivo })
+        .where(and(eq(reserva.id, id), eq(reserva.estado, "pagada")))
+        .returning({ id: reserva.id });
+      if (!cambiada) return null;
+
+      await this.historial(tx, id, "pagada", "no_se_presento", usuarioId, motivo);
+      await tx.insert(auditoria).values({ usuarioId, accion: "reserva.inasistencia", despues: { reservaId: id } });
+      return (await this.leer(tx, eq(reserva.id, id)))[0] ?? null;
+    });
+  }
+
+  devoluciones(estado?: DevolucionGuardada["estado"]): Promise<DevolucionGuardada[]> {
+    return this.en(async (tx) => {
+      const filas = await tx
+        .select(CAMPOS_DEVOLUCION)
+        .from(devolucion)
+        .innerJoin(reserva, eq(reserva.id, devolucion.reservaId))
+        .where(estado ? eq(devolucion.estado, estado) : undefined)
+        .orderBy(asc(devolucion.creadaEn));
+      return (filas as FilaDevolucion[]).map(aDevolucion);
+    });
+  }
+
+  marcarDevolucionHecha(id: string, cobro: CobroEnCaja): Promise<DevolucionGuardada | null> {
+    return this.en(async (tx) => {
+      // Bloqueada: un doble clic o dos cajeros a la vez no la devuelven dos veces.
+      const [actual] = await tx.select({ monto: devolucion.monto, estado: devolucion.estado, reservaId: devolucion.reservaId }).from(devolucion).where(eq(devolucion.id, id)).for("update");
+      if (!actual) return null;
+      if (actual.estado === "hecha") throw new ErrorDeNegocio("accion_no_permitida", "Esta devolución ya se marcó como hecha.");
+
+      const turnoId = cobro.medio === "efectivo" ? await turnoAbiertoDe(tx, cobro.usuarioId) : null;
+      await tx
+        .update(devolucion)
+        .set({ estado: "hecha", medio: cobro.medio, hechaPor: cobro.usuarioId, hechaEn: sql`now()` as unknown as Date, turnoId })
+        .where(eq(devolucion.id, id));
+
+      if (turnoId) {
+        await tx.insert(movimientoCaja).values({
+          turnoId,
+          tipo: "devolucion",
+          medio: "efectivo",
+          monto: -actual.monto,
+          reservaId: actual.reservaId,
+          devolucionId: id,
+          creadoPor: cobro.usuarioId,
+        });
+      }
+      await tx.insert(auditoria).values({
+        usuarioId: cobro.usuarioId,
+        accion: "devolucion.hecha",
+        despues: { devolucionId: id, reservaId: actual.reservaId, monto: actual.monto, medio: cobro.medio, numeroOperacion: cobro.numeroOperacion, turnoId },
+      });
+
+      const [hecha] = await tx.select(CAMPOS_DEVOLUCION).from(devolucion).innerJoin(reserva, eq(reserva.id, devolucion.reservaId)).where(eq(devolucion.id, id));
+      return aDevolucion(hecha as FilaDevolucion);
+    });
   }
 
   vencerSeparaciones(): Promise<{ id: string; inicio: Date }[]> {
@@ -381,6 +492,7 @@ export class ReservasPostgres implements RepositorioReservas {
   }
 
   delRango(desde: Date, hasta: Date): Promise<ReservaGuardada[]> {
-    return this.en((tx) => this.leer(tx, and(ACTIVA, sql`${reserva.rango} && ${rango(desde, hasta)}`)));
+    const activaOInasistencia = sql`(${ACTIVA} or ${reserva.estado} = 'no_se_presento')`;
+    return this.en((tx) => this.leer(tx, and(activaOInasistencia, sql`${reserva.rango} && ${rango(desde, hasta)}`)));
   }
 }

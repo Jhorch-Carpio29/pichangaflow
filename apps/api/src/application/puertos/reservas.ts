@@ -1,4 +1,4 @@
-import type { AvisoEnVivo, EstadoReserva } from "@pichangaflow/shared";
+import type { AvisoEnVivo, EstadoReserva, MedioCaja } from "@pichangaflow/shared";
 import type { ReservaParaTurnos } from "../../domain/complejo/turnos";
 
 /** El cliente de una reserva: con cuenta en línea (`usuarioId`) o registrado en mostrador (sin cuenta, quizá sin correo). */
@@ -59,6 +59,23 @@ export type ReservaMostradorGuardada = {
   cobro: { usuarioId: string; medio: "efectivo" | "yape" | "plin"; numeroOperacion: string | null };
 };
 
+/** Quién cobra en caja y con qué: el movimiento entra a su turno abierto. */
+export type CobroEnCaja = { usuarioId: string; medio: MedioCaja; numeroOperacion: string | null };
+
+/** Dinero a devolver al cliente por una cancelación a tiempo (RF-PAG-07). */
+export type DevolucionGuardada = {
+  id: string;
+  reservaId: string;
+  monto: number;
+  estado: "pendiente" | "hecha";
+  motivo: string | null;
+  creadaEn: Date;
+  medio: MedioCaja | null;
+  hechaPor: string | null;
+  hechaEn: Date | null;
+  reserva: { canchaId: string; inicio: Date; fin: Date; clienteNombre: string; clienteCelular: string | null };
+};
+
 /** Reservas de una empresa, en su base. La base es la verdad final contra la sobreventa (EXCLUDE). */
 export interface RepositorioReservas {
   /** Reservas que ocupan horario en el rango: separadas vigentes, por verificar y pagadas. */
@@ -84,11 +101,25 @@ export interface RepositorioReservas {
   decidir(id: string, decision: { estado: "pagada" | "cancelada"; usuarioId: string; motivo: string | null }): Promise<ReservaGuardada | null>;
   /** Cancela una reserva activa; si hay monto de devolución, la deja pendiente. */
   cancelar(id: string, datos: { usuarioId: string; motivo: string; devolucion: number | null }): Promise<ReservaGuardada | null>;
-  /** Mueve una reserva pagada a otro horario una sola vez. Lanza `turno_ocupado` si se cruza. */
-  reprogramar(id: string, datos: { canchaId: string; inicio: Date; fin: Date; diferencia: number; usuarioId: string }): Promise<ReservaGuardada | null>;
+  /**
+   * Mueve una reserva pagada a otro horario una sola vez. Lanza `turno_ocupado` si se cruza.
+   * Con `cobro` (el personal), la diferencia entra en ese momento al turno de caja de quien cobra
+   * (`sin_turno_caja` si no tiene uno abierto) y no queda nada por cobrar.
+   */
+  reprogramar(id: string, datos: { canchaId: string; inicio: Date; fin: Date; diferencia: number; usuarioId: string; cobro?: CobroEnCaja }): Promise<ReservaGuardada | null>;
+  /** Pasa una reserva pagada a `no_se_presento`; si ya no está pagada, `null`. */
+  marcarInasistencia(id: string, usuarioId: string): Promise<ReservaGuardada | null>;
+  /** Devoluciones de la empresa, las más antiguas primero. */
+  devoluciones(estado?: DevolucionGuardada["estado"]): Promise<DevolucionGuardada[]>;
+  /**
+   * Marca una devolución como hecha, con medio, quién y cuándo. En efectivo, en la misma transacción,
+   * resta el monto del turno abierto de quien la hace (`sin_turno_caja` si no tiene).
+   * `null` si no existe; `accion_no_permitida` si ya estaba hecha.
+   */
+  marcarDevolucionHecha(id: string, cobro: CobroEnCaja): Promise<DevolucionGuardada | null>;
   /** Vence todas las separaciones pasadas. Devuelve cuáles, para avisar en vivo. */
   vencerSeparaciones(): Promise<{ id: string; inicio: Date }[]>;
-  /** Reservas activas que tocan el rango, con su cliente (agenda del cajero). */
+  /** Reservas activas o marcadas como inasistencia que tocan el rango, con su cliente (agenda del cajero). */
   delRango(desde: Date, hasta: Date): Promise<ReservaGuardada[]>;
 }
 

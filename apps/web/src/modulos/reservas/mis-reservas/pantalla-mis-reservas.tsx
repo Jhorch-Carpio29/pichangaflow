@@ -23,6 +23,7 @@ const TONO: Record<EstadoReserva, "exito" | "aviso" | "info" | "neutro" | "error
   por_verificar: "info",
   vencida: "neutro",
   cancelada: "error",
+  no_se_presento: "neutro",
 };
 
 const formatoPlazo = new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });

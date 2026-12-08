@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { CalendarClock } from "lucide-react";
-import { formatearSoles, type CanchaPublica, type Disponibilidad, type Reserva } from "@pichangaflow/shared";
+import { formatearSoles, MEDIOS_CAJA, type CanchaPublica, type Disponibilidad, type MedioCaja, type Reserva } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
+import { Campo } from "@/components/ui/campo";
 import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
+import { Segmentado } from "@/components/ui/segmentado";
 import { cn } from "@/lib/cn";
 import { hoyEnLima } from "@/modulos/complejo/calendario/fechas";
 import { useDisponibilidad } from "../disponibilidad/api";
@@ -26,10 +28,17 @@ function opciones(dia: Disponibilidad, canchaId: string, turnos: number): Opcion
   });
 }
 
-/** Elegir otro horario libre con la misma cantidad de turnos (RF-RES-06). */
-export function Reprogramar({ reserva, canchas }: { reserva: Reserva; canchas: CanchaPublica[] }) {
+const MEDIOS = (Object.keys(MEDIOS_CAJA) as MedioCaja[]).map((medio) => ({ valor: medio, nombre: MEDIOS_CAJA[medio] }));
+
+/**
+ * Elegir otro horario libre con la misma cantidad de turnos (RF-RES-06). El cajero o el admin (`personal`)
+ * cobra al momento la diferencia si el nuevo horario cuesta más: entra a su turno de caja (FR-011).
+ */
+export function Reprogramar({ reserva, canchas, personal = false }: { reserva: Reserva; canchas: CanchaPublica[]; personal?: boolean }) {
   const [abierto, setAbierto] = useState(false);
-  const [fecha, setFecha] = useState(hoyEnLima);
+  const [fecha, setFecha] = useState(() => (personal ? hoyEnLima(new Date(reserva.inicio)) : hoyEnLima()));
+  const [medio, setMedio] = useState<MedioCaja>("efectivo");
+  const [operacion, setOperacion] = useState("");
   const [canchaId, setCanchaId] = useState(reserva.canchaId);
   const [elegida, setElegida] = useState<Opcion | null>(null);
   const { data: dia } = useDisponibilidad(fecha);
@@ -40,7 +49,7 @@ export function Reprogramar({ reserva, canchas }: { reserva: Reserva; canchas: C
   return (
     <Dialogo
       titulo="Reprogramar reserva"
-      descripcion="Elige otro horario libre. Solo se puede reprogramar una vez y no vuelves a pagar."
+      descripcion={personal ? "Elige otro horario libre. Solo se reprograma una vez; si cuesta menos, no se devuelve." : "Elige otro horario libre. Solo se puede reprogramar una vez y no vuelves a pagar."}
       ancho="lg"
       abierto={abierto}
       alCambiarAbierto={(valor) => (setAbierto(valor), reprogramar.reset(), setElegida(null))}
@@ -91,15 +100,29 @@ export function Reprogramar({ reserva, canchas }: { reserva: Reserva; canchas: C
           </div>
         )}
 
-        {elegida && diferencia > 0 && <Aviso tono="aviso" titulo={`Este horario cuesta ${formatearSoles(diferencia)} más: lo pagas en caja.`} />}
+        {elegida && diferencia > 0 && !personal && <Aviso tono="aviso" titulo={`Este horario cuesta ${formatearSoles(diferencia)} más: lo pagas en caja.`} />}
+        {elegida && diferencia > 0 && personal && (
+          <div className="space-y-3 rounded-tarjeta border border-aviso/40 bg-aviso-suave p-3">
+            <p className="text-sm font-medium text-texto">Cobra {formatearSoles(diferencia)} de diferencia: entra a tu turno de caja.</p>
+            <Segmentado etiqueta="Medio de pago" nombre="medio-diferencia" opciones={MEDIOS} valor={medio} alCambiar={setMedio} />
+            {medio !== "efectivo" && <Campo etiqueta="N.° de operación (opcional)" autoComplete="off" maxLength={30} value={operacion} onChange={(evento) => setOperacion(evento.target.value)} />}
+          </div>
+        )}
         {reprogramar.error && <Aviso tono="error" titulo={reprogramar.error.message} />}
         <Boton
           className="w-full"
           disabled={!elegida}
           cargando={reprogramar.isPending}
-          onClick={() => elegida && reprogramar.mutate({ id: reserva.id, canchaId: elegida.canchaId, inicio: elegida.inicio }, { onSuccess: () => setAbierto(false) })}
+          onClick={() =>
+            elegida &&
+            reprogramar.mutate(
+              { id: reserva.id, canchaId: elegida.canchaId, inicio: elegida.inicio, ...(personal && diferencia > 0 ? { medio, operacion: medio === "efectivo" ? null : operacion } : {}) },
+              { onSuccess: () => setAbierto(false) },
+            )
+          }
         >
-          Mover mi reserva{elegida ? ` a las ${elegida.hora}` : ""}
+          {personal ? "Mover la reserva" : "Mover mi reserva"}
+          {elegida ? ` a las ${elegida.hora}` : ""}
         </Boton>
       </div>
     </Dialogo>

@@ -328,4 +328,79 @@ describe("caja y tienda con PostgreSQL real", () => {
       expect((await caja().turnoAbierto(VENDE.usuarioId))?.movimientos).toHaveLength(2);
     });
   });
+
+  describe("gestión de reservas por el personal", () => {
+    const GESTIONA = { usuarioId: crypto.randomUUID(), usuarioNombre: "Gina Gestión" };
+    const hora = (horas: number) => new Date(Date.UTC(2031, 0, 8, horas));
+    let clienteId: string;
+
+    const pagada = async (inicio: number, monto = 9_000) =>
+      (
+        await reservas().reservarEnMostrador({
+          id: crypto.randomUUID(),
+          canchaId,
+          inicio: hora(inicio),
+          fin: hora(inicio + 1),
+          turnos: 1,
+          monto,
+          cliente: { clienteMostradorId: clienteId, nombre: "Rosa Ríos", correo: null, celular: "987222333" },
+          cobro: { usuarioId: GESTIONA.usuarioId, medio: "yape", numeroOperacion: null },
+        })
+      ).reserva;
+    const movimientos = async () => (await caja().turnoAbierto(GESTIONA.usuarioId))?.movimientos.map(({ tipo, medio, monto }) => [tipo, medio, monto]);
+
+    beforeAll(async () => {
+      clienteId = (await mostrador().crearCliente({ dni: "41234567", nombre: "Rosa Ríos", celular: "987222333", correo: null })).id;
+      await caja().abrir({ ...GESTIONA, inicial: 20_000 });
+    });
+
+    it("la devolución en efectivo sale del turno una sola vez, aunque se marque dos veces a la vez", async () => {
+      const reserva = await pagada(14);
+      await reservas().cancelar(reserva.id, { usuarioId: GESTIONA.usuarioId, motivo: "Cancelada por el complejo", devolucion: 9_000 });
+      const [pendiente] = (await reservas().devoluciones("pendiente")).filter((devolucion) => devolucion.reservaId === reserva.id);
+      expect(pendiente).toMatchObject({ monto: 9_000, estado: "pendiente", medio: null, reserva: { canchaId, clienteNombre: "Rosa Ríos", inicio: hora(14) } });
+
+      const cobro = { usuarioId: GESTIONA.usuarioId, medio: "efectivo" as const, numeroOperacion: null };
+      const intentos = await Promise.allSettled([reservas().marcarDevolucionHecha(pendiente?.id as string, cobro), reservas().marcarDevolucionHecha(pendiente?.id as string, cobro)]);
+
+      expect(intentos.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+      expect(intentos.filter((intento) => intento.status === "rejected").map((intento) => ((intento as PromiseRejectedResult).reason as { codigo?: string }).codigo)).toEqual(["accion_no_permitida"]);
+      expect(await movimientos()).toContainEqual(["devolucion", "efectivo", -9_000]);
+      expect((await movimientos())?.filter(([tipo]) => tipo === "devolucion")).toHaveLength(1);
+      expect((await reservas().devoluciones("hecha")).find((devolucion) => devolucion.id === pendiente?.id)).toMatchObject({ medio: "efectivo", hechaPor: GESTIONA.usuarioId });
+      expect(await reservas().marcarDevolucionHecha(crypto.randomUUID(), cobro)).toBeNull();
+    });
+
+    it("la devolución en efectivo sin turno abierto no se marca", async () => {
+      const reserva = await pagada(15);
+      await reservas().cancelar(reserva.id, { usuarioId: GESTIONA.usuarioId, motivo: "Cancelada por el complejo", devolucion: 9_000 });
+      const [pendiente] = (await reservas().devoluciones("pendiente")).filter((devolucion) => devolucion.reservaId === reserva.id);
+
+      await expect(reservas().marcarDevolucionHecha(pendiente?.id as string, { usuarioId: crypto.randomUUID(), medio: "efectivo", numeroOperacion: null })).rejects.toMatchObject({ codigo: "sin_turno_caja" });
+      expect((await reservas().devoluciones("pendiente")).map(({ id }) => id)).toContain(pendiente?.id);
+    });
+
+    it("la inasistencia libera el horario, sigue en la agenda y solo se marca una vez", async () => {
+      const reserva = await pagada(16);
+
+      expect(await reservas().marcarInasistencia(reserva.id, GESTIONA.usuarioId)).toMatchObject({ estado: "no_se_presento", motivo: "No se presentó" });
+      expect(await reservas().marcarInasistencia(reserva.id, GESTIONA.usuarioId)).toBeNull();
+      expect((await reservas().delRango(hora(16), hora(17))).map(({ id, estado }) => [id, estado])).toEqual([[reserva.id, "no_se_presento"]]);
+      expect(await pagada(16)).toMatchObject({ estado: "pagada" });
+    });
+
+    it("reprogramar a un turno más caro cobra la diferencia en el turno de quien cobra; sin turno, no se mueve", async () => {
+      const reserva = await pagada(10, 6_000);
+
+      const sinTurno = { usuarioId: crypto.randomUUID(), medio: "efectivo" as const, numeroOperacion: null };
+      await expect(reservas().reprogramar(reserva.id, { canchaId, inicio: hora(18), fin: hora(19), diferencia: 3_000, usuarioId: sinTurno.usuarioId, cobro: sinTurno })).rejects.toMatchObject({ codigo: "sin_turno_caja" });
+      expect(await reservas().buscar(reserva.id)).toMatchObject({ inicio: hora(10), reprogramada: false });
+
+      const cobro = { usuarioId: GESTIONA.usuarioId, medio: "plin" as const, numeroOperacion: "77" };
+      const movida = await reservas().reprogramar(reserva.id, { canchaId, inicio: hora(18), fin: hora(19), diferencia: 3_000, usuarioId: GESTIONA.usuarioId, cobro });
+
+      expect(movida).toMatchObject({ inicio: hora(18), reprogramada: true, diferenciaPorCobrar: 0 });
+      expect(await movimientos()).toContainEqual(["diferencia", "plin", 3_000]);
+    });
+  });
 });

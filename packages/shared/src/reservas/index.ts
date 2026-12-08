@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { esquemaMedioCaja, esquemaOperacion } from "../caja";
 import { esquemaDiaTurnos } from "../complejo/horario";
 
 export const ESTADOS_RESERVA = {
@@ -7,6 +8,7 @@ export const ESTADOS_RESERVA = {
   pagada: "Pagada",
   vencida: "Vencida",
   cancelada: "Cancelada",
+  no_se_presento: "No se presentó",
 } as const;
 
 export type EstadoReserva = keyof typeof ESTADOS_RESERVA;
@@ -81,7 +83,7 @@ export const esquemaReserva = z.object({
   mediosPago: z.array(esquemaMedioParaPagar),
   /** Solo lo ven el cajero y el admin. */
   cliente: z.object({ nombre: z.string(), correo: z.string().nullable(), celular: z.string().nullable() }).nullable(),
-  /** Solo en "Mis reservas": qué puede hacer el cliente hoy según la política del complejo. */
+  /** En "Mis reservas" y en la agenda del personal: qué se puede hacer hoy según la política del complejo. */
   acciones: z
     .object({
       cancelar: z.boolean(),
@@ -90,6 +92,8 @@ export const esquemaReserva = z.object({
       reprogramar: z.boolean(),
       /** Hasta cuándo aplica la devolución o se puede reprogramar. */
       plazoHasta: z.string(),
+      /** Solo el personal: pasaron 15 minutos del inicio de una pagada y el cliente no llegó. */
+      inasistencia: z.boolean().default(false),
     })
     .nullable()
     .default(null),
@@ -100,6 +104,9 @@ export const esquemaMisReservas = z.array(esquemaReserva);
 export const esquemaReprogramacion = z.object({
   canchaId: z.uuid("Elige una cancha."),
   inicio: z.iso.datetime({ offset: true, message: "Elige un turno." }),
+  /** Solo el personal: con qué cobra en su turno la diferencia si el nuevo horario cuesta más. */
+  medio: esquemaMedioCaja.optional(),
+  operacion: esquemaOperacion,
 });
 
 export const esquemaCancelacion = z.object({ reserva: esquemaReserva, devolucion: z.number().int().nullable() });
@@ -122,6 +129,34 @@ export const esquemaRechazoPago = z.object({
 /** Las reservas activas de un día, para la agenda del personal. */
 export const esquemaAgenda = z.object({ fecha: z.iso.date(), reservas: z.array(esquemaReserva) });
 
+// ── Devoluciones (RF-PAG-07) ──────────────────────────────────
+
+export const ESTADOS_DEVOLUCION = { pendiente: "Pendiente", hecha: "Hecha" } as const;
+
+export const esquemaDevolucion = z.object({
+  id: z.uuid(),
+  monto: z.number().int(),
+  estado: z.enum(["pendiente", "hecha"]),
+  motivo: z.string().nullable(),
+  creadaEn: z.string(),
+  medio: esquemaMedioCaja.nullable(),
+  hechaPor: z.string().nullable(),
+  hechaEn: z.string().nullable(),
+  reserva: z.object({
+    id: z.uuid(),
+    canchaNombre: z.string(),
+    inicio: z.string(),
+    fin: z.string(),
+    clienteNombre: z.string(),
+    clienteCelular: z.string().nullable(),
+  }),
+});
+
+export const esquemaDevoluciones = z.array(esquemaDevolucion);
+
+/** Cómo se devolvió el dinero. En efectivo sale del turno de quien la marca. */
+export const esquemaDevolucionHecha = z.object({ medio: esquemaMedioCaja, operacion: esquemaOperacion });
+
 /** Datos de la captura que acompañan a la imagen. */
 export const esquemaDatosCaptura = z.object({
   medio: z.enum(["yape", "plin"], "Elige con qué pagaste."),
@@ -138,6 +173,8 @@ export type NuevaReserva = z.infer<typeof esquemaNuevaReserva>;
 export type Reserva = z.infer<typeof esquemaReserva>;
 export type MedioParaPagar = z.infer<typeof esquemaMedioParaPagar>;
 export type Disponibilidad = z.infer<typeof esquemaDisponibilidad>;
+export type Devolucion = z.infer<typeof esquemaDevolucion>;
+export type DevolucionHecha = z.infer<typeof esquemaDevolucionHecha>;
 export type AvisoEnVivo = z.infer<typeof esquemaAvisoEnVivo>;
 export type PagoPorVerificar = z.infer<typeof esquemaPagoPorVerificar>;
 export type PagosPorVerificar = z.infer<typeof esquemaPagosPorVerificar>;

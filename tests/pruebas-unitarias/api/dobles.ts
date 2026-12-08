@@ -66,7 +66,12 @@ export function reservasEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeo
     activasEntre: async (desde, hasta) =>
       reservas
         .filter((reserva) => activa(reserva) && reserva.inicio < hasta && reserva.fin > desde)
-        .map(({ canchaId, inicio, fin, estado }) => ({ canchaId, inicio, fin, estado: estado as "separada" | "por_verificar" | "pagada" })),
+        .map((reserva) => ({
+          canchaId: reserva.canchaId,
+          inicio: reserva.inicio,
+          fin: reserva.fin,
+          estado: (reserva as { eventoId?: string }).eventoId ? ("evento" as const) : (reserva.estado as "separada" | "por_verificar" | "pagada"),
+        })),
     separar: async (nueva) => {
       for (const vieja of reservas) if (vieja.estado === "separada" && vieja.canchaId === nueva.canchaId && !activa(vieja)) cambiar(vieja, "vencida", null);
       if (cruza(nueva.canchaId, nueva.inicio, nueva.fin)) throw new ErrorDeNegocio("turno_ocupado", "Alguien acaba de tomar ese horario. Elige otro turno.");

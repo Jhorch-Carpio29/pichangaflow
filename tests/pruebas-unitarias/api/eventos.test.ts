@@ -10,7 +10,10 @@ import {
   solicitarEvento,
   tarifasEventos,
 } from "../../../apps/api/src/application/casos-de-uso/eventos/solicitudes";
+import { aprobarEvento, rechazarEvento } from "../../../apps/api/src/application/casos-de-uso/eventos/aprobacion";
 import { crearCancha } from "../../../apps/api/src/application/casos-de-uso/complejo/canchas";
+import { consultarDisponibilidad } from "../../../apps/api/src/application/casos-de-uso/reservas/disponibilidad";
+import { cancelarReserva } from "../../../apps/api/src/application/casos-de-uso/reservas/mis-reservas";
 import { separarTurnos } from "../../../apps/api/src/application/casos-de-uso/reservas/separar";
 import { crearApp } from "../../../apps/api/src/interface/http/app";
 import { AHORA, en, preparar } from "./escenario-reservas";
@@ -141,6 +144,80 @@ describe("registrar un evento desde el panel (FR-004, FR-005)", () => {
   });
 });
 
+const direccionDe = (subdominio: string) => `https://${subdominio}.pichangaflow.online`;
+
+describe("aprobar y rechazar (FR-006 a FR-009)", () => {
+  it("con una reserva activa en esos días no se aprueba; al cancelarla se aprueba, aparta los días y avisa al cliente (prueba independiente de la US2)", async () => {
+    const { deps, adminCtx, anaCtx, solicitud, cancha, correos, sala, auditoria, empresa } = await conTarifas();
+    const pedido = await solicitarEvento(solicitud(), anaCtx, deps, AHORA);
+    const reserva = await separarTurnos({ canchaId: cancha.id, inicio: en("19:00", "2030-01-12"), turnos: 1 }, anaCtx, deps, AHORA);
+
+    expect((await detalleEvento(pedido.id, adminCtx, deps)).choques.map(({ tipo }) => tipo)).toEqual(["reserva"]);
+    await expect(aprobarEvento(pedido.id, adminCtx, direccionDe, deps, AHORA)).rejects.toMatchObject({ codigo: "turno_ocupado", message: expect.stringContaining("1 choque") });
+
+    await cancelarReserva(reserva.id, anaCtx, deps, AHORA);
+    sala.avisos.length = 0;
+    const aprobado = await aprobarEvento(pedido.id, adminCtx, direccionDe, deps, AHORA);
+
+    expect(aprobado).toMatchObject({ estado: "aprobado", adelanto: 40_000, venceEn: "2030-01-09T15:00:00.000Z" });
+    expect(auditoria.at(-1)?.accion).toBe("evento.aprobar");
+    expect(sala.avisos.map(({ aviso }) => [aviso.tipo, aviso.fecha ?? aviso.eventoId])).toEqual([
+      ["eventos", pedido.id],
+      ["disponibilidad", "2030-01-12"],
+      ["disponibilidad", "2030-01-13"],
+    ]);
+    expect(correos.at(-1)).toMatchObject({ para: "ana@ejemplo.pe", asunto: expect.stringContaining("aprobado"), texto: expect.stringContaining("S/ 400.00"), enlace: "https://canchas.pichangaflow.online/cuenta/eventos" });
+
+    // Los días del evento salen morados y nadie los separa.
+    const dia = await consultarDisponibilidad("2030-01-12", empresa, deps, AHORA);
+    expect(new Set(dia.turnos.filter((turno) => turno.canchaId === cancha.id).map(({ estado }) => estado))).toEqual(new Set(["evento"]));
+    await expect(separarTurnos({ canchaId: cancha.id, inicio: en("19:00", "2030-01-12"), turnos: 1 }, anaCtx, deps, AHORA)).rejects.toMatchObject({ codigo: "turno_ocupado" });
+  });
+
+  it("los días cerrados y los bloqueos también impiden aprobar", async () => {
+    const { deps, adminCtx, anaCtx, solicitud, calendario } = await conTarifas();
+    const pedido = await solicitarEvento(solicitud(), anaCtx, deps, AHORA);
+    calendario.especiales.push({ fecha: "2030-01-13", tipo: "cierre_propio", motivo: "Fumigación" });
+    calendario.bloqueos.push({ id: crypto.randomUUID(), canchaId: null, inicio: new Date("2030-01-12T13:00:00.000Z"), fin: new Date("2030-01-12T15:00:00.000Z"), motivo: "Mantenimiento" });
+
+    expect((await detalleEvento(pedido.id, adminCtx, deps)).choques.map(({ tipo, detalle }) => [tipo, detalle])).toEqual([
+      ["cierre", "Fumigación"],
+      ["bloqueo", "Mantenimiento"],
+    ]);
+    await expect(aprobarEvento(pedido.id, adminCtx, direccionDe, deps, AHORA)).rejects.toThrow("2 choques");
+  });
+
+  it("dos solicitudes del mismo día: la segunda ve el choque con la aprobada", async () => {
+    const { deps, adminCtx, anaCtx, solicitud } = await conTarifas();
+    const uno = await solicitarEvento(solicitud(), anaCtx, deps, AHORA);
+    const dos = await solicitarEvento(solicitud({ primerDia: "2030-01-13" }), anaCtx, deps, AHORA);
+
+    await aprobarEvento(uno.id, adminCtx, direccionDe, deps, AHORA);
+    await expect(aprobarEvento(dos.id, adminCtx, direccionDe, deps, AHORA)).rejects.toMatchObject({ codigo: "turno_ocupado" });
+    expect((await detalleEvento(dos.id, adminCtx, deps)).choques.map(({ tipo, id }) => [tipo, id])).toEqual([["evento", uno.id]]);
+  });
+
+  it("rechazar pide motivo, avisa al cliente y no se decide dos veces; solo el admin decide", async () => {
+    const { deps, adminCtx, anaCtx, solicitud, correos, auditoria, como, cajero } = await conTarifas();
+    const pedido = await solicitarEvento(solicitud(), anaCtx, deps, AHORA);
+
+    await expect(aprobarEvento(pedido.id, como(cajero, "cajero"), direccionDe, deps, AHORA)).rejects.toMatchObject({ codigo: "sin_permiso" });
+    const rechazado = await rechazarEvento(pedido.id, { motivo: "Ese fin de semana hay torneo" }, adminCtx, direccionDe, deps);
+
+    expect(rechazado).toMatchObject({ estado: "rechazado", motivo: "Ese fin de semana hay torneo" });
+    expect(auditoria.at(-1)?.accion).toBe("evento.rechazar");
+    expect(correos.at(-1)).toMatchObject({ para: "ana@ejemplo.pe", texto: expect.stringContaining("Ese fin de semana hay torneo") });
+    await expect(aprobarEvento(pedido.id, adminCtx, direccionDe, deps, AHORA)).rejects.toMatchObject({ codigo: "transicion_invalida" });
+    await expect(rechazarEvento(crypto.randomUUID(), { motivo: "Nada" }, adminCtx, direccionDe, deps)).rejects.toMatchObject({ codigo: "recurso_no_encontrado" });
+  });
+
+  it("no se aprueba un evento cuyos días ya pasaron", async () => {
+    const { deps, adminCtx, anaCtx, solicitud } = await conTarifas();
+    const pedido = await solicitarEvento(solicitud(), anaCtx, deps, AHORA);
+    await expect(aprobarEvento(pedido.id, adminCtx, direccionDe, deps, new Date("2030-01-14T15:00:00.000Z"))).rejects.toMatchObject({ codigo: "datos_invalidos" });
+  });
+});
+
 describe("listar y ajustar (FR-003, FR-014)", () => {
   it("filtra por estado y mes; el total se ajusta con motivo", async () => {
     const { deps, adminCtx, anaCtx, solicitud, registro } = await conTarifas();
@@ -177,5 +254,8 @@ describe("rutas de eventos", () => {
     expect((await pedir("/api/eventos", cajero, "POST", base.registro())).status).toBe(403);
     expect((await pedir("/api/eventos/tarifa-complejo", cajero, "PUT", { tarifaDia: 1 })).status).toBe(403);
     expect((await pedir("/api/eventos?mes=2030-13", cajero)).status).toBe(422);
+    const id = crypto.randomUUID();
+    expect((await pedir(`/api/eventos/${id}/aprobar`, cajero, "POST")).status).toBe(403);
+    expect((await pedir(`/api/eventos/${id}/rechazar`, cajero, "POST", { motivo: "" })).status).toBe(422);
   });
 });

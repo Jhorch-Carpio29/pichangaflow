@@ -9,6 +9,7 @@ import {
   type AvisoEnVivo,
   type EstadoEvento,
   type NuevoEvento,
+  type RechazoEvento,
   type SolicitudEvento,
 } from "@pichangaflow/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -82,4 +83,15 @@ export function useAjustarTotal(id: string) {
     mutationFn: (ajuste: AjusteTotal) => pedirApi(`/api/eventos/${id}/total`, { metodo: "PUT", cuerpo: ajuste, esquema: esquemaEvento }),
     onSuccess: recargar,
   });
+}
+
+/** Aprobar aparta los días: la disponibilidad se recarga sola por el aviso en vivo. */
+export function useAprobarEvento(id: string) {
+  const recargar = useRecargar();
+  return useMutation({ mutationFn: () => pedirApi(`/api/eventos/${id}/aprobar`, { metodo: "POST", esquema: esquemaEvento }), onSuccess: recargar });
+}
+
+export function useRechazarEvento(id: string) {
+  const recargar = useRecargar();
+  return useMutation({ mutationFn: (rechazo: RechazoEvento) => pedirApi(`/api/eventos/${id}/rechazar`, { metodo: "POST", cuerpo: rechazo, esquema: esquemaEvento }), onSuccess: recargar });
 }

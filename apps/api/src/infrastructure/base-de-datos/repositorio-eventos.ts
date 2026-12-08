@@ -1,7 +1,8 @@
 import type { Choque } from "@pichangaflow/shared";
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql, type SQL } from "drizzle-orm";
-import type { CanchaConTarifaDia, EventoGuardado, FiltroEventos, NuevoEventoGuardado, RepositorioEventos } from "../../application/puertos/eventos";
+import type { Aprobacion, CanchaConTarifaDia, EventoGuardado, FiltroEventos, NuevoEventoGuardado, RepositorioEventos } from "../../application/puertos/eventos";
 import { ErrorDeNegocio } from "../../domain/errores";
+import { validarTransicionEvento } from "../../domain/eventos/eventos";
 import { enEmpresa, type BaseEmpresa, type TransaccionEmpresa } from "./conexion-empresa";
 import { auditoria, bloqueo, cancha, diaEspecial, evento, eventoCancha, politica, reserva } from "./esquema-empresa";
 
@@ -131,8 +132,41 @@ export class EventosPostgres implements RepositorioEventos {
     }
   }
 
+  async aprobar(id: string, aprobacion: Aprobacion): Promise<EventoGuardado | null> {
+    try {
+      return await this.en(async (tx) => {
+        await enFilaPorCanchas(tx, aprobacion.canchaIds);
+        const [actual] = await tx.select({ estado: evento.estado, clienteNombre: evento.clienteNombre }).from(evento).where(eq(evento.id, id)).for("update");
+        if (!actual) return null;
+        validarTransicionEvento(actual.estado, "aprobado");
+
+        await tx
+          .update(evento)
+          .set({ estado: "aprobado", adelanto: aprobacion.adelanto, venceEn: aprobacion.venceEn, aprobadoPor: aprobacion.usuarioId, aprobadoEn: sql`now()` })
+          .where(eq(evento.id, id));
+        await this.apartarDias(tx, id, actual.clienteNombre, aprobacion);
+        await tx.insert(auditoria).values({ usuarioId: aprobacion.usuarioId, accion: "evento.aprobar", antes: { eventoId: id, estado: actual.estado }, despues: { eventoId: id, estado: "aprobado", adelanto: aprobacion.adelanto } });
+        return (await this.leer(tx, eq(evento.id, id)))[0] ?? null;
+      });
+    } catch (error) {
+      const codigo = codigoDe(error);
+      throw codigo === RESERVA_CRUZADA || codigo === BLOQUEO_MUTUO ? new ErrorDeNegocio("turno_ocupado", OCUPADO) : error;
+    }
+  }
+
+  rechazar(id: string, datos: { motivo: string; usuarioId: string }): Promise<EventoGuardado | null> {
+    return this.en(async (tx) => {
+      const [actual] = await tx.select({ estado: evento.estado }).from(evento).where(eq(evento.id, id)).for("update");
+      if (!actual) return null;
+      validarTransicionEvento(actual.estado, "rechazado");
+      await tx.update(evento).set({ estado: "rechazado", motivo: datos.motivo }).where(eq(evento.id, id));
+      await tx.insert(auditoria).values({ usuarioId: datos.usuarioId, accion: "evento.rechazar", antes: { eventoId: id, estado: actual.estado }, despues: { eventoId: id, estado: "rechazado", motivo: datos.motivo } });
+      return (await this.leer(tx, eq(evento.id, id)))[0] ?? null;
+    });
+  }
+
   /** Una reserva de origen "evento" por cancha: el EXCLUDE de las reservas impide cualquier cruce. */
-  private async apartarDias(tx: TransaccionEmpresa, eventoId: string, clienteNombre: string, aprobacion: NonNullable<NuevoEventoGuardado["aprobacion"]>) {
+  private async apartarDias(tx: TransaccionEmpresa, eventoId: string, clienteNombre: string, aprobacion: Aprobacion) {
     // Las separaciones vencidas no deben chocar: se liberan antes.
     await tx
       .update(reserva)

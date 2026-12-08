@@ -6,12 +6,14 @@ import {
   esquemaEvento,
   esquemaEventos,
   esquemaNuevoEvento,
+  esquemaRechazoEvento,
   esquemaSolicitudEvento,
   esquemaTarifaDia,
   esquemaTarifasEventos,
 } from "@pichangaflow/shared";
 import { exigirRol } from "../../../application/casos-de-uso/acceso/sesion";
 import { obtenerEmpresaActual } from "../../../application/casos-de-uso/empresas/consultar-empresas";
+import { aprobarEvento, rechazarEvento } from "../../../application/casos-de-uso/eventos/aprobacion";
 import {
   ajustarTotal,
   detalleEvento,
@@ -96,7 +98,23 @@ const rutaAjustar = createRoute({
   responses: { 200: json("Evento", esquemaEvento) },
 });
 
-/** Alquiler de canchas o del complejo por días (RF-EVE-01 a RF-EVE-04). */
+const rutaAprobar = createRoute({
+  method: "post",
+  path: "/api/eventos/{id}/aprobar",
+  summary: "Aprueba una solicitud sin choques: aparta sus días y fija el adelanto",
+  request: { params: parametroId },
+  responses: { 200: json("Evento aprobado", esquemaEvento) },
+});
+
+const rutaRechazar = createRoute({
+  method: "post",
+  path: "/api/eventos/{id}/rechazar",
+  summary: "Rechaza una solicitud con motivo",
+  request: { params: parametroId, ...cuerpo(esquemaRechazoEvento) },
+  responses: { 200: json("Evento rechazado", esquemaEvento) },
+});
+
+/** Alquiler de canchas o del complejo por días (RF-EVE-01 a RF-EVE-06). */
 export function registrarRutasEventos<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
   for (const ruta of ["/api/eventos", "/api/eventos/*"]) app.use(ruta, exigirSesion<Env>());
 
@@ -131,6 +149,12 @@ export function registrarRutasEventos<Env extends object>(app: OpenAPIHono<Entor
     exigirRol(sesion, VEN_EVENTOS);
     return c.json(await detalleEvento(c.req.valid("param").id, contextoDe(sesion), c.get("deps")), 200);
   });
+
+  app.openapi(rutaAprobar, async (c) => c.json(await aprobarEvento(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("direccionDe"), c.get("deps")), 200));
+
+  app.openapi(rutaRechazar, async (c) =>
+    c.json(await rechazarEvento(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("direccionDe"), c.get("deps")), 200),
+  );
 
   app.openapi(rutaAjustar, async (c) => c.json(await ajustarTotal(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 200));
 }

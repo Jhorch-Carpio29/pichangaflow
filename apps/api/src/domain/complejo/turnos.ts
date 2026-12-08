@@ -16,7 +16,7 @@ export type CanchaParaTurnos = {
 export type BloqueoParaTurnos = { canchaId: string | null; inicio: Date; fin: Date; motivo: string };
 
 /** Una reserva que ocupa el horario: separada (vigente), por verificar o pagada. */
-export type ReservaParaTurnos = { canchaId: string; inicio: Date; fin: Date; estado: "separada" | "por_verificar" | "pagada" };
+export type ReservaParaTurnos = { canchaId: string; inicio: Date; fin: Date; estado: "separada" | "por_verificar" | "pagada" | "evento" };
 
 export type EntradaTurnos = {
   /** Día a calcular, "AAAA-MM-DD", en hora de Lima. */
@@ -64,7 +64,7 @@ function enLima(fecha: string, minutos: number): string {
  * - Si el cierre es igual o anterior a la apertura, el horario cruza la medianoche:
  *   el turno de las 00:00 es del día siguiente y usa su tarifa y su feriado.
  * - El último turno que no alcanza la duración completa no se ofrece.
- * - Estado por prioridad: en mantenimiento > bloqueado > reservado > en proceso > sin precio > disponible.
+ * - Estado por prioridad: en mantenimiento > bloqueado > evento > reservado > en proceso > sin precio > disponible.
  */
 export function calcularTurnos({ fecha, horario, canchas, feriados, cierres, bloqueos, reservas = [] }: EntradaTurnos): DiaTurnos {
   const jornada = horario.dias.find((dia) => dia.dia === diaDeLaSemana(fecha));
@@ -98,7 +98,9 @@ export function calcularTurnos({ fecha, horario, canchas, feriados, cierres, blo
           ? "mantenimiento"
           : bloqueo
             ? "bloqueado"
-            : reserva?.estado === "pagada"
+            : reserva?.estado === "evento"
+              ? "evento"
+              : reserva?.estado === "pagada"
               ? "reservado"
               : reserva
                 ? "en_proceso"

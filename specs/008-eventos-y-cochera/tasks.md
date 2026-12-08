@@ -29,10 +29,10 @@
 
 **Prueba independiente**: con una reserva pagada el sábado no deja aprobar; cancelarla, aprobar y ver el sábado morado sin recargar.
 
-- [ ] T013 [P] [US2] Pruebas de choques (reservas, eventos, feriados y bloqueos), aprobar (reservas de origen evento, adelanto y plazo, correo), rechazar con motivo y disponibilidad con días de evento en `tests/pruebas-unitarias/api/eventos.test.ts`
-- [ ] T014 [US2] Crear aprobar y rechazar (una transacción que inserta las reservas de origen evento; `horario_ocupado` con la lista si choca) con correo, auditoría y avisos `eventos` y `disponibilidad` en `apps/api/src/application/casos-de-uso/eventos/aprobacion.ts`; marcar `estado: "evento"` en `GET /api/disponibilidad`
-- [ ] T015 [US2] Pruebas de integración de 10 aprobaciones simultáneas del mismo espacio y día (SC-002) en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
-- [ ] T016 [US2] Crear el detalle del evento con sus choques y las acciones aprobar y rechazar en `panel/eventos/[id]`; pintar morado (sin reservar) los días de evento en el mapa y el calendario públicos y del personal en `apps/web/src/modulos/reservas/`
+- [X] T013 [P] [US2] Pruebas de choques (reservas, eventos, feriados y bloqueos), aprobar (reservas de origen evento, adelanto y plazo, correo), rechazar con motivo y disponibilidad con días de evento en `tests/pruebas-unitarias/api/eventos.test.ts`
+- [X] T014 [US2] Crear aprobar y rechazar (una transacción que inserta las reservas de origen evento; `turno_ocupado` con el número de choques si algo choca) con correo, auditoría y avisos `eventos` y `disponibilidad` en `apps/api/src/application/casos-de-uso/eventos/aprobacion.ts`; marcar `estado: "evento"` en `GET /api/disponibilidad`
+- [X] T015 [US2] Pruebas de integración de 10 aprobaciones simultáneas del mismo espacio y día (SC-002) en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
+- [X] T016 [US2] Crear el detalle del evento con sus choques y las acciones aprobar y rechazar en `panel/eventos/[id]`; pintar morado (sin reservar) los días de evento en el mapa y el calendario públicos y del personal en `apps/web/src/modulos/reservas/`
 
 ## Phase 5: User Story 3 - Adelanto, saldo, vencimiento, cancelación y "Mis eventos" (P1)
 

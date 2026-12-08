@@ -176,11 +176,12 @@ export class ReservasPostgres implements RepositorioReservas {
   activasEntre(desde: Date, hasta: Date): Promise<ReservaParaTurnos[]> {
     return this.en(async (tx) => {
       const filas = (await tx
-        .select({ canchaId: CAMPOS.canchaId, inicio: CAMPOS.inicio, fin: CAMPOS.fin, estado: CAMPOS.estado })
+        .select({ canchaId: CAMPOS.canchaId, inicio: CAMPOS.inicio, fin: CAMPOS.fin, estado: CAMPOS.estado, eventoId: reserva.eventoId })
         .from(reserva)
-        .where(and(ACTIVA, sql`${reserva.rango} && ${rango(desde, hasta)}`))) as Pick<Fila, "canchaId" | "inicio" | "fin" | "estado">[];
+        .where(and(ACTIVA, sql`${reserva.rango} && ${rango(desde, hasta)}`))) as (Pick<Fila, "canchaId" | "inicio" | "fin" | "estado"> & { eventoId: string | null })[];
 
-      return filas.map((fila) => ({ canchaId: fila.canchaId, inicio: segundos(fila.inicio), fin: segundos(fila.fin), estado: fila.estado as ReservaParaTurnos["estado"] }));
+      // Los días apartados por un evento se ven como "evento" (morados), no como una reserva más.
+      return filas.map((fila) => ({ canchaId: fila.canchaId, inicio: segundos(fila.inicio), fin: segundos(fila.fin), estado: fila.eventoId ? "evento" : (fila.estado as ReservaParaTurnos["estado"]) }));
     });
   }
 

@@ -152,6 +152,7 @@ export function reservasEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeo
         devoluciones.push({
           id: crypto.randomUUID(),
           reservaId: id,
+          eventoId: null,
           monto: devolucion,
           estado: "pendiente",
           motivo,
@@ -394,7 +395,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   const eventosPorEmpresa = new Map<string, ReturnType<typeof eventosEnMemoria>>();
   const eventosDe = (empresa: Empresa) => {
     if (!eventosPorEmpresa.has(empresa.id)) {
-      eventosPorEmpresa.set(empresa.id, eventosEnMemoria(reloj, { canchas: canchasDe(empresa), reservas: reservasDe(empresa), calendario, auditoria }));
+      eventosPorEmpresa.set(empresa.id, eventosEnMemoria(reloj, { canchas: canchasDe(empresa), reservas: reservasDe(empresa), caja: cajaDe(empresa), calendario, auditoria }));
     }
     return eventosPorEmpresa.get(empresa.id) as ReturnType<typeof eventosEnMemoria>;
   };

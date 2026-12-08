@@ -8,6 +8,7 @@ import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { Dialogo } from "@/components/ui/dialogo";
 import { Etiqueta } from "@/components/ui/etiqueta";
+import { useSesion } from "@/modulos/acceso/api";
 import { useAjustarTotal, useDetalleEvento } from "./api";
 
 export const TONO_EVENTO: Record<EstadoEvento, "exito" | "aviso" | "info" | "neutro" | "error"> = {
@@ -87,7 +88,8 @@ export function Choques({ id }: { id: string }) {
 }
 
 export function TarjetaEvento({ evento, conChoques = false, conDetalle = true }: { evento: Evento; conChoques?: boolean; conDetalle?: boolean }) {
-  const ajustable = evento.estado === "solicitado" || evento.estado === "aprobado" || evento.estado === "confirmado";
+  const { data: sesion } = useSesion();
+  const ajustable = sesion?.rol === "admin_empresa" && (evento.estado === "solicitado" || evento.estado === "aprobado" || evento.estado === "confirmado");
   return (
     <li className="space-y-3 rounded-tarjeta border border-borde bg-superficie p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">

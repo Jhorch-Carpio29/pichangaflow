@@ -193,6 +193,7 @@ describe("caja y tienda con PostgreSQL real", () => {
       const datos = (reservaId: string) => ({
         ventaId: null,
         reservaId,
+        pagoEventoId: null,
         documento: { tipo: "dni" as const, numero: "45678912" },
         clienteNombre: "Luis Quispe",
         detalle: [{ descripcion: "Alquiler de Uno", cantidad: 1, precio: 9_000 }],

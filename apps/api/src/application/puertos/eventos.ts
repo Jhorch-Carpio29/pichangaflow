@@ -1,4 +1,4 @@
-import type { Choque, EstadoEvento, TipoEvento } from "@pichangaflow/shared";
+import type { Choque, EstadoEvento, MedioCaja, TipoEvento } from "@pichangaflow/shared";
 
 export type CanchaConTarifaDia = { id: string; nombre: string; estado: "activa" | "mantenimiento" | "inactiva"; tarifaDia: number | null };
 
@@ -54,6 +54,19 @@ export type Aprobacion = {
   fin: Date;
 };
 
+export type PagoEventoGuardado = {
+  id: string;
+  eventoId: string;
+  monto: number;
+  medio: MedioCaja;
+  recibido: number | null;
+  numeroOperacion: string | null;
+  creadoPor: string;
+  creadoEn: Date;
+};
+
+export type NuevoPagoEvento = Omit<PagoEventoGuardado, "eventoId" | "creadoEn">;
+
 export type FiltroEventos = { estado?: EstadoEvento; desde?: string; hasta?: string; usuarioId?: string };
 
 export interface RepositorioEventos {
@@ -78,6 +91,23 @@ export interface RepositorioEventos {
   aprobar(id: string, aprobacion: Aprobacion): Promise<EventoGuardado | null>;
   /** `null` si no existe; `transicion_invalida` si ya no está solicitado. */
   rechazar(id: string, datos: { motivo: string; usuarioId: string }): Promise<EventoGuardado | null>;
+  /**
+   * Cobra en el turno abierto de quien cobra: el pago, su movimiento de caja y lo pagado, en una transacción.
+   * Con el adelanto completo el evento pasa a confirmado (RF-EVE-07). Repetir el mismo `id` devuelve el
+   * mismo pago (`nuevo: false`). `null` si el evento no existe; `sin_turno_caja` sin turno abierto.
+   */
+  pagar(id: string, pago: NuevoPagoEvento): Promise<{ evento: EventoGuardado; pago: PagoEventoGuardado; nuevo: boolean } | null>;
+  pagos(eventoId: string): Promise<PagoEventoGuardado[]>;
+  pago(id: string): Promise<PagoEventoGuardado | null>;
+  /**
+   * Cancela, libera sus días y deja la devolución pendiente que calcule `devolucion` con el evento ya
+   * bloqueado (RF-EVE-10). `null` si no existe; `transicion_invalida` si ya no se puede cancelar.
+   */
+  cancelar(id: string, datos: { motivo: string; usuarioId: string; devolucion: (evento: EventoGuardado) => number }): Promise<{ evento: EventoGuardado; devolucion: number } | null>;
+  /** Cancela los aprobados cuyo adelanto venció sin pagarse completo; lo pagado queda por devolver (RF-EVE-08). */
+  vencer(): Promise<EventoGuardado[]>;
+  /** Pasa a finalizados los confirmados cuyo último día es anterior a `hoy` ("AAAA-MM-DD"). */
+  finalizar(hoy: string): Promise<EventoGuardado[]>;
   /** `null` si no existe. Falla con `transicion_invalida` si el evento ya terminó. */
   ajustarTotal(id: string, datos: { total: number; motivo: string; usuarioId: string }): Promise<EventoGuardado | null>;
 }

@@ -4,7 +4,7 @@ import type { ReservaParaTurnos } from "../../domain/complejo/turnos";
 import { SIN_TURNO } from "../../domain/caja/caja";
 import { ErrorDeNegocio } from "../../domain/errores";
 import { enEmpresa, type BaseEmpresa, type TransaccionEmpresa } from "./conexion-empresa";
-import { auditoria, devolucion, movimientoCaja, pago, reserva, reservaHistorial, turnoCaja } from "./esquema-empresa";
+import { auditoria, devolucion, evento, movimientoCaja, pago, reserva, reservaHistorial, turnoCaja } from "./esquema-empresa";
 
 /** Código de PostgreSQL cuando la restricción EXCLUDE impide una reserva cruzada. */
 const RESERVA_CRUZADA = "23P01";
@@ -96,7 +96,7 @@ function traducirCruce(error: unknown): unknown {
  * sin que Postgres tenga que cortar transacciones que se esperan entre sí.
  */
 /** Bloquea el turno de caja abierto de quien cobra: nadie lo cierra mientras entra este movimiento. */
-async function turnoAbiertoDe(tx: TransaccionEmpresa, usuarioId: string): Promise<string> {
+export async function turnoAbiertoDe(tx: TransaccionEmpresa, usuarioId: string): Promise<string> {
   const [turno] = await tx
     .select({ id: turnoCaja.id })
     .from(turnoCaja)
@@ -109,6 +109,7 @@ async function turnoAbiertoDe(tx: TransaccionEmpresa, usuarioId: string): Promis
 const CAMPOS_DEVOLUCION = {
   id: devolucion.id,
   reservaId: devolucion.reservaId,
+  eventoId: devolucion.eventoId,
   monto: devolucion.monto,
   estado: devolucion.estado,
   motivo: devolucion.motivo,
@@ -117,13 +118,14 @@ const CAMPOS_DEVOLUCION = {
   hechaPor: devolucion.hechaPor,
   hechaEn: devolucion.hechaEn,
   canchaId: reserva.canchaId,
-  inicio: CAMPOS.inicio,
-  fin: CAMPOS.fin,
-  clienteNombre: reserva.clienteNombre,
-  clienteCelular: reserva.clienteCelular,
+  // Una devolución de evento no tiene reserva: se muestran los días del evento y su cliente.
+  inicio: sql<number>`coalesce(extract(epoch from lower(${reserva.rango})), extract(epoch from (${evento.primerDia}::timestamp at time zone 'America/Lima')))::float8`,
+  fin: sql<number>`coalesce(extract(epoch from upper(${reserva.rango})), extract(epoch from ((${evento.ultimoDia} + 1)::timestamp at time zone 'America/Lima')))::float8`,
+  clienteNombre: sql<string>`coalesce(${reserva.clienteNombre}, ${evento.clienteNombre})`,
+  clienteCelular: sql<string | null>`coalesce(${reserva.clienteCelular}, ${evento.contactoCelular})`,
 };
 
-type FilaDevolucion = Omit<DevolucionGuardada, "reserva"> & { canchaId: string; inicio: number; fin: number; clienteNombre: string; clienteCelular: string | null };
+type FilaDevolucion = Omit<DevolucionGuardada, "reserva"> & { canchaId: string | null; inicio: number; fin: number; clienteNombre: string; clienteCelular: string | null };
 
 function aDevolucion({ canchaId, inicio, fin, clienteNombre, clienteCelular, ...fila }: FilaDevolucion): DevolucionGuardada {
   return { ...fila, reserva: { canchaId, inicio: segundos(inicio), fin: segundos(fin), clienteNombre, clienteCelular } };
@@ -437,7 +439,8 @@ export class ReservasPostgres implements RepositorioReservas {
       const filas = await tx
         .select(CAMPOS_DEVOLUCION)
         .from(devolucion)
-        .innerJoin(reserva, eq(reserva.id, devolucion.reservaId))
+        .leftJoin(reserva, eq(reserva.id, devolucion.reservaId))
+        .leftJoin(evento, eq(evento.id, devolucion.eventoId))
         .where(estado ? eq(devolucion.estado, estado) : undefined)
         .orderBy(asc(devolucion.creadaEn));
       return (filas as FilaDevolucion[]).map(aDevolucion);
@@ -447,7 +450,7 @@ export class ReservasPostgres implements RepositorioReservas {
   marcarDevolucionHecha(id: string, cobro: CobroEnCaja): Promise<DevolucionGuardada | null> {
     return this.en(async (tx) => {
       // Bloqueada: un doble clic o dos cajeros a la vez no la devuelven dos veces.
-      const [actual] = await tx.select({ monto: devolucion.monto, estado: devolucion.estado, reservaId: devolucion.reservaId }).from(devolucion).where(eq(devolucion.id, id)).for("update");
+      const [actual] = await tx.select({ monto: devolucion.monto, estado: devolucion.estado, reservaId: devolucion.reservaId, eventoId: devolucion.eventoId }).from(devolucion).where(eq(devolucion.id, id)).for("update");
       if (!actual) return null;
       if (actual.estado === "hecha") throw new ErrorDeNegocio("accion_no_permitida", "Esta devolución ya se marcó como hecha.");
 
@@ -464,6 +467,7 @@ export class ReservasPostgres implements RepositorioReservas {
           medio: "efectivo",
           monto: -actual.monto,
           reservaId: actual.reservaId,
+          eventoId: actual.eventoId,
           devolucionId: id,
           creadoPor: cobro.usuarioId,
         });
@@ -474,7 +478,7 @@ export class ReservasPostgres implements RepositorioReservas {
         despues: { devolucionId: id, reservaId: actual.reservaId, monto: actual.monto, medio: cobro.medio, numeroOperacion: cobro.numeroOperacion, turnoId },
       });
 
-      const [hecha] = await tx.select(CAMPOS_DEVOLUCION).from(devolucion).innerJoin(reserva, eq(reserva.id, devolucion.reservaId)).where(eq(devolucion.id, id));
+      const [hecha] = await tx.select(CAMPOS_DEVOLUCION).from(devolucion).leftJoin(reserva, eq(reserva.id, devolucion.reservaId)).leftJoin(evento, eq(evento.id, devolucion.eventoId)).where(eq(devolucion.id, id));
       return aDevolucion(hecha as FilaDevolucion);
     });
   }

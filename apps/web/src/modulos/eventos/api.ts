@@ -1,11 +1,15 @@
 "use client";
 
 import {
+  esquemaCobroEvento,
   esquemaDetalleEvento,
+  esquemaEventoCancelado,
   esquemaEvento,
   esquemaEventos,
   esquemaTarifasEventos,
   type AjusteTotal,
+  type CancelacionEvento,
+  type PagoEventoNuevo,
   type AvisoEnVivo,
   type EstadoEvento,
   type NuevoEvento,
@@ -19,6 +23,7 @@ import { useRecargarConAvisos } from "@/lib/en-vivo";
 const EVENTOS = "eventos";
 const DETALLE = "evento";
 const TARIFAS = "eventos-tarifas";
+const MIS_EVENTOS = "mis-eventos";
 
 const CLAVES_EVENTOS = [EVENTOS, DETALLE] as const;
 const esAvisoDeEventos = (aviso: AvisoEnVivo) => aviso.tipo === "eventos";
@@ -94,4 +99,27 @@ export function useAprobarEvento(id: string) {
 export function useRechazarEvento(id: string) {
   const recargar = useRecargar();
   return useMutation({ mutationFn: (rechazo: RechazoEvento) => pedirApi(`/api/eventos/${id}/rechazar`, { metodo: "POST", cuerpo: rechazo, esquema: esquemaEvento }), onSuccess: recargar });
+}
+
+/** Cobra el adelanto o el saldo en el turno de quien cobra: el evento y la caja se ponen al día. */
+export function useCobrarEvento(id: string) {
+  const recargar = useRecargar("caja-turno", "caja-movimientos");
+  return useMutation({
+    mutationFn: (pago: PagoEventoNuevo) => pedirApi(`/api/eventos/${id}/pagos`, { metodo: "POST", cuerpo: pago, esquema: esquemaCobroEvento }),
+    onSuccess: recargar,
+  });
+}
+
+export function useCancelarEvento(id: string) {
+  const recargar = useRecargar("caja-devoluciones");
+  return useMutation({
+    mutationFn: (cancelacion: CancelacionEvento) => pedirApi(`/api/eventos/${id}/cancelar`, { metodo: "POST", cuerpo: cancelacion, esquema: esquemaEventoCancelado }),
+    onSuccess: recargar,
+  });
+}
+
+/** Los eventos del cliente, al día con cada cambio (en vivo). */
+export function useMisEventos() {
+  useRecargarConAvisos([MIS_EVENTOS], esAvisoDeEventos);
+  return useQuery({ queryKey: [MIS_EVENTOS], queryFn: () => pedirApi("/api/mis-eventos", { esquema: esquemaEventos }) });
 }

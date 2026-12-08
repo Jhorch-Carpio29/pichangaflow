@@ -145,8 +145,8 @@ export const esquemaDocumentoComprobante = z.discriminatedUnion("tipo", [
 ]);
 
 export const esquemaNuevoComprobante = z
-  .object({ ventaId: z.uuid().optional(), reservaId: z.uuid().optional(), documento: esquemaDocumentoComprobante.nullable().optional() })
-  .refine((datos) => Boolean(datos.ventaId) !== Boolean(datos.reservaId), "Indica la venta o la reserva.");
+  .object({ ventaId: z.uuid().optional(), reservaId: z.uuid().optional(), pagoEventoId: z.uuid().optional(), documento: esquemaDocumentoComprobante.nullable().optional() })
+  .refine((datos) => [datos.ventaId, datos.reservaId, datos.pagoEventoId].filter(Boolean).length === 1, "Indica la venta, la reserva o el pago del evento.");
 
 export const esquemaComprobante = z.object({
   numero: z.number().int(),

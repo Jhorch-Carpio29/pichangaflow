@@ -3,14 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, X } from "lucide-react";
-import { formatearSoles } from "@pichangaflow/shared";
+import { formatearSoles, MEDIOS_CAJA } from "@pichangaflow/shared";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
+import { useSesion } from "@/modulos/acceso/api";
 import { useAprobarEvento, useDetalleEvento, useRechazarEvento } from "./api";
+import { CancelarEvento, CobrarEvento } from "./cobro-evento";
 import { Choques, TarjetaEvento } from "./lista-eventos";
 
 const formatoPlazo = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
@@ -54,14 +56,17 @@ function Rechazar({ id }: { id: string }) {
 export function PantallaDetalleEvento({ id }: { id: string }) {
   const { data, error } = useDetalleEvento(id);
   const aprobar = useAprobarEvento(id);
+  const { data: sesion } = useSesion();
+  const esAdmin = sesion?.rol === "admin_empresa";
   const evento = data?.evento;
+  const activo = evento?.estado === "aprobado" || evento?.estado === "confirmado";
 
   return (
     <div className="space-y-5">
       <Boton comoHijo variante="fantasma" tamano="sm">
-        <Link href="/panel/eventos/solicitudes">
+        <Link href={evento?.estado === "solicitado" ? "/panel/eventos/solicitudes" : "/panel/eventos"}>
           <ArrowLeft />
-          Solicitudes
+          {evento?.estado === "solicitado" ? "Solicitudes" : "Eventos"}
         </Link>
       </Boton>
       {error && <Aviso tono="error" titulo={error.message} />}
@@ -73,7 +78,7 @@ export function PantallaDetalleEvento({ id }: { id: string }) {
             <ul>
               <TarjetaEvento evento={evento} conDetalle={false} />
             </ul>
-            {evento.estado === "solicitado" && (
+            {evento.estado === "solicitado" && esAdmin && (
               <>
                 {data.choques.length > 0 ? (
                   <Choques id={id} />
@@ -97,6 +102,29 @@ export function PantallaDetalleEvento({ id }: { id: string }) {
               </Aviso>
             )}
             {evento.motivo && <Aviso tono="aviso" titulo="Motivo">{evento.motivo}</Aviso>}
+            {activo && (
+              <div className="flex flex-wrap justify-end gap-2 border-t border-borde pt-4">
+                {esAdmin && <CancelarEvento evento={evento} />}
+                {evento.saldo > 0 && <CobrarEvento evento={evento} />}
+              </div>
+            )}
+          </CuerpoTarjeta>
+        </Tarjeta>
+      )}
+      {data && data.pagos.length > 0 && (
+        <Tarjeta>
+          <EncabezadoTarjeta titulo="Pagos" descripcion={data.evento.saldo === 0 ? "El evento está pagado." : `Saldo: ${formatearSoles(data.evento.saldo)}`} />
+          <CuerpoTarjeta>
+            <ul className="divide-y divide-borde">
+              {data.pagos.map((pago) => (
+                <li key={pago.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span>
+                    {formatoPlazo.format(new Date(pago.creadoEn))} · {MEDIOS_CAJA[pago.medio]} · {pago.cobradoPor}
+                  </span>
+                  <span className="font-semibold tabular-nums">{formatearSoles(pago.monto)}</span>
+                </li>
+              ))}
+            </ul>
           </CuerpoTarjeta>
         </Tarjeta>
       )}

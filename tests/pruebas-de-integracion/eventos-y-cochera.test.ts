@@ -18,6 +18,7 @@ const EMPRESA = crypto.randomUUID();
 const OTRA = crypto.randomUUID();
 const ADMIN = crypto.randomUUID();
 const CLIENTE = crypto.randomUUID();
+const CAJERO = crypto.randomUUID();
 
 describe("eventos y cochera con PostgreSQL real", () => {
   let servidor: ConexionSql;
@@ -121,7 +122,8 @@ describe("eventos y cochera con PostgreSQL real", () => {
     expect(new Set(fallas.map(({ reason }) => (reason as { codigo?: string }).codigo))).toEqual(new Set(["turno_ocupado"]));
     const eventosGuardados = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select count(*)::int as n from evento where primer_dia = '2030-04-06'`));
     expect((eventosGuardados as unknown as { n: number }[])[0]?.n).toBe(1);
-  });
+    // Contra una base remota van en fila por cancha: ~2 s cada uno.
+  }, 120_000);
 
   it("10 aprobaciones a la vez de solicitudes del mismo espacio y día: solo una aparta (SC-002)", async () => {
     const solicitudes = await Promise.all(Array.from({ length: 10 }, () => eventos().crear(campeonato("2030-05-04", "2030-05-04", [uno], false))));
@@ -155,6 +157,48 @@ describe("eventos y cochera con PostgreSQL real", () => {
     await expect(eventos().rechazar(otro.id, { motivo: "Otra vez", usuarioId: ADMIN })).rejects.toMatchObject({ codigo: "transicion_invalida" });
     const acciones = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select accion from auditoria where accion in ('evento.aprobar', 'evento.rechazar') order by id`));
     expect((acciones as unknown as { accion: string }[]).map(({ accion }) => accion)).toEqual(["evento.aprobar", "evento.aprobar", "evento.rechazar"]);
+  });
+
+  it("dos cobros a la vez que juntos pasarían el saldo: solo uno entra; repetir un cobro no cobra dos veces", async () => {
+    await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`insert into turno_caja (usuario_id, usuario_nombre, inicial) values (${CAJERO}, 'Caja', 0)`));
+    const aprobado = await eventos().crear(campeonato("2030-06-01", "2030-06-02", [uno], true));
+    const cobro = (monto: number, id: string = crypto.randomUUID()) => eventos().pagar(aprobado.id, { id, monto, medio: "yape", recibido: null, numeroOperacion: "000123", creadoPor: CAJERO });
+
+    const intentos = await Promise.allSettled([cobro(50_000), cobro(50_000)]);
+    expect(intentos.map((intento) => (intento.status === "fulfilled" ? "ok" : (intento.reason as { codigo?: string }).codigo)).sort()).toEqual(["accion_no_permitida", "ok"]);
+    expect(await eventos().buscar(aprobado.id)).toMatchObject({ estado: "confirmado", pagado: 50_000, venceEn: null });
+
+    const id = crypto.randomUUID();
+    const repetidos = await Promise.all([cobro(10_000, id), cobro(10_000, id)]);
+    expect(repetidos.map((resultado) => resultado?.nuevo).sort()).toEqual([false, true]);
+    expect((await eventos().pagos(aprobado.id)).map(({ monto }) => monto)).toEqual([50_000, 10_000]);
+    const movimientos = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select tipo, monto from movimiento_caja where evento_id = ${aprobado.id} order by creado_en`));
+    expect(movimientos as unknown as { tipo: string; monto: number }[]).toEqual([
+      { tipo: "evento", monto: 50_000 },
+      { tipo: "evento", monto: 10_000 },
+    ]);
+    await expect(eventos().pagar(aprobado.id, { id: crypto.randomUUID(), monto: 1, medio: "yape", recibido: null, numeroOperacion: null, creadoPor: ADMIN })).rejects.toMatchObject({ codigo: "sin_turno_caja" });
+  });
+
+  it("el adelanto vencido cancela, libera los días y deja por devolver lo pagado; cancelar y finalizar", async () => {
+    const vencido = await eventos().crear({ ...campeonato("2030-06-08", "2030-06-08", [dos], true), aprobacion: { usuarioId: ADMIN, adelanto: 40_000, venceEn: new Date(Date.now() - 1000), canchaIds: [dos], ...rangoDelEvento("2030-06-08", "2030-06-08") } });
+    await eventos().pagar(vencido.id, { id: crypto.randomUUID(), monto: 10_000, medio: "plin", recibido: null, numeroOperacion: "000124", creadoPor: CAJERO });
+
+    expect((await eventos().vencer()).map(({ id, estado }) => [id, estado])).toEqual([[vencido.id, "cancelado"]]);
+    const { inicio, fin } = rangoDelEvento("2030-06-08", "2030-06-08");
+    expect(await reservas().activasEntre(inicio, fin)).toEqual([]);
+    const pendientes = (await reservas().devoluciones("pendiente")).filter(({ eventoId }) => eventoId === vencido.id);
+    expect(pendientes.map(({ monto, reservaId, reserva }) => ({ monto, reservaId, clienteNombre: reserva.clienteNombre, inicio: reserva.inicio }))).toEqual([{ monto: 10_000, reservaId: null, clienteNombre: "Ana Torres", inicio }]);
+    const hecha = await reservas().marcarDevolucionHecha(pendientes[0]!.id, { usuarioId: CAJERO, medio: "efectivo", numeroOperacion: null });
+    expect(hecha).toMatchObject({ estado: "hecha", eventoId: vencido.id });
+
+    const otro = await eventos().crear(campeonato("2030-06-15", "2030-06-15", [dos], true));
+    const cancelado = await eventos().cancelar(otro.id, { motivo: "Lluvias", usuarioId: ADMIN, devolucion: (evento) => evento.pagado });
+    expect(cancelado).toMatchObject({ evento: { estado: "cancelado", motivo: "Lluvias" }, devolucion: 0 });
+    await expect(eventos().cancelar(otro.id, { motivo: "Otra", usuarioId: ADMIN, devolucion: () => 0 })).rejects.toMatchObject({ codigo: "transicion_invalida" });
+
+    // El confirmado de junio ya pasó para el 2030-07-01.
+    expect((await eventos().finalizar("2030-07-01")).map(({ estado }) => estado)).toContain("finalizado");
   });
 
   it("ajustar el total exige no bajar de lo pagado y queda auditado", async () => {

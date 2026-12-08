@@ -1,10 +1,10 @@
-import { diasDelEvento, type AjusteTotal, type DetalleEvento, type Evento, type EstadoEvento, type NuevoEvento, type SolicitudEvento, type TarifasEventos } from "@pichangaflow/shared";
+import { diasDelEvento, type AjusteTotal, type DetalleEvento, type PagoEvento, type Evento, type EstadoEvento, type NuevoEvento, type SolicitudEvento, type TarifasEventos } from "@pichangaflow/shared";
 import { sumarDias } from "../../../domain/complejo/turnos";
 import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import { calcularAdelanto, calcularTotal, rangoDelEvento, validarAforo, validarAjuste, validarDias, venceAdelanto } from "../../../domain/eventos/eventos";
 import type { Dependencias } from "../../dependencias";
-import type { ClienteDeEvento, EventoGuardado, NuevoEventoGuardado } from "../../puertos/eventos";
+import type { ClienteDeEvento, EventoGuardado, NuevoEventoGuardado, PagoEventoGuardado } from "../../puertos/eventos";
 import type { ContextoReserva } from "../reservas/comun";
 
 export type ContextoEvento = ContextoReserva;
@@ -27,6 +27,16 @@ export function aEvento(guardado: EventoGuardado): Evento {
     venceEn: venceEn?.toISOString() ?? null,
     creadoEn: creadoEn.toISOString(),
   };
+}
+
+
+const ALGUIEN = "Alguien del personal";
+
+/** Los pagos con el nombre de quien cobró. */
+export async function aPagos(guardados: PagoEventoGuardado[], deps: Pick<Dependencias, "usuarios">): Promise<PagoEvento[]> {
+  const nombres = new Map<string, string>();
+  for (const id of new Set(guardados.map(({ creadoPor }) => creadoPor))) nombres.set(id, (await deps.usuarios.buscarPorId(id))?.nombre ?? ALGUIEN);
+  return guardados.map(({ id, monto, medio, creadoPor, creadoEn }) => ({ id, monto, medio, cobradoPor: nombres.get(creadoPor) ?? ALGUIEN, creadoEn: creadoEn.toISOString() }));
 }
 
 /** Tarifas por día de las canchas que se alquilan y la del complejo completo. Pública: la ve quien arma su pedido. */
@@ -166,7 +176,7 @@ export async function exigirEvento(id: string, contexto: ContextoEvento, deps: P
 }
 
 /** El evento con lo que choca en sus días (si aún no los aparta) y sus pagos. */
-export async function detalleEvento(id: string, contexto: ContextoEvento, deps: Pick<Dependencias, "eventosDe">): Promise<DetalleEvento> {
+export async function detalleEvento(id: string, contexto: ContextoEvento, deps: Pick<Dependencias, "eventosDe" | "usuarios">): Promise<DetalleEvento> {
   const evento = await exigirEvento(id, contexto, deps);
   const choques =
     evento.estado === "solicitado"
@@ -178,7 +188,7 @@ export async function detalleEvento(id: string, contexto: ContextoEvento, deps: 
           sinEvento: evento.id,
         })
       : [];
-  return { evento: aEvento(evento), choques, pagos: [] };
+  return { evento: aEvento(evento), choques, pagos: await aPagos(await deps.eventosDe(contexto.empresa).pagos(id), deps) };
 }
 
 /** Cambiar el total pide motivo y queda en la auditoría (RF-EVE-04). */

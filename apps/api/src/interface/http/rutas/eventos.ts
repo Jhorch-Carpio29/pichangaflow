@@ -1,11 +1,15 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import {
   esquemaAjusteTotal,
+  esquemaCancelacionEvento,
+  esquemaCobroEvento,
   esquemaDetalleEvento,
   esquemaEstadoEvento,
   esquemaEvento,
+  esquemaEventoCancelado,
   esquemaEventos,
   esquemaNuevoEvento,
+  esquemaPagoEventoNuevo,
   esquemaRechazoEvento,
   esquemaSolicitudEvento,
   esquemaTarifaDia,
@@ -14,6 +18,7 @@ import {
 import { exigirRol } from "../../../application/casos-de-uso/acceso/sesion";
 import { obtenerEmpresaActual } from "../../../application/casos-de-uso/empresas/consultar-empresas";
 import { aprobarEvento, rechazarEvento } from "../../../application/casos-de-uso/eventos/aprobacion";
+import { cancelarEvento, cobrarEvento, misEventos } from "../../../application/casos-de-uso/eventos/pagos";
 import {
   ajustarTotal,
   detalleEvento,
@@ -114,9 +119,32 @@ const rutaRechazar = createRoute({
   responses: { 200: json("Evento rechazado", esquemaEvento) },
 });
 
-/** Alquiler de canchas o del complejo por días (RF-EVE-01 a RF-EVE-06). */
+const rutaPagar = createRoute({
+  method: "post",
+  path: "/api/eventos/{id}/pagos",
+  summary: "Cobra el adelanto o el saldo en el turno de caja (repetir el mismo id no cobra dos veces)",
+  request: { params: parametroId, ...cuerpo(esquemaPagoEventoNuevo) },
+  responses: { 201: json("Pago y evento al día", esquemaCobroEvento) },
+});
+
+const rutaCancelar = createRoute({
+  method: "post",
+  path: "/api/eventos/{id}/cancelar",
+  summary: "Cancela el evento, libera sus días y deja la devolución pendiente",
+  request: { params: parametroId, ...cuerpo(esquemaCancelacionEvento) },
+  responses: { 200: json("Evento cancelado y monto a devolver", esquemaEventoCancelado) },
+});
+
+const rutaMisEventos = createRoute({
+  method: "get",
+  path: "/api/mis-eventos",
+  summary: "Los eventos del cliente con su estado, lo pagado y el saldo",
+  responses: { 200: json("Eventos", esquemaEventos) },
+});
+
+/** Alquiler de canchas o del complejo por días (RF-EVE-01 a RF-EVE-11). */
 export function registrarRutasEventos<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
-  for (const ruta of ["/api/eventos", "/api/eventos/*"]) app.use(ruta, exigirSesion<Env>());
+  for (const ruta of ["/api/eventos", "/api/eventos/*", "/api/mis-eventos"]) app.use(ruta, exigirSesion<Env>());
 
   app.openapi(rutaTarifas, async (c) => {
     const empresa = await obtenerEmpresaActual(c.get("subdominio"), c.get("deps"));
@@ -155,6 +183,14 @@ export function registrarRutasEventos<Env extends object>(app: OpenAPIHono<Entor
   app.openapi(rutaRechazar, async (c) =>
     c.json(await rechazarEvento(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("direccionDe"), c.get("deps")), 200),
   );
+
+  app.openapi(rutaPagar, async (c) => c.json(await cobrarEvento(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 201));
+
+  app.openapi(rutaCancelar, async (c) =>
+    c.json(await cancelarEvento(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("direccionDe"), c.get("deps")), 200),
+  );
+
+  app.openapi(rutaMisEventos, async (c) => c.json(await misEventos(contextoDe(c.get("sesion")), c.get("deps")), 200));
 
   app.openapi(rutaAjustar, async (c) => c.json(await ajustarTotal(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 200));
 }

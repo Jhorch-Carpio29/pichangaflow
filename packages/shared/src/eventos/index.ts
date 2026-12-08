@@ -146,6 +146,12 @@ export const esquemaPagoEvento = z.object({
 
 export const esquemaDetalleEvento = z.object({ evento: esquemaEvento, choques: z.array(esquemaChoque), pagos: z.array(esquemaPagoEvento) });
 
+/** Lo que vuelve al cobrar: el pago, el evento al día y el vuelto si fue en efectivo. */
+export const esquemaCobroEvento = z.object({ evento: esquemaEvento, pago: esquemaPagoEvento, vuelto: z.number().int().nullable() });
+
+/** Lo que vuelve al cancelar: el evento y cuánto queda por devolver (0 si nada). */
+export const esquemaEventoCancelado = z.object({ evento: esquemaEvento, devolucion: z.number().int() });
+
 export type TarifaDia = z.infer<typeof esquemaTarifaDia>;
 export type TarifasEventos = z.infer<typeof esquemaTarifasEventos>;
 export type SolicitudEvento = z.infer<typeof esquemaSolicitudEvento>;
@@ -158,6 +164,8 @@ export type Evento = z.infer<typeof esquemaEvento>;
 export type Choque = z.infer<typeof esquemaChoque>;
 export type PagoEvento = z.infer<typeof esquemaPagoEvento>;
 export type DetalleEvento = z.infer<typeof esquemaDetalleEvento>;
+export type CobroEvento = z.infer<typeof esquemaCobroEvento>;
+export type EventoCancelado = z.infer<typeof esquemaEventoCancelado>;
 
 /** Días que dura un evento, contando el primero y el último. */
 export function diasDelEvento(primerDia: string, ultimoDia: string): number {

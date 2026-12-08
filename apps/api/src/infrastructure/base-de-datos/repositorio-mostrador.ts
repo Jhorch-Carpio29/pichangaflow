@@ -22,6 +22,7 @@ function aComprobante(fila: FilaComprobante): ComprobanteGuardado {
     numero: Number(fila.numero),
     ventaId: fila.ventaId,
     reservaId: fila.reservaId,
+    pagoEventoId: fila.pagoEventoId,
     documento: fila.documentoTipo && fila.documentoNumero ? { tipo: fila.documentoTipo, numero: fila.documentoNumero } : null,
     clienteNombre: fila.clienteNombre,
     detalle: fila.detalle,
@@ -71,7 +72,11 @@ export class MostradorPostgres implements RepositorioMostrador {
         .returning();
       if (creado) return aComprobante(creado);
 
-      const condicion = datos.reservaId ? eq(comprobante.reservaId, datos.reservaId) : eq(comprobante.ventaId, datos.ventaId as string);
+      const condicion = datos.reservaId
+        ? eq(comprobante.reservaId, datos.reservaId)
+        : datos.pagoEventoId
+          ? eq(comprobante.pagoEventoId, datos.pagoEventoId)
+          : eq(comprobante.ventaId, datos.ventaId as string);
       const [existente] = await tx.select().from(comprobante).where(condicion).limit(1);
       return aComprobante(existente as FilaComprobante);
     });

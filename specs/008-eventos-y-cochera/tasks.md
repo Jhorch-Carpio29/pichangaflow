@@ -55,10 +55,10 @@
 
 **Prueba independiente**: escanear una válida ("Válida · VIP"), otra vez ("Ya usada"), y buscar por DNI una reserva de hoy.
 
-- [ ] T024 [P] [US5] Pruebas de validar (válida, no existe, otro evento, otra fecha, usada con hora, anulada), concierto de hoy y búsqueda en la agenda en `tests/pruebas-unitarias/api/puerta.test.ts`
-- [ ] T025 [US5] Crear `GET /api/puerta` y `POST /api/puerta/validar` (una sola operación; registro de ingreso; aviso `aforo`) en `apps/api/src/application/casos-de-uso/eventos/puerta.ts` y `rutas/entradas.ts`; sumar `?buscar=` a `GET /api/agenda`
-- [ ] T026 [US5] Pruebas de integración de 20 validaciones simultáneas de la misma entrada (SC-003) en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
-- [ ] T027 [US5] Crear "Escáner de entradas" (cámara QR con el escáner de la 007, código digitado, resultado a pantalla completa, aforo) en `apps/web/src/modulos/puerta/` y su página `panel/escaner`; sumar a "Reservas de hoy" la búsqueda por DNI o nombre y ocultar acciones y montos al garitero
+- [X] T024 [P] [US5] Pruebas de validar (válida, no existe, otro evento, otra fecha, usada con hora, anulada), concierto de hoy y búsqueda en la agenda en `tests/pruebas-unitarias/api/puerta.test.ts`
+- [X] T025 [US5] Crear `GET /api/puerta` y `POST /api/puerta/validar` (una sola operación; registro de ingreso; aviso `aforo`) en `apps/api/src/application/casos-de-uso/eventos/puerta.ts` y `rutas/entradas.ts`; sumar `?buscar=` a `GET /api/agenda`
+- [X] T026 [US5] Pruebas de integración de 20 validaciones simultáneas de la misma entrada (SC-003) en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
+- [X] T027 [US5] Crear "Escáner de entradas" (cámara QR con el escáner de la 007, código digitado, resultado a pantalla completa, aforo) en `apps/web/src/modulos/puerta/` y su página `panel/escaner`; sumar a "Reservas de hoy" la búsqueda por DNI o nombre y ocultar acciones y montos al garitero
 
 ## Phase 8: User Story 6 - Cochera (P3)
 

@@ -1,4 +1,4 @@
-import type { EstadoEntrada } from "@pichangaflow/shared";
+import type { EstadoEntrada, ResultadoIngreso } from "@pichangaflow/shared";
 
 export type EntradaGuardada = {
   id: string;
@@ -13,6 +13,12 @@ export type EntradaGuardada = {
 /** Un tipo de entrada con sus conteos: `cantidad` son las generadas (también las anuladas). */
 export type TipoConConteo = { nombre: string; cantidad: number; usadas: number; anuladas: number };
 
+/** Lo que vuelve de la puerta: el resultado y, si el código existe, la entrada con su concierto. */
+export type IngresoGuardado = {
+  resultado: ResultadoIngreso;
+  entrada: (EntradaGuardada & { concierto: { clienteNombre: string; primerDia: string } }) | null;
+};
+
 export interface RepositorioEntradas {
   /**
    * Bloquea el concierto, comprueba que esté confirmado y que no pase el aforo, y genera entradas con
@@ -26,4 +32,9 @@ export interface RepositorioEntradas {
   anular(id: string, datos: { motivo: string; usuarioId: string }): Promise<EntradaGuardada | null>;
   /** Cada tipo del evento con sus generadas, usadas y anuladas. */
   conteo(eventoId: string): Promise<TipoConConteo[]>;
+  /**
+   * Valida en la puerta y, si puede entrar, la marca usada en una sola operación: de muchas validaciones
+   * simultáneas del mismo código solo una sale "valida" (FR-020, SC-003). Cada intento queda registrado.
+   */
+  validar(codigo: string, datos: { gariteroId: string; hoy: string; eventoEnPuerta: string | null }): Promise<IngresoGuardado>;
 }

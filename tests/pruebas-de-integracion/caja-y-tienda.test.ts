@@ -152,7 +152,7 @@ describe("caja y tienda con PostgreSQL real", () => {
       fin: hora(inicio + 1),
       turnos: 1,
       monto: 9_000,
-      cliente: { clienteMostradorId: clienteId, nombre: "Luis Quispe", correo: null, celular: "987111222" },
+      cliente: { clienteMostradorId: clienteId, dni: "45678912", nombre: "Luis Quispe", correo: null, celular: "987111222" },
       cobro: { usuarioId: COBRA.usuarioId, medio: "efectivo", numeroOperacion: null },
       ...extra,
     });
@@ -177,7 +177,7 @@ describe("caja y tienda con PostgreSQL real", () => {
       const [primero, segundo] = await Promise.all([reservas().reservarEnMostrador(mismo), reservas().reservarEnMostrador(mismo)]);
 
       expect([primero.nueva, segundo.nueva].sort()).toEqual([false, true]);
-      expect(primero.reserva).toMatchObject({ id: mismo.id, estado: "pagada", cliente: { usuarioId: null, nombre: "Luis Quispe", correo: null }, pago: { medio: "efectivo", estado: "confirmado" } });
+      expect(primero.reserva).toMatchObject({ id: mismo.id, estado: "pagada", cliente: { usuarioId: null, nombre: "Luis Quispe", correo: null, dni: "45678912" }, pago: { medio: "efectivo", estado: "confirmado" } });
       const abierto = await caja().turnoAbierto(COBRA.usuarioId);
       expect(abierto?.movimientos.map(({ tipo, medio, monto }) => [tipo, medio, monto])).toEqual([["reserva", "efectivo", 9_000]]);
     });
@@ -344,7 +344,7 @@ describe("caja y tienda con PostgreSQL real", () => {
           fin: hora(inicio + 1),
           turnos: 1,
           monto,
-          cliente: { clienteMostradorId: clienteId, nombre: "Rosa Ríos", correo: null, celular: "987222333" },
+          cliente: { clienteMostradorId: clienteId, dni: "41234567", nombre: "Rosa Ríos", correo: null, celular: "987222333" },
           cobro: { usuarioId: GESTIONA.usuarioId, medio: "yape", numeroOperacion: null },
         })
       ).reserva;

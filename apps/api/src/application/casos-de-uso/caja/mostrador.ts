@@ -52,7 +52,7 @@ export async function reservarEnMostrador(pedido: ReservaMostrador, contexto: Co
     fin: new Date(elegidos.fin),
     turnos: pedido.turnos,
     monto: elegidos.monto,
-    cliente: { clienteMostradorId: cliente.id, nombre: cliente.nombre, correo: cliente.correo, celular: cliente.celular },
+    cliente: { clienteMostradorId: cliente.id, dni: cliente.dni, nombre: cliente.nombre, correo: cliente.correo, celular: cliente.celular },
     cobro: { usuarioId: usuario.id, medio: pedido.medio, numeroOperacion: pedido.medio === "efectivo" ? null : (pedido.operacion ?? null) },
   });
 

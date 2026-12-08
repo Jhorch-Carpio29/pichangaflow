@@ -221,3 +221,42 @@ export type AnulacionEntrada = z.infer<typeof esquemaAnulacionEntrada>;
 export type Entrada = z.infer<typeof esquemaEntrada>;
 export type ConteoEntradas = z.infer<typeof esquemaConteoEntradas>;
 export type Aforo = z.infer<typeof esquemaAforo>;
+
+// ── La puerta ─────────────────────────────────────────────────
+
+/** Lo que ve el garitero en grande al validar una entrada (FR-019). */
+export const RESULTADOS_INGRESO = {
+  valida: "Válida",
+  no_existe: "No existe",
+  otro_evento: "Es de otro evento",
+  otra_fecha: "Es de otra fecha",
+  usada: "Ya se usó",
+  anulada: "Anulada",
+} as const;
+export type ResultadoIngreso = keyof typeof RESULTADOS_INGRESO;
+
+/** El código leído o digitado; `eventoId` es el concierto que se controla en la puerta. */
+export const esquemaValidacionEntrada = z.object({
+  codigo: z.string().trim().min(1, "Escribe el código de la entrada.").max(40, "El código es muy largo."),
+  eventoId: z.uuid().optional(),
+});
+
+export const esquemaResultadoIngreso = z.object({
+  resultado: z.enum(Object.keys(RESULTADOS_INGRESO) as [ResultadoIngreso, ...ResultadoIngreso[]]),
+  tipo: z.string().nullable(),
+  evento: z.string().nullable(),
+  usadaEn: z.string().nullable(),
+});
+
+/** El concierto de hoy (o `null`) con su aforo: el escáner solo se muestra ese día (FR-021). */
+export const esquemaPuerta = z.object({
+  concierto: z.object({ id: z.uuid(), nombre: z.string(), primerDia: z.string(), ultimoDia: z.string() }).nullable(),
+  aforo: esquemaAforo.nullable(),
+});
+
+export type ValidacionEntrada = z.infer<typeof esquemaValidacionEntrada>;
+export type ResultadoDeIngreso = z.infer<typeof esquemaResultadoIngreso>;
+export type Puerta = z.infer<typeof esquemaPuerta>;
+
+/** Cómo se nombra un concierto en la puerta, en los archivos y en cada entrada impresa. */
+export const nombreDelConcierto = (clienteNombre: string, primerDia: string) => `Concierto de ${clienteNombre} · ${primerDia}`;

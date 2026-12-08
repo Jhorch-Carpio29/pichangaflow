@@ -39,8 +39,8 @@ const rutaRechazar = createRoute({
 const rutaAgenda = createRoute({
   method: "get",
   path: "/api/agenda",
-  summary: "Reservas activas de un día con su cliente",
-  request: { query: z.object({ fecha: z.iso.date("Elige una fecha válida.") }) },
+  summary: "Reservas activas de un día con su cliente; `buscar` filtra por DNI o nombre",
+  request: { query: z.object({ fecha: z.iso.date("Elige una fecha válida."), buscar: z.string().max(60).optional() }) },
   responses: { 200: { description: "Agenda del día", content: { "application/json": { schema: esquemaAgenda } } } },
 });
 
@@ -66,6 +66,7 @@ export function registrarRutasPagos<Env extends object>(app: OpenAPIHono<Entorno
 
   app.openapi(rutaAgenda, async (c) => {
     exigirRol(c.get("sesion"), PERSONAL);
-    return c.json(await agendaDelDia(c.req.valid("query").fecha, contextoDe(c.get("sesion")), c.get("deps")), 200);
+    const { fecha, buscar } = c.req.valid("query");
+    return c.json(await agendaDelDia(fecha, contextoDe(c.get("sesion")), c.get("deps"), new Date(), buscar), 200);
   });
 }

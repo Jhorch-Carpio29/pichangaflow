@@ -1,4 +1,4 @@
-import type { EstadoEvento, TipoEvento } from "@pichangaflow/shared";
+import type { EstadoEntrada, EstadoEvento, ResultadoIngreso, TipoEvento } from "@pichangaflow/shared";
 import { ErrorDeNegocio } from "../errores";
 
 /** Base32 de Crockford: sin I, L, O ni U para que no se confundan al digitarlos. */
@@ -29,3 +29,21 @@ export function validarEntradas(evento: { tipo: TipoEvento; estado: EstadoEvento
   const libres = evento.aforo - yaGeneradas;
   if (nuevas > libres) throw new ErrorDeNegocio("accion_no_permitida", `Pasa el aforo: solo puedes generar ${libres} entradas más.`);
 }
+
+/** Por qué se rechaza una entrada en la puerta, o "valida" si puede entrar (FR-019). */
+export function resultadoDeIngreso(
+  entrada: { estado: EstadoEntrada; eventoId: string },
+  evento: { estado: EstadoEvento; primerDia: string; ultimoDia: string },
+  hoy: string,
+  eventoEnPuerta: string | null,
+): ResultadoIngreso {
+  if (eventoEnPuerta && entrada.eventoId !== eventoEnPuerta) return "otro_evento";
+  if (hoy < evento.primerDia || hoy > evento.ultimoDia) return "otra_fecha";
+  // Un concierto cancelado anula todas sus entradas.
+  if (entrada.estado === "anulada" || evento.estado !== "confirmado") return "anulada";
+  if (entrada.estado === "usada") return "usada";
+  return "valida";
+}
+
+/** Lo que tiene la forma de un código de entrada; lo demás ni se busca. */
+export const FORMA_CODIGO = /^[0-9A-HJKMNP-TV-Z]{16}$/;

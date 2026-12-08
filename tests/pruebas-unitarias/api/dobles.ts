@@ -111,7 +111,7 @@ export function reservasEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeo
           monto: nueva.monto,
           estado: "pagada",
           venceEn: null,
-          cliente: { usuarioId: null, nombre: nueva.cliente.nombre, correo: nueva.cliente.correo, celular: nueva.cliente.celular },
+          cliente: { usuarioId: null, nombre: nueva.cliente.nombre, correo: nueva.cliente.correo, celular: nueva.cliente.celular, dni: nueva.cliente.dni },
           motivo: null,
           reprogramada: false,
           diferenciaPorCobrar: 0,

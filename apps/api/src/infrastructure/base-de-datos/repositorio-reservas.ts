@@ -28,6 +28,7 @@ const CAMPOS = {
   clienteNombre: reserva.clienteNombre,
   clienteCorreo: reserva.clienteCorreo,
   clienteCelular: reserva.clienteCelular,
+  clienteDni: sql<string | null>`(select c.dni from cliente_mostrador c where c.id = "reserva"."cliente_mostrador_id")`,
   motivo: reserva.motivo,
   reprogramada: sql<boolean>`${reserva.reprogramadaDesde} is not null`,
   diferenciaPorCobrar: reserva.diferenciaPorCobrar,
@@ -47,6 +48,7 @@ type Fila = {
   clienteNombre: string;
   clienteCorreo: string | null;
   clienteCelular: string | null;
+  clienteDni: string | null;
   motivo: string | null;
   reprogramada: boolean;
   diferenciaPorCobrar: number;
@@ -65,7 +67,7 @@ function aReserva(fila: Fila, pagoGuardado: PagoGuardado | null): ReservaGuardad
     monto: fila.monto,
     estado: fila.estado,
     venceEn: fila.venceEn,
-    cliente: { usuarioId: fila.usuarioId, nombre: fila.clienteNombre, correo: fila.clienteCorreo, celular: fila.clienteCelular },
+    cliente: { usuarioId: fila.usuarioId, nombre: fila.clienteNombre, correo: fila.clienteCorreo, celular: fila.clienteCelular, dni: fila.clienteDni },
     motivo: fila.motivo,
     reprogramada: Boolean(fila.reprogramada),
     diferenciaPorCobrar: fila.diferenciaPorCobrar,

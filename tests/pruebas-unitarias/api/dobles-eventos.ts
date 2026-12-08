@@ -4,7 +4,7 @@ import type { EntradaGuardada, RepositorioEntradas } from "../../../apps/api/src
 import type { Aprobacion, EventoGuardado, PagoEventoGuardado, RepositorioEventos } from "../../../apps/api/src/application/puertos/eventos";
 import type { ReservaGuardada } from "../../../apps/api/src/application/puertos/reservas";
 import { ErrorDeNegocio } from "../../../apps/api/src/domain/errores";
-import { generarCodigoEntrada, validarEntradas } from "../../../apps/api/src/domain/eventos/entradas";
+import { FORMA_CODIGO, generarCodigoEntrada, resultadoDeIngreso, validarEntradas } from "../../../apps/api/src/domain/eventos/entradas";
 import { validarPago, validarTransicionEvento } from "../../../apps/api/src/domain/eventos/eventos";
 import type { cajaEnMemoria } from "./dobles-caja";
 import type { canchasEnMemoria, reservasEnMemoria } from "./dobles";
@@ -230,6 +230,7 @@ export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, ca
   const tipoDe = new Map<string, string>();
   const tipos: { id: string; eventoId: string; nombre: string; cantidad: number }[] = [];
   const solicitudes = new Set<string>();
+  const ingresos: { codigo: string; resultado: string; gariteroId: string }[] = [];
 
   /** Entradas de los conciertos con las mismas reglas que la base. */
   const repositorioEntradas: RepositorioEntradas = {
@@ -274,7 +275,18 @@ export function eventosEnMemoria(reloj: { ahora: Date }, { canchas, reservas, ca
           const suyas = entradas.filter((entrada) => tipoDe.get(entrada.id) === tipo.id);
           return { nombre: tipo.nombre, cantidad: suyas.length, usadas: suyas.filter((e) => e.estado === "usada").length, anuladas: suyas.filter((e) => e.estado === "anulada").length };
         }),
+    validar: async (codigo, { gariteroId, hoy, eventoEnPuerta }) => {
+      const entrada = FORMA_CODIGO.test(codigo) ? entradas.find((actual) => actual.codigo === codigo) : undefined;
+      const evento = entrada ? (buscar(entrada.eventoId) as EventoGuardado) : undefined;
+      const resultado = entrada && evento ? resultadoDeIngreso(entrada, evento, hoy, eventoEnPuerta) : "no_existe";
+      if (entrada && resultado === "valida") {
+        Object.assign(entrada, { estado: "usada", usadaEn: new Date(reloj.ahora) });
+        auditoria.push({ accion: "entrada.usar" });
+      }
+      ingresos.push({ codigo, resultado, gariteroId });
+      return { resultado, entrada: entrada && evento ? { ...structuredClone(entrada), concierto: { clienteNombre: evento.cliente.nombre, primerDia: evento.primerDia } } : null };
+    },
   };
 
-  return { eventos, pagos, tarifas, datos, reservaDeEvento, repositorio, entradas, repositorioEntradas };
+  return { eventos, pagos, tarifas, datos, reservaDeEvento, repositorio, entradas, ingresos, repositorioEntradas };
 }

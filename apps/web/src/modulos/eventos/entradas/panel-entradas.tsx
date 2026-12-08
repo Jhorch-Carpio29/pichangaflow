@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Ban, Download, Plus, Printer, Ticket, Trash2 } from "lucide-react";
-import { esquemaAnulacionEntrada, esquemaNuevasEntradas, type Entrada, type Evento } from "@pichangaflow/shared";
+import { esquemaAnulacionEntrada, esquemaNuevasEntradas, nombreDelConcierto, type Entrada, type Evento } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -13,8 +13,8 @@ import { Celda, Fila, FilaTitulos, Tabla, Titulo } from "@/components/ui/tabla";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { useAforo, useAnularEntrada, useEntradas, useGenerarEntradas } from "./api";
 
-/** Cómo se nombra el concierto en los archivos y en cada entrada impresa. */
-export const nombreConcierto = (evento: Pick<Evento, "cliente" | "primerDia">) => `Concierto de ${evento.cliente.nombre} · ${evento.primerDia}`;
+/** Cómo se nombra el concierto en los archivos y en cada entrada impresa (igual que en la puerta). */
+export const nombreConcierto = (evento: Pick<Evento, "cliente" | "primerDia">) => nombreDelConcierto(evento.cliente.nombre, evento.primerDia);
 
 /** Lo que el admin digita: igual que en la puerta, sin espacios ni guiones y con las letras que se confunden corregidas. */
 const normalizar = (texto: string) => texto.toUpperCase().replace(/[\s-]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0");
@@ -69,8 +69,12 @@ function Generar({ eventoId, porGenerar }: { eventoId: string; porGenerar: numbe
       <form className="space-y-4" onSubmit={alGenerar} noValidate>
         {tipos.map((tipo, indice) => (
           <div key={indice} className="flex items-end gap-2">
-            <Campo className="flex-1" etiqueta="Tipo" name={`tipo-${indice}`} value={tipo.nombre} onChange={(e) => cambiar(indice, { nombre: e.currentTarget.value })} />
-            <Campo className="w-28" etiqueta="Cantidad" name={`cantidad-${indice}`} inputMode="numeric" value={tipo.cantidad} onChange={(e) => cambiar(indice, { cantidad: e.currentTarget.value })} />
+            <div className="min-w-0 flex-1">
+              <Campo etiqueta="Tipo" name={`tipo-${indice}`} value={tipo.nombre} onChange={(e) => cambiar(indice, { nombre: e.currentTarget.value })} />
+            </div>
+            <div className="w-28">
+              <Campo etiqueta="Cantidad" name={`cantidad-${indice}`} inputMode="numeric" value={tipo.cantidad} onChange={(e) => cambiar(indice, { cantidad: e.currentTarget.value })} />
+            </div>
             {tipos.length > 1 && (
               <Boton type="button" variante="fantasma" tamano="icono" aria-label={`Quitar ${tipo.nombre || "tipo"}`} onClick={() => setTipos((actuales) => actuales.filter((_, i) => i !== indice))}>
                 <Trash2 />

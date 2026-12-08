@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { CalendarDays, MessageCircle, UserX, X } from "lucide-react";
+import { useDeferredValue, useState } from "react";
+import { CalendarDays, MessageCircle, Search, UserX, X } from "lucide-react";
 import { ESTADOS_RESERVA, formatearSoles, type CanchaPublica, type EstadoReserva, type Reserva } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
+import { Campo } from "@/components/ui/campo";
 import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
+import { useSesion } from "@/modulos/acceso/api";
 import { hoyEnLima, rangoEnLima } from "@/modulos/complejo/calendario/fechas";
 import { useComplejoPublico } from "@/modulos/complejo/pagina-complejo";
 import { useDisponibilidad } from "../disponibilidad/api";
@@ -134,11 +136,17 @@ function MapaDelDia({ fecha }: { fecha: string }) {
   return <MapaEnVivo canchas={complejo.canchas} dia={dia} />;
 }
 
-/** Agenda del día para el personal: mapa en vivo y la lista de reservas con su cliente y sus acciones. */
+/**
+ * Agenda del día para el personal: mapa en vivo y la lista de reservas con su cliente y sus acciones.
+ * Se busca por DNI o nombre; el garitero ve quién y a qué hora, sin montos ni acciones (RF-GAR-04).
+ */
 export function PantallaAgenda() {
   const [fecha, setFecha] = useState(hoyEnLima);
-  const { data: agenda, error } = useAgenda(fecha);
+  const [buscar, setBuscar] = useState("");
+  const { data: agenda, error } = useAgenda(fecha, useDeferredValue(buscar));
   const { data: complejo } = useComplejoPublico();
+  const { data: sesion } = useSesion();
+  const esPuerta = sesion?.rol === "garitero";
 
   return (
     <div className="space-y-5">
@@ -153,13 +161,22 @@ export function PantallaAgenda() {
       <Tarjeta>
         <EncabezadoTarjeta
           titulo="Reservas del día"
-          descripcion="En orden de hora. Cancela, reprograma o marca la inasistencia según la política."
+          descripcion={esPuerta ? "En orden de hora, al día en vivo." : "En orden de hora. Cancela, reprograma o marca la inasistencia según la política."}
           acciones={agenda && agenda.reservas.length > 0 && <Etiqueta tono="info">{agenda.reservas.length} reservas</Etiqueta>}
         />
-        <CuerpoTarjeta>
+        <CuerpoTarjeta className="space-y-3">
+          <div className="relative">
+            <Campo etiqueta="Buscar por DNI o nombre" name="buscar" inputMode="search" autoComplete="off" value={buscar} onChange={(e) => setBuscar(e.currentTarget.value)} />
+            <Search className="pointer-events-none absolute right-3 bottom-3 size-4 text-texto-suave" aria-hidden />
+          </div>
           {error && <Aviso tono="error" titulo={error.message} />}
           {!agenda && !error && <Esqueleto className="h-40" />}
-          {agenda?.reservas.length === 0 && <EstadoVacio icono={CalendarDays} titulo="Sin reservas este día" descripcion="Las reservas nuevas aparecerán aquí al instante." />}
+          {agenda?.reservas.length === 0 &&
+            (buscar.trim() ? (
+              <EstadoVacio icono={Search} titulo="Nadie con ese DNI o nombre" descripcion="Revisa el dato o busca por otro." />
+            ) : (
+              <EstadoVacio icono={CalendarDays} titulo="Sin reservas este día" descripcion="Las reservas nuevas aparecerán aquí al instante." />
+            ))}
           {agenda && agenda.reservas.length > 0 && (
             <ul className="divide-y divide-borde">
               {agenda.reservas.map((reserva) => (
@@ -175,13 +192,13 @@ export function PantallaAgenda() {
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-sm font-semibold tabular-nums">{formatearSoles(reserva.monto)}</span>
+                      {!esPuerta && <span className="text-sm font-semibold tabular-nums">{formatearSoles(reserva.monto)}</span>}
                       {reserva.reprogramada && <Etiqueta tono="neutro">Reprogramada</Etiqueta>}
                       <Etiqueta tono={TONO[reserva.estado]}>{ESTADOS_RESERVA[reserva.estado]}</Etiqueta>
                     </div>
                   </div>
                   {reserva.diferenciaPorCobrar > 0 && <p className="text-sm font-medium text-aviso">Falta cobrar {formatearSoles(reserva.diferenciaPorCobrar)} de diferencia.</p>}
-                  <AccionesDeReserva reserva={reserva} canchas={complejo?.canchas ?? []} complejo={complejo?.nombre ?? "el complejo"} />
+                  {!esPuerta && <AccionesDeReserva reserva={reserva} canchas={complejo?.canchas ?? []} complejo={complejo?.nombre ?? "el complejo"} />}
                 </li>
               ))}
             </ul>

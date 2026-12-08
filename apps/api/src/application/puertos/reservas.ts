@@ -2,7 +2,8 @@ import type { AvisoEnVivo, EstadoReserva, MedioCaja } from "@pichangaflow/shared
 import type { ReservaParaTurnos } from "../../domain/complejo/turnos";
 
 /** El cliente de una reserva: con cuenta en línea (`usuarioId`) o registrado en mostrador (sin cuenta, quizá sin correo). */
-export type ClienteDeReserva = { usuarioId: string | null; nombre: string; correo: string | null; celular: string | null };
+/** `dni` solo lo tienen los clientes de mostrador (sirve para buscarlos en la puerta). */
+export type ClienteDeReserva = { usuarioId: string | null; nombre: string; correo: string | null; celular: string | null; dni?: string | null };
 
 /** Quien separa en línea siempre tiene cuenta y correo. */
 export type ClienteEnLinea = { usuarioId: string; nombre: string; correo: string; celular: string | null };
@@ -55,7 +56,7 @@ export type ReservaMostradorGuardada = {
   fin: Date;
   turnos: number;
   monto: number;
-  cliente: { clienteMostradorId: string; nombre: string; correo: string | null; celular: string };
+  cliente: { clienteMostradorId: string; dni: string; nombre: string; correo: string | null; celular: string };
   cobro: { usuarioId: string; medio: "efectivo" | "yape" | "plin"; numeroOperacion: string | null };
 };
 

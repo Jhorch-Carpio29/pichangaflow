@@ -1,9 +1,9 @@
 import { and, asc, eq, sql } from "drizzle-orm";
-import type { EntradaGuardada, RepositorioEntradas, TipoConConteo } from "../../application/puertos/entradas";
-import { generarCodigoEntrada, validarEntradas } from "../../domain/eventos/entradas";
+import type { EntradaGuardada, IngresoGuardado, RepositorioEntradas, TipoConConteo } from "../../application/puertos/entradas";
+import { FORMA_CODIGO, generarCodigoEntrada, resultadoDeIngreso, validarEntradas } from "../../domain/eventos/entradas";
 import { ErrorDeNegocio } from "../../domain/errores";
 import { enEmpresa, type BaseEmpresa, type TransaccionEmpresa } from "./conexion-empresa";
-import { auditoria, entrada, evento, tipoEntrada } from "./esquema-empresa";
+import { auditoria, entrada, evento, registroIngreso, tipoEntrada } from "./esquema-empresa";
 
 /** Filas por cada insert: un concierto grande no arma una sola consulta enorme. */
 const LOTE = 1000;
@@ -93,5 +93,41 @@ export class EntradasPostgres implements RepositorioEntradas {
         .groupBy(tipoEntrada.id, tipoEntrada.nombre)
         .orderBy(asc(tipoEntrada.nombre)),
     );
+  }
+
+  validar(codigo: string, datos: { gariteroId: string; hoy: string; eventoEnPuerta: string | null }): Promise<IngresoGuardado> {
+    return this.en(async (tx) => {
+      const leer = async () =>
+        FORMA_CODIGO.test(codigo)
+          ? (
+              await tx
+                .select({ ...CAMPOS, eventoEstado: evento.estado, primerDia: evento.primerDia, ultimoDia: evento.ultimoDia, clienteNombre: evento.clienteNombre })
+                .from(entrada)
+                .innerJoin(tipoEntrada, eq(tipoEntrada.id, entrada.tipoEntradaId))
+                .innerJoin(evento, eq(evento.id, entrada.eventoId))
+                .where(eq(entrada.codigo, codigo))
+            )[0]
+          : undefined;
+      let fila = await leer();
+      let resultado = fila ? resultadoDeIngreso(fila, { estado: fila.eventoEstado, primerDia: fila.primerDia, ultimoDia: fila.ultimoDia }, datos.hoy, datos.eventoEnPuerta) : "no_existe";
+
+      if (fila && resultado === "valida") {
+        // Solo cambia si sigue válida: si otro garitero la marcó antes, no actualiza y es "ya usada".
+        const marcadas = await tx
+          .update(entrada)
+          .set({ estado: "usada", usadaPor: datos.gariteroId, usadaEn: new Date() })
+          .where(and(eq(entrada.id, fila.id), eq(entrada.estado, "valida")))
+          .returning({ id: entrada.id });
+        if (marcadas.length === 0) resultado = "usada";
+        fila = await leer();
+      }
+      await tx.insert(registroIngreso).values({ entradaId: fila?.id ?? null, codigo: codigo.slice(0, 40), resultado, gariteroId: datos.gariteroId });
+      if (fila && resultado === "valida") {
+        await tx.insert(auditoria).values({ usuarioId: datos.gariteroId, accion: "entrada.usar", antes: { entradaId: fila.id, estado: "valida" }, despues: { entradaId: fila.id, eventoId: fila.eventoId, estado: "usada" } });
+      }
+      if (!fila) return { resultado, entrada: null };
+      const { id, eventoId, tipo, estado, usadaEn, motivoAnulacion, clienteNombre, primerDia } = fila;
+      return { resultado, entrada: { id, eventoId, tipo, codigo, estado, usadaEn, motivoAnulacion, concierto: { clienteNombre, primerDia } } };
+    });
   }
 }

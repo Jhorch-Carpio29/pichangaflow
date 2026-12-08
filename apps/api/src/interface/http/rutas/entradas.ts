@@ -1,6 +1,7 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { esquemaAforo, esquemaAnulacionEntrada, esquemaEntrada, esquemaEntradas, esquemaNuevasEntradas } from "@pichangaflow/shared";
+import { esquemaAforo, esquemaAnulacionEntrada, esquemaEntrada, esquemaEntradas, esquemaNuevasEntradas, esquemaPuerta, esquemaResultadoIngreso, esquemaValidacionEntrada } from "@pichangaflow/shared";
 import { anularEntrada, generarEntradas, listarEntradas, verAforo } from "../../../application/casos-de-uso/eventos/entradas";
+import { validarEntrada, verPuerta } from "../../../application/casos-de-uso/eventos/puerta";
 import type { EntornoApp } from "../contexto";
 import { exigirSesion } from "../middleware/peticion";
 import { contextoDe } from "./reservas";
@@ -41,8 +42,23 @@ const rutaAforo = createRoute({
   responses: { 200: json("Aforo", esquemaAforo) },
 });
 
+const rutaPuerta = createRoute({
+  method: "get",
+  path: "/api/puerta",
+  summary: "El concierto confirmado de hoy (o null) con su aforo",
+  responses: { 200: json("Puerta", esquemaPuerta) },
+});
+
+const rutaValidar = createRoute({
+  method: "post",
+  path: "/api/puerta/validar",
+  summary: "Valida una entrada y, si puede entrar, la marca usada una sola vez",
+  request: cuerpo(esquemaValidacionEntrada),
+  responses: { 200: json("Resultado", esquemaResultadoIngreso) },
+});
+
 export function registrarRutasEntradas<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
-  app.use("/api/entradas/*", exigirSesion<Env>());
+  for (const ruta of ["/api/entradas/*", "/api/puerta", "/api/puerta/*"]) app.use(ruta, exigirSesion<Env>());
 
   app.openapi(rutaGenerar, async (c) => c.json(await generarEntradas(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 201));
 
@@ -51,4 +67,8 @@ export function registrarRutasEntradas<Env extends object>(app: OpenAPIHono<Ento
   app.openapi(rutaAnular, async (c) => c.json(await anularEntrada(c.req.valid("param").id, c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 200));
 
   app.openapi(rutaAforo, async (c) => c.json(await verAforo(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("deps")), 200));
+
+  app.openapi(rutaPuerta, async (c) => c.json(await verPuerta(contextoDe(c.get("sesion")), c.get("deps")), 200));
+
+  app.openapi(rutaValidar, async (c) => c.json(await validarEntrada(c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 200));
 }

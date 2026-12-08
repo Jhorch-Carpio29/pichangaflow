@@ -17,7 +17,7 @@ const FORMATOS = ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "q
  * Lee con la cámara trasera. Usa `BarcodeDetector` si el navegador lo tiene; si no (Safari),
  * carga `@zxing/browser` en ese momento, así no pesa en la página para quien no usa la cámara.
  */
-function Camara({ alLeer }: { alLeer: (codigo: string) => void }) {
+export function Camara({ alLeer, indicacion = "Apunta al código de barras del producto." }: { alLeer: (codigo: string) => void; indicacion?: string }) {
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string>();
   // La cámara se abre una sola vez aunque cambie quién escucha.
@@ -77,7 +77,7 @@ function Camara({ alLeer }: { alLeer: (codigo: string) => void }) {
     <div className="space-y-3">
       {error && <Aviso tono="error" titulo={error} />}
       <video ref={video} muted playsInline className="aspect-video w-full rounded-control bg-menu object-cover" aria-label="Vista de la cámara" />
-      <p className="text-center text-sm text-texto-suave">Apunta al código de barras del producto.</p>
+      <p className="text-center text-sm text-texto-suave">{indicacion}</p>
     </div>
   );
 }

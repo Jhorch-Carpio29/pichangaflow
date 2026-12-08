@@ -35,11 +35,12 @@ const CLAVES_AGENDA = ["agenda"] as const;
 const esAvisoDeReservas = (aviso: AvisoEnVivo) => aviso.tipo === "reserva" || aviso.tipo === "disponibilidad";
 
 /** Las reservas activas de un día, al día con cada cambio. */
-export function useAgenda(fecha: string) {
+export function useAgenda(fecha: string, buscar = "") {
   useRecargarConAvisos(CLAVES_AGENDA, esAvisoDeReservas);
+  const texto = buscar.trim();
   return useQuery({
-    queryKey: ["agenda", fecha],
-    queryFn: () => pedirApi(`/api/agenda?fecha=${fecha}`, { esquema: esquemaAgenda }),
+    queryKey: ["agenda", fecha, texto],
+    queryFn: () => pedirApi(`/api/agenda?${new URLSearchParams(texto ? { fecha, buscar: texto } : { fecha })}`, { esquema: esquemaAgenda }),
     placeholderData: (anterior) => anterior,
   });
 }

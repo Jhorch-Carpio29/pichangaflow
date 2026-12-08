@@ -239,6 +239,38 @@ describe("eventos y cochera con PostgreSQL real", () => {
     expect((auditadas as unknown as { accion: string }[]).map(({ accion }) => accion)).toEqual(["entradas.generar", "entradas.generar", "entrada.anular"]);
   }, 120_000);
 
+  it("20 validaciones a la vez de la misma entrada: solo una entra (SC-003); cada intento queda registrado con su motivo", async () => {
+    const [concierto] = (await eventos().listar({ estado: "confirmado" })).filter(({ tipo }) => tipo === "concierto");
+    const lista = await entradas().listar(concierto!.id);
+    const vip = lista.find(({ tipo, estado }) => tipo === "VIP" && estado === "valida")!;
+    const GARITERO = crypto.randomUUID();
+    const validar = (codigo: string, hoy = "2030-08-03", eventoEnPuerta: string | null = concierto!.id) => entradas().validar(codigo, { gariteroId: GARITERO, hoy, eventoEnPuerta });
+
+    const intentos = await Promise.all(Array.from({ length: 20 }, () => validar(vip.codigo)));
+    expect(intentos.filter(({ resultado }) => resultado === "valida")).toHaveLength(1);
+    expect(intentos.filter(({ resultado }) => resultado === "usada")).toHaveLength(19);
+    expect(intentos.every(({ entrada }) => entrada?.tipo === "VIP" && entrada.concierto.primerDia === "2030-08-03")).toBe(true);
+    const usada = intentos.find(({ resultado }) => resultado === "usada")!;
+    expect(usada.entrada?.usadaEn).toBeInstanceOf(Date);
+
+    const general = lista.find(({ tipo, estado }) => tipo === "General" && estado === "valida")!;
+    expect((await validar(general.codigo, "2030-08-02")).resultado).toBe("otra_fecha");
+    expect((await validar(general.codigo, "2030-08-03", crypto.randomUUID())).resultado).toBe("otro_evento");
+    expect((await validar(lista[0]!.codigo)).resultado).toBe("anulada");
+    expect(await validar("0000000000000000")).toEqual({ resultado: "no_existe", entrada: null });
+    expect((await entradas().conteo(concierto!.id)).find(({ nombre }) => nombre === "VIP")).toMatchObject({ usadas: 1 });
+
+    const registros = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select resultado, count(*)::int as n from registro_ingreso where garitero_id = ${GARITERO} group by resultado order by resultado`));
+    expect(registros as unknown as { resultado: string; n: number }[]).toEqual([
+      { resultado: "anulada", n: 1 },
+      { resultado: "no_existe", n: 1 },
+      { resultado: "otra_fecha", n: 1 },
+      { resultado: "otro_evento", n: 1 },
+      { resultado: "usada", n: 19 },
+      { resultado: "valida", n: 1 },
+    ]);
+  }, 120_000);
+
   it("la RLS esconde los eventos, entradas y cochera de otra empresa", async () => {
     const tablas = ["evento", "evento_cancha", "pago_evento", "tipo_entrada", "entrada", "registro_ingreso", "cochera", "estadia_cochera"];
     for (const tabla of tablas) {

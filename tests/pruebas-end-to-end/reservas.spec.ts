@@ -104,6 +104,8 @@ async function abrirPestana(contexto: BrowserContext, quien: keyof typeof USUARI
 }
 
 async function sinErroresDeAccesibilidad(page: Page) {
+  // Tras navegar en el cliente, Next pone el título un instante después: se espera antes de revisar.
+  await expect(page).toHaveTitle(/\S/);
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(violations.map((falla) => `${falla.id}: ${falla.nodes[0]?.target}`)).toEqual([]);
 }

@@ -16,6 +16,7 @@ import { cn } from "@/lib/cn";
 import { hoyEnLima, sumarDias } from "@/modulos/complejo/calendario/fechas";
 import { useDetalleTurno, useTurnos } from "./api";
 import { fechaYHora, MontoConSigno, textoDiferencia, total } from "./montos";
+import { VentasDelTurno } from "./ventas-del-turno";
 
 const MEDIOS = Object.keys(MEDIOS_CAJA) as MedioCaja[];
 
@@ -27,7 +28,7 @@ function EstadoTurno({ turno }: { turno: TurnoCaja }) {
   return <Etiqueta tono={cuadra ? "exito" : "aviso"}>{cuadra ? "Cuadra" : textoDiferencia(diferencia)}</Etiqueta>;
 }
 
-/** El detalle de un turno: lo esperado y lo contado por medio, y cada movimiento. */
+/** El detalle de un turno: lo esperado y lo contado por medio, cada movimiento y sus ventas. */
 function DetalleTurno({ turno }: { turno: TurnoCaja }) {
   const [abierto, setAbierto] = useState(false);
   const { data, error } = useDetalleTurno(abierto ? turno.id : null);
@@ -75,6 +76,7 @@ function DetalleTurno({ turno }: { turno: TurnoCaja }) {
             ))}
           </ul>
         )}
+        <VentasDelTurno turno={turno} />
       </div>
     </Dialogo>
   );

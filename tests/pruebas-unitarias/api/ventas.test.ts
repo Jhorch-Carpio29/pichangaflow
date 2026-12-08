@@ -1,10 +1,10 @@
 import { esquemaComprobante, esquemaVenta, type NuevaVenta, type NuevoProducto } from "@pichangaflow/shared";
 import { describe, expect, it } from "vitest";
 import { emitirComprobante } from "../../../apps/api/src/application/casos-de-uso/caja/comprobante";
-import { abrirTurno, movimientosDelTurno, turnoActual } from "../../../apps/api/src/application/casos-de-uso/caja/turno";
+import { abrirTurno, cerrarTurno, movimientosDelTurno, turnoActual } from "../../../apps/api/src/application/casos-de-uso/caja/turno";
 import { historialInventario } from "../../../apps/api/src/application/casos-de-uso/tienda/inventario";
 import { cambiarEstadoProducto, crearProducto, editarProducto, listarProductos } from "../../../apps/api/src/application/casos-de-uso/tienda/productos";
-import { vender, ventasDelTurno } from "../../../apps/api/src/application/casos-de-uso/tienda/ventas";
+import { anularVenta, vender, ventasDelTurno } from "../../../apps/api/src/application/casos-de-uso/tienda/ventas";
 import { crearApp } from "../../../apps/api/src/interface/http/app";
 import { AHORA, preparar } from "./escenario-reservas";
 
@@ -133,6 +133,57 @@ describe("venta en la tienda (FR-017, FR-018)", () => {
   });
 });
 
+describe("anular una venta (FR-020)", () => {
+  const MOTIVO = { motivo: "El cajero marcó de más" };
+
+  it("el admin anula con motivo: vuelve el stock y la venta sale de lo esperado (prueba independiente de la US6)", async () => {
+    const { deps, caja, adminCtx, carrito, sala, agua, tiendaDe, empresa } = await enTienda();
+    const venta = await vender(carrito(), caja, deps);
+    sala.avisos.length = 0;
+
+    const anulada = await anularVenta(venta.id, MOTIVO, adminCtx, deps);
+
+    expect(esquemaVenta.parse(anulada)).toMatchObject({ estado: "anulada", motivoAnulacion: "El cajero marcó de más" });
+    expect(await stockDe("Agua", adminCtx, deps)).toBe(10);
+    expect(await stockDe("Galleta", adminCtx, deps)).toBe(3);
+    expect((await turnoActual(caja, deps, AHORA))?.esperado.efectivo).toBe(5_000);
+    expect((await movimientosDelTurno(caja, deps)).map(({ tipo, monto }) => [tipo, monto])).toEqual([["venta", 550], ["anulacion", -550]]);
+    expect((await historialInventario(agua.id, adminCtx, deps))[0]).toMatchObject({ tipo: "anulacion", cantidad: 2, stockDespues: 10, motivo: "El cajero marcó de más" });
+    expect(tiendaDe(empresa).datos.auditoria.at(-1)).toMatchObject({ accion: "venta.anular", despues: { ventaId: venta.id, motivo: "El cajero marcó de más" } });
+    expect(sala.avisos.map(({ aviso }) => aviso)).toEqual([{ tipo: "stock" }, { tipo: "caja" }]);
+    expect((await ventasDelTurno(undefined, caja, deps))[0]?.estado).toBe("anulada");
+  });
+
+  it("una venta por Yape devuelve lo esperado de Yape", async () => {
+    const { deps, caja, adminCtx, carrito } = await enTienda();
+    const venta = await vender(carrito({ medio: "yape", recibido: null }), caja, deps);
+
+    await anularVenta(venta.id, MOTIVO, adminCtx, deps);
+
+    expect((await turnoActual(caja, deps, AHORA))?.esperado).toEqual({ efectivo: 5_000, yape: 0, plin: 0 });
+  });
+
+  it("el cajero no anula, ni se anula dos veces, ni una que no existe", async () => {
+    const { deps, caja, adminCtx, carrito } = await enTienda();
+    const venta = await vender(carrito(), caja, deps);
+
+    await expect(anularVenta(venta.id, MOTIVO, caja, deps)).rejects.toMatchObject({ codigo: "sin_permiso" });
+    await anularVenta(venta.id, MOTIVO, adminCtx, deps);
+    await expect(anularVenta(venta.id, MOTIVO, adminCtx, deps)).rejects.toMatchObject({ codigo: "accion_no_permitida", message: "Esta venta ya está anulada." });
+    await expect(anularVenta(crypto.randomUUID(), MOTIVO, adminCtx, deps)).rejects.toMatchObject({ codigo: "recurso_no_encontrado" });
+    expect((await movimientosDelTurno(caja, deps)).filter(({ tipo }) => tipo === "anulacion")).toHaveLength(1);
+  });
+
+  it("con el turno ya cerrado no se anula: se explica que registre un ajuste", async () => {
+    const { deps, caja, adminCtx, carrito } = await enTienda();
+    const venta = await vender(carrito(), caja, deps);
+    await cerrarTurno({ contado: { efectivo: 5_550, yape: 0, plin: 0 } }, caja, deps, AHORA);
+
+    await expect(anularVenta(venta.id, MOTIVO, adminCtx, deps)).rejects.toMatchObject({ codigo: "accion_no_permitida", message: expect.stringContaining("ajuste de inventario") });
+    expect(await stockDe("Agua", adminCtx, deps)).toBe(8);
+  });
+});
+
 describe("rutas de ventas (cada rol)", () => {
   async function crearEntorno() {
     const base = await enTienda();
@@ -181,6 +232,22 @@ describe("rutas de ventas (cada rol)", () => {
 
     expect((await pedir(`/api/ventas?turno=${turnoId}`, await ingresar(otra.correo))).status).toBe(403);
     expect((await pedir(`/api/ventas?turno=${crypto.randomUUID()}`, await ingresar(otra.correo))).status).toBe(404);
+  });
+
+  it("solo el admin de la empresa anula, con motivo", async () => {
+    const { cajero, garitero, ana, ingresar, pedir, carrito, deps, empresa } = await crearEntorno();
+    const duena = await deps.usuarios.crear({ correo: "duena@ejemplo.pe", nombre: "Dueña", hashClave: "hash:clave", correoConfirmado: true });
+    await deps.membresias.guardar({ usuarioId: duena.id, empresaId: empresa.id, rol: "admin_empresa" });
+    const venta = (await (await pedir("/api/ventas", await ingresar(cajero.correo), "POST", carrito())).json()) as { id: string };
+    const anular = (cookie: string, motivo = "Error de cobro") => pedir(`/api/ventas/${venta.id}/anular`, cookie, "POST", { motivo });
+
+    expect((await anular("")).status).toBe(401);
+    for (const correo of [cajero.correo, garitero.correo, ana.correo]) expect((await anular(await ingresar(correo))).status).toBe(403);
+    const cookie = await ingresar(duena.correo);
+    expect((await anular(cookie, "x")).status).toBe(422);
+    expect((await anular(cookie)).status).toBe(200);
+    expect((await anular(cookie)).status).toBe(409);
+    expect((await pedir(`/api/ventas/${crypto.randomUUID()}/anular`, cookie, "POST", { motivo: "Error de cobro" })).status).toBe(404);
   });
 
   it("el garitero y el cliente no venden", async () => {

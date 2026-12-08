@@ -157,6 +157,7 @@ test.describe("Cierres de caja", () => {
         },
       }),
     );
+    await page.route("**/api/ventas?**", (ruta) => ruta.fulfill({ json: [] }));
     await page.goto(`${COMPLEJO}/panel/cierres`);
 
     await expect(page.getByText("Un turno sigue abierto hace más de 16 horas")).toBeVisible();

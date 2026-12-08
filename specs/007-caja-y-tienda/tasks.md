@@ -66,9 +66,9 @@
 
 **Prueba independiente**: vender 2 aguas, anular como admin y ver stock y esperado como antes.
 
-- [ ] T030 [P] [US6] Pruebas de anular (solo admin, turno abierto, motivo, stock y movimiento negativo) en `tests/pruebas-unitarias/api/ventas.test.ts`
-- [ ] T031 [US6] Crear anular venta con auditoría en `apps/api/src/application/casos-de-uso/tienda/ventas.ts` y su ruta en `apps/api/src/interface/http/rutas/ventas.ts`
-- [ ] T032 [US6] Recargar tienda, inventario, turno y cierres con los avisos `stock` y `caja`; botón "Anular" en las ventas del turno para el admin, en `apps/web/src/modulos/tienda/` y `apps/web/src/modulos/caja/`
+- [X] T030 [P] [US6] Pruebas de anular (solo admin, turno abierto, motivo, stock y movimiento negativo) en `tests/pruebas-unitarias/api/ventas.test.ts`
+- [X] T031 [US6] Crear anular venta con auditoría en `apps/api/src/application/casos-de-uso/tienda/ventas.ts` y su ruta en `apps/api/src/interface/http/rutas/ventas.ts`
+- [X] T032 [US6] Recargar tienda, inventario, turno y cierres con los avisos `stock` y `caja`; botón "Anular" en las ventas del turno para el admin, en `apps/web/src/modulos/tienda/` y `apps/web/src/modulos/caja/`
 
 ## Phase 9: Polish y despliegue
 

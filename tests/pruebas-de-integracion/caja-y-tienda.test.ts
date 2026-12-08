@@ -403,4 +403,50 @@ describe("caja y tienda con PostgreSQL real", () => {
       expect(await movimientos()).toContainEqual(["diferencia", "plin", 3_000]);
     });
   });
+
+  describe("anular ventas", () => {
+    const ADMIN = crypto.randomUUID();
+    const ANULA = { usuarioId: crypto.randomUUID(), usuarioNombre: "Ana Anula" };
+    let mani: string;
+    const vender = (cantidad: number, medio: "efectivo" | "yape" = "efectivo") =>
+      tienda().vender({ id: crypto.randomUUID(), lineas: [{ productoId: mani, cantidad }], medio, recibido: null, numeroOperacion: null, usuarioId: ANULA.usuarioId });
+    const movimientos = async () => (await caja().turnoAbierto(ANULA.usuarioId))?.movimientos.map(({ tipo, medio, monto }) => [tipo, medio, monto]);
+
+    beforeAll(async () => {
+      await caja().abrir({ ...ANULA, inicial: 0 });
+      mani = (await tienda().crear({ nombre: "Maní", categoria: "golosinas", codigo: "MANI-1", precio: 100, costo: 40, stockMinimo: 0, stockInicial: 10 }, ADMIN)).id;
+    });
+
+    it("vuelve el stock, entra la anulación en negativo y queda auditada; dos a la vez anulan una sola", async () => {
+      const { venta } = await vender(4, "yape");
+      expect((await tienda().buscar(mani))?.stock).toBe(6);
+
+      const conexionesPropias = [new ConexionesDeEmpresa(cadenaServidor), new ConexionesDeEmpresa(cadenaServidor)];
+      const intentos = await Promise.allSettled(
+        conexionesPropias.map((conexion) => new TiendaPostgres(conexion.base(baseEmpresa), EMPRESA).anular(venta.id, { motivo: "Error de cobro", usuarioId: ADMIN })),
+      );
+      await Promise.all(conexionesPropias.map((conexion) => conexion.cerrar()));
+
+      expect(intentos.filter(({ status }) => status === "fulfilled")).toHaveLength(1);
+      expect(intentos.filter((intento) => intento.status === "rejected").map((intento) => ((intento as PromiseRejectedResult).reason as { codigo?: string }).codigo)).toEqual(["accion_no_permitida"]);
+      expect(await tienda().venta(venta.id)).toMatchObject({ estado: "anulada", motivoAnulacion: "Error de cobro" });
+      expect((await tienda().buscar(mani))?.stock).toBe(10);
+      expect((await tienda().movimientos(mani))[0]).toMatchObject({ tipo: "anulacion", cantidad: 4, stockDespues: 10, motivo: "Error de cobro" });
+      expect(await movimientos()).toEqual([["venta", "yape", 400], ["anulacion", "yape", -400]]);
+      const [auditada] = (await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select accion from auditoria where despues->>'ventaId' = ${venta.id} and accion = 'venta.anular'`))) as unknown as { accion: string }[];
+      expect(auditada?.accion).toBe("venta.anular");
+      expect(await tienda().anular(crypto.randomUUID(), { motivo: "Error de cobro", usuarioId: ADMIN })).toBeNull();
+    });
+
+    it("con el turno cerrado no se anula y nada cambia", async () => {
+      const { venta } = await vender(2);
+      await caja().enTurnoAbierto(ANULA.usuarioId, async ({ turno, movimientos: lista }, operaciones) => {
+        await operaciones.cerrar({ esperado: calcularEsperado(turno.inicial, lista), contado: { efectivo: 200, yape: 0, plin: 0 } });
+      });
+
+      await expect(tienda().anular(venta.id, { motivo: "Error de cobro", usuarioId: ADMIN })).rejects.toMatchObject({ codigo: "accion_no_permitida" });
+      expect(await tienda().venta(venta.id)).toMatchObject({ estado: "cobrada" });
+      expect((await tienda().buscar(mani))?.stock).toBe(8);
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import type { DatosProducto } from "@pichangaflow/shared";
-import { and, asc, desc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import type {
   FiltroProductos,
   MovimientoInventarioGuardado,
@@ -10,7 +10,7 @@ import type {
 } from "../../application/puertos/tienda";
 import { calcularVuelto, SIN_TURNO } from "../../domain/caja/caja";
 import { ErrorDeNegocio } from "../../domain/errores";
-import { mensajeSinStock, stockTrasMovimiento, totalDeLineas } from "../../domain/tienda/tienda";
+import { mensajeSinStock, stockTrasMovimiento, totalDeLineas, TURNO_CERRADO } from "../../domain/tienda/tienda";
 import { enEmpresa, type BaseEmpresa, type TransaccionEmpresa } from "./conexion-empresa";
 import { auditoria, movimientoCaja, movimientoInventario, producto, turnoCaja, venta, ventaLinea } from "./esquema-empresa";
 
@@ -219,6 +219,39 @@ export class TiendaPostgres implements RepositorioTienda {
       if (!existente) throw error;
       return { venta: existente, nueva: false };
     }
+  }
+
+  anular(id: string, { motivo, usuarioId }: { motivo: string; usuarioId: string }): Promise<VentaGuardada | null> {
+    return this.en(async (tx) => {
+      // Bloquea la venta y su turno: dos anulaciones a la vez, o un cierre en medio, no la cuentan dos veces.
+      const [actual] = await tx.select({ estado: venta.estado, turnoId: venta.turnoId, total: venta.total, medio: venta.medio }).from(venta).where(eq(venta.id, id)).for("update");
+      if (!actual) return null;
+      if (actual.estado === "anulada") throw new ErrorDeNegocio("accion_no_permitida", "Esta venta ya está anulada.");
+
+      const [turno] = await tx.select({ estado: turnoCaja.estado }).from(turnoCaja).where(eq(turnoCaja.id, actual.turnoId)).for("update");
+      if (turno?.estado !== "abierto") throw new ErrorDeNegocio("accion_no_permitida", TURNO_CERRADO);
+
+      const lineas = await tx.select({ productoId: ventaLinea.productoId, cantidad: ventaLinea.cantidad }).from(ventaLinea).where(eq(ventaLinea.ventaId, id));
+      const productos = await tx
+        .select({ id: producto.id, stock: producto.stock })
+        .from(producto)
+        .where(inArray(producto.id, lineas.map(({ productoId }) => productoId)))
+        .orderBy(asc(producto.id))
+        .for("update");
+
+      for (const { productoId, cantidad } of lineas) {
+        const stock = (productos.find((actualProducto) => actualProducto.id === productoId)?.stock ?? 0) + cantidad;
+        await tx.update(producto).set({ stock }).where(eq(producto.id, productoId));
+        await tx.insert(movimientoInventario).values({ productoId, tipo: "anulacion", cantidad, stockDespues: stock, motivo, ventaId: id, usuarioId });
+      }
+      if (actual.total > 0) {
+        await tx.insert(movimientoCaja).values({ turnoId: actual.turnoId, tipo: "anulacion", medio: actual.medio, monto: -actual.total, motivo, ventaId: id, creadoPor: usuarioId });
+      }
+      await tx.update(venta).set({ estado: "anulada", motivoAnulacion: motivo, anuladaPor: usuarioId, anuladaEn: sql`now()` as unknown as Date }).where(eq(venta.id, id));
+      await tx.insert(auditoria).values({ usuarioId, accion: "venta.anular", antes: { estado: "cobrada" }, despues: { ventaId: id, turnoId: actual.turnoId, total: actual.total, medio: actual.medio, motivo } });
+
+      return (await leerVentas(tx, eq(venta.id, id)))[0] ?? null;
+    });
   }
 
   venta(id: string): Promise<VentaGuardada | null> {

@@ -77,6 +77,13 @@ export interface RepositorioTienda {
    * desactivado o lo recibido no alcanza). Si la venta ya existe, la devuelve con `nueva: false`.
    */
   vender(nueva: NuevaVentaGuardada): Promise<{ venta: VentaGuardada; nueva: boolean }>;
+  /**
+   * Anula una venta cobrada de un turno abierto, en una sola transacción: el stock vuelve con su
+   * movimiento de inventario, entra un movimiento de caja `anulacion` en negativo al turno de la venta
+   * y queda en la auditoría con el motivo (FR-020). `null` si no existe; `accion_no_permitida` si ya
+   * estaba anulada o su turno ya se cerró.
+   */
+  anular(id: string, datos: { motivo: string; usuarioId: string }): Promise<VentaGuardada | null>;
   venta(id: string): Promise<VentaGuardada | null>;
   /** De la más reciente a la más antigua. */
   ventasDelTurno(turnoId: string): Promise<VentaGuardada[]>;

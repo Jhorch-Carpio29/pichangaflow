@@ -57,7 +57,7 @@
 - [X] T025 Cada rol contra cada ruta nueva (SC-006) en `tests/pruebas-unitarias/api/rutas-reportes.test.ts`
 - [X] T026 Pruebas end-to-end con axe (dashboard en vivo, reportes con filtros, CSV e impresión, clientes, auditoría) en `tests/pruebas-end-to-end/reportes.spec.ts`
 - [X] T027 Revisar cada escenario de `specs/009-dashboard-y-reportes/quickstart.md` y anotar su prueba automática
-- [ ] T028 Publicar y probar en `pichangaflow.online`
+- [X] T028 Publicar y probar en `pichangaflow.online`
 
 ## Dependencies
 

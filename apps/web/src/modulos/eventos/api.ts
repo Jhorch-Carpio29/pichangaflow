@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  esquemaChoque,
   esquemaCobroEvento,
   esquemaDetalleEvento,
   esquemaEventoCancelado,
@@ -9,6 +10,7 @@ import {
   esquemaTarifasEventos,
   type AjusteTotal,
   type CancelacionEvento,
+  type ConsultaChoques,
   type PagoEventoNuevo,
   type AvisoEnVivo,
   type EstadoEvento,
@@ -17,6 +19,7 @@ import {
   type SolicitudEvento,
 } from "@pichangaflow/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { z } from "zod";
 import { pedirApi } from "@/lib/api";
 import { useRecargarConAvisos } from "@/lib/en-vivo";
 
@@ -119,7 +122,18 @@ export function useCancelarEvento(id: string) {
 }
 
 /** Los eventos del cliente, al día con cada cambio (en vivo). */
-export function useMisEventos() {
+export function useMisEventos(habilitado = true) {
   useRecargarConAvisos([MIS_EVENTOS], esAvisoDeEventos);
-  return useQuery({ queryKey: [MIS_EVENTOS], queryFn: () => pedirApi("/api/mis-eventos", { esquema: esquemaEventos }) });
+  return useQuery({ queryKey: [MIS_EVENTOS], queryFn: () => pedirApi("/api/mis-eventos", { esquema: esquemaEventos }), enabled: habilitado });
+}
+
+/** Lo que ya ocupa esos días y espacios: se revisa mientras se arma el pedido, antes de enviarlo. */
+export function useChoquesPrevios(consulta: ConsultaChoques | null) {
+  useRecargarConAvisos(["eventos-choques"], (aviso) => aviso.tipo === "eventos" || aviso.tipo === "disponibilidad" || aviso.tipo === "reserva");
+  return useQuery({
+    queryKey: ["eventos-choques", consulta],
+    queryFn: () => pedirApi("/api/eventos/choques", { metodo: "POST", cuerpo: consulta, esquema: z.array(esquemaChoque) }),
+    enabled: consulta !== null,
+    placeholderData: (anterior) => anterior,
+  });
 }

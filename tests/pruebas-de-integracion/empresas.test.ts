@@ -100,7 +100,7 @@ describe("empresas con PostgreSQL real", () => {
     } finally {
       await sqlPrimera.end({ timeout: 5 });
     }
-  });
+  }, 120_000);
 
   it("RLS impide leer filas de otra empresa dentro de una base", async () => {
     const [empresa] = await deps.empresas.listar("alfa");

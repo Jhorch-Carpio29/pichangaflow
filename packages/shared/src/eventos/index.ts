@@ -88,6 +88,14 @@ export const esquemaNuevoEvento = reglasEvento(
   }),
 );
 
+/** Días y espacios a revisar antes de pedir o registrar: devuelve lo que ya los ocupa. */
+export const esquemaConsultaChoques = z.object({
+  primerDia: esquemaDia,
+  ultimoDia: esquemaDia,
+  canchas: z.union([z.literal("complejo"), z.array(z.uuid()).min(1)]),
+});
+export type ConsultaChoques = z.infer<typeof esquemaConsultaChoques>;
+
 export const esquemaAjusteTotal = z.object({ total: esquemaMontoPositivo("Escribe el total."), motivo: esquemaMotivo });
 export const esquemaRechazoEvento = z.object({ motivo: esquemaMotivo });
 export const esquemaCancelacionEvento = z.object({ motivo: esquemaMotivo, devolverTodo: z.boolean().default(false) });
@@ -107,7 +115,7 @@ export const esquemaEvento = z.object({
   ultimoDia: z.string(),
   dias: z.number().int(),
   complejoCompleto: z.boolean(),
-  canchas: z.array(z.object({ id: z.uuid(), nombre: z.string(), tarifaDia: z.number().int() })),
+  canchas: z.array(z.object({ id: z.uuid(), nombre: z.string(), tarifaDia: z.number().int().nullable() })),
   asistentes: z.number().int(),
   aforo: z.number().int().nullable(),
   comentario: z.string().nullable(),

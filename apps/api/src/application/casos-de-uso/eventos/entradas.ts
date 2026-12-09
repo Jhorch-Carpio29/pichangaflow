@@ -41,10 +41,11 @@ export async function generarEntradas(eventoId: string, datos: NuevasEntradas, c
   return verAforo(eventoId, contexto, deps);
 }
 
-/** Las entradas del concierto para descargarlas (FR-016). */
+/** Las entradas del concierto para descargarlas (FR-016): el admin y el cliente que organiza el concierto. */
 export async function listarEntradas(eventoId: string, contexto: ContextoEvento, deps: Pick<Dependencias, "eventosDe" | "entradasDe">): Promise<Entrada[]> {
-  exigirAdmin(contexto);
-  await concierto(eventoId, contexto, deps);
+  const evento = await concierto(eventoId, contexto, deps);
+  const esOrganizador = contexto.rol === "cliente" && evento.cliente.usuarioId === contexto.usuario.id;
+  if (contexto.rol !== "admin_empresa" && !esOrganizador) throw new ErrorDeNegocio("sin_permiso", "Solo el administrador y quien organiza el concierto ven sus entradas.");
   return (await deps.entradasDe(contexto.empresa).listar(eventoId)).map(aEntrada);
 }
 

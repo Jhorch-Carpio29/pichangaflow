@@ -34,6 +34,7 @@ async function preparar(page: Page, rol: "cliente" | "admin_empresa" | "cajero")
   await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Ana Torres", correo: "ana@ejemplo.pe", rol, correoConfirmado: true } }));
   await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
   await page.route("**/api/publico/eventos/tarifas", (ruta) => ruta.fulfill({ json: TARIFAS }));
+  await page.route("**/api/eventos/choques", (ruta) => ruta.fulfill({ json: [] }));
 }
 
 test.describe("Eventos", () => {
@@ -56,6 +57,7 @@ test.describe("Eventos", () => {
     await page.getByLabel(/Cancha Dos/).check();
     await page.getByLabel("Celular de contacto").fill("987654321");
     await expect(page.getByText("S/ 1,800.00")).toBeVisible();
+    await expect(page.getByText("Esos días están libres.")).toBeVisible();
 
     await page.getByRole("button", { name: "Enviar solicitud" }).click();
     await expect(page.getByRole("heading", { name: "Solicitud enviada" })).toBeVisible();
@@ -97,29 +99,45 @@ test.describe("Eventos", () => {
     expect(acciones).toEqual(["rechazar:Hay torneo", "aprobar"]);
   });
 
-  test("sin tarifas por día, el admin las fija dentro de Registrar evento y el formulario aparece", async ({ page }) => {
+  test("sin tarifa por día el admin registra con el total acordado y no puede chocar con una reserva", async ({ page }) => {
     await preparar(page, "admin_empresa");
-    let tarifas: { canchas: { id: string; nombre: string; tarifaDia: number | null }[]; complejo: number | null } = { canchas: [{ ...UNO, tarifaDia: null }, { ...DOS, tarifaDia: null }], complejo: null };
     await page.unroute("**/api/publico/eventos/tarifas");
-    await page.route("**/api/publico/eventos/tarifas", (ruta) => ruta.fulfill({ json: tarifas }));
-    await page.route(/\/api\/eventos(\?.*)?$/, (ruta) => ruta.fulfill({ json: [] }));
-    const fijadas: unknown[] = [];
-    await page.route("**/api/canchas/*/tarifa-dia", (ruta) => {
-      fijadas.push(ruta.request().postDataJSON());
-      tarifas = { ...tarifas, canchas: [UNO, { ...DOS, tarifaDia: null }] };
-      return ruta.fulfill({ status: 204 });
+    await page.route("**/api/publico/eventos/tarifas", (ruta) => ruta.fulfill({ json: { canchas: [{ ...UNO, tarifaDia: null }, { ...DOS, tarifaDia: null }], complejo: null } }));
+    await page.unroute("**/api/eventos/choques");
+    await page.route("**/api/eventos/choques", (ruta) =>
+      ruta.fulfill({
+        json: ruta.request().postDataJSON().primerDia === "2031-03-01" ? [{ tipo: "reserva", id: "r1", canchaNombre: "Cancha Uno", inicio: "2031-03-01T23:00:00.000Z", fin: "2031-03-02T00:00:00.000Z", detalle: "Luis · Pagada" }] : [],
+      }),
+    );
+    const registrados: Record<string, unknown>[] = [];
+    await page.route(/\/api\/eventos(\?.*)?$/, (ruta) => {
+      if (ruta.request().method() !== "POST") return ruta.fulfill({ json: [] });
+      registrados.push(ruta.request().postDataJSON());
+      return ruta.fulfill({ status: 201, json: { ...EVENTO, estado: "aprobado" } });
     });
-    await page.route("**/api/eventos/tarifa-complejo", (ruta) => ruta.fulfill({ status: 204 }));
 
     await page.goto(`${COMPLEJO}/panel/eventos`);
     await page.getByRole("button", { name: "Registrar evento" }).click();
     const dialogo = page.getByRole("dialog");
-    await expect(dialogo.getByText("Primero fija la tarifa por día")).toBeVisible();
+    await dialogo.getByLabel("Asistentes estimados").fill("100");
+    await dialogo.getByLabel("Primer día").fill("2031-03-01");
+    await dialogo.getByLabel("Cancha Uno · precio a acordar").check();
+    await expect(dialogo.getByText("Esos días ya están ocupados")).toBeVisible();
+    await expect(dialogo.getByText("Cancha Uno: Luis · Pagada")).toBeVisible();
+    await expect(dialogo.getByRole("button", { name: "Registrar evento" })).toBeDisabled();
     await sinErroresDeAccesibilidad(page);
-    await dialogo.getByLabel("Cancha Uno (S/ por día)").fill("500");
-    await dialogo.getByRole("button", { name: "Guardar tarifas por día" }).click();
-    await expect(dialogo.getByLabel(/Cancha Uno · S\/ 500.00 por día/)).toBeVisible();
-    expect(fijadas[0]).toEqual({ tarifaDia: 50_000 });
+
+    await dialogo.getByLabel("Primer día").fill("2031-03-08");
+    await expect(dialogo.getByText("Esos días están libres.")).toBeVisible();
+    await expect(dialogo.getByText("Por definir")).toBeVisible();
+    await dialogo.getByLabel("Nombre de contacto").fill("Rubén León");
+    await dialogo.getByLabel("Celular de contacto").fill("987654321");
+    await dialogo.getByLabel("Correo del cliente").fill("ruben@ejemplo.pe");
+    await expect(dialogo.getByText("Sin tarifa por día: escribe el total que acordaron.")).toBeVisible();
+    await dialogo.getByLabel("Total acordado (S/)").fill("1500");
+    await dialogo.getByRole("button", { name: "Registrar evento" }).click();
+    await expect(dialogo).toHaveCount(0);
+    expect(registrados[0]).toMatchObject({ primerDia: "2031-03-08", canchas: [UNO.id], total: 150_000 });
   });
 
   test("el admin ve la solicitud con sus choques y registra un evento que nace aprobado", async ({ page }) => {
@@ -220,6 +238,26 @@ test.describe("Eventos", () => {
     await expect(page.getByText("Paga el adelanto de S/ 900.00")).toBeVisible();
     await expect(page.getByText("Pagado", { exact: true }).last()).toBeVisible();
     await expect(page.getByText("Confirmado")).toBeVisible();
+    await sinErroresDeAccesibilidad(page);
+  });
+
+  test("quien organiza un concierto confirmado imprime sus entradas con QR desde Mis eventos", async ({ page }) => {
+    await preparar(page, "cliente");
+    const concierto = { ...APROBADO, tipo: "concierto", aforo: 300, estado: "confirmado" };
+    const pedido = { ...EVENTO, id: "6e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b", total: 0, totalCalculado: 0, saldo: 0 };
+    await page.route("**/api/mis-eventos", (ruta) => ruta.fulfill({ json: [concierto, pedido] }));
+    await page.route(`**/api/eventos/${EVENTO.id}/entradas`, (ruta) =>
+      ruta.fulfill({ json: [{ id: "3c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f", codigo: "0A1B2C3D4E5F6G7H", tipo: "General", estado: "valida", usadaEn: null, motivoAnulacion: null }] }),
+    );
+
+    await page.goto(`${COMPLEJO}/cuenta/eventos`);
+    await expect(page.getByText("Por definir")).toBeVisible();
+    await expect(page.getByText("El complejo revisará tu pedido y te dirá el total al aprobarlo.")).toBeVisible();
+    await page.getByRole("link", { name: "Ver mis entradas" }).click();
+    const hoja = page.getByRole("region", { name: "Entradas para imprimir" });
+    await expect(hoja.locator("article svg")).toHaveCount(1);
+    await expect(hoja).toContainText("0A1B-2C3D-4E5F-6G7H");
+    await expect(page.getByRole("link", { name: "Mis eventos" }).last()).toBeVisible();
     await sinErroresDeAccesibilidad(page);
   });
 

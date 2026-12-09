@@ -9,6 +9,7 @@ import {
   registrarEvento,
   solicitarEvento,
   tarifasEventos,
+  verChoques,
 } from "../../../apps/api/src/application/casos-de-uso/eventos/solicitudes";
 import { aprobarEvento, rechazarEvento } from "../../../apps/api/src/application/casos-de-uso/eventos/aprobacion";
 import { crearCancha } from "../../../apps/api/src/application/casos-de-uso/complejo/canchas";
@@ -85,10 +86,19 @@ describe("solicitar un evento (FR-002, FR-003)", () => {
     expect(evento).toMatchObject({ complejoCompleto: true, canchas: [], total: 200_000, aforo: 300 });
   });
 
-  it("no se pide hoy, ni una cancha sin tarifa, ni la desconocida; el personal no solicita", async () => {
+  it("una cancha sin tarifa por día se pide con el total por definir; no se aprueba hasta fijarlo", async () => {
     const { deps, anaCtx, adminCtx, solicitud, dos } = await conTarifas();
+    const evento = await solicitarEvento(solicitud({ canchas: [dos.id] }), anaCtx, deps, AHORA);
+    expect(evento).toMatchObject({ estado: "solicitado", totalCalculado: 0, total: 0, canchas: [{ nombre: "Dos", tarifaDia: null }] });
+
+    await expect(aprobarEvento(evento.id, adminCtx, (subdominio: string) => `https://${subdominio}.pichangaflow.online`, deps, AHORA)).rejects.toThrow("Fija el total");
+    await ajustarTotal(evento.id, { total: 150_000, motivo: "Precio acordado con el cliente" }, adminCtx, deps);
+    expect(await aprobarEvento(evento.id, adminCtx, (subdominio: string) => `https://${subdominio}.pichangaflow.online`, deps, AHORA)).toMatchObject({ estado: "aprobado", total: 150_000 });
+  });
+
+  it("no se pide hoy ni la cancha desconocida; el personal no solicita", async () => {
+    const { deps, anaCtx, adminCtx, solicitud } = await conTarifas();
     await expect(solicitarEvento(solicitud({ primerDia: "2030-01-06" }), anaCtx, deps, AHORA)).rejects.toThrow("desde mañana");
-    await expect(solicitarEvento(solicitud({ canchas: [dos.id] }), anaCtx, deps, AHORA)).rejects.toThrow("no se alquila por días");
     await expect(solicitarEvento(solicitud({ canchas: [crypto.randomUUID()] }), anaCtx, deps, AHORA)).rejects.toThrow("no existe");
     await expect(solicitarEvento(solicitud(), adminCtx, deps, AHORA)).rejects.toMatchObject({ codigo: "sin_permiso" });
   });
@@ -121,6 +131,26 @@ describe("registrar un evento desde el panel (FR-004, FR-005)", () => {
 
     const conDescuento = await registrarEvento(registro({ primerDia: "2030-01-19", ultimoDia: "2030-01-19", total: 30_000, motivoAjuste: "Cliente frecuente" }), adminCtx, deps, AHORA);
     expect(conDescuento).toMatchObject({ totalCalculado: 40_000, total: 30_000, motivoAjuste: "Cliente frecuente", adelanto: 15_000 });
+  });
+
+  it("sin tarifa por día se registra con el total acordado; sin total no", async () => {
+    const { deps, adminCtx, registro, dos } = await conTarifas();
+    await expect(registrarEvento(registro({ canchas: [dos.id] }), adminCtx, deps, AHORA)).rejects.toThrow("Escribe el total acordado");
+    expect(await registrarEvento(registro({ canchas: [dos.id], total: 90_000 }), adminCtx, deps, AHORA)).toMatchObject({ estado: "aprobado", totalCalculado: 90_000, total: 90_000, motivoAjuste: null, adelanto: 45_000 });
+  });
+
+  it("los choques se ven antes de enviar: el cliente no ve de quién es la reserva", async () => {
+    const { deps, adminCtx, anaCtx, cancha } = await conTarifas();
+    await separarTurnos({ canchaId: cancha.id, inicio: en("19:00", "2030-01-12"), turnos: 1 }, anaCtx, deps, AHORA);
+    const consulta = { primerDia: "2030-01-12", ultimoDia: "2030-01-13", canchas: [cancha.id] };
+
+    const delPersonal = await verChoques(consulta, adminCtx, deps);
+    expect(delPersonal).toHaveLength(1);
+    expect(delPersonal[0]).toMatchObject({ tipo: "reserva", canchaNombre: "Uno" });
+    expect(delPersonal[0]?.id).not.toBe("");
+    expect(await verChoques(consulta, anaCtx, deps)).toEqual([expect.objectContaining({ tipo: "reserva", id: "", detalle: "Reservada" })]);
+    expect(await verChoques({ ...consulta, primerDia: "2030-01-19", ultimoDia: "2030-01-19" }, anaCtx, deps)).toEqual([]);
+    expect(await verChoques({ ...consulta, canchas: "complejo" }, anaCtx, deps)).toHaveLength(1);
   });
 
   it("para un cliente de mostrador; un correo sin cuenta no sirve", async () => {

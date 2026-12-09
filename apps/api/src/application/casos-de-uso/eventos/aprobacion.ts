@@ -1,7 +1,7 @@
 import { formatearSoles, type Evento, type RechazoEvento } from "@pichangaflow/shared";
 import { marcaDe } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
-import { calcularAdelanto, rangoDelEvento, validarDias, validarTransicionEvento, venceAdelanto } from "../../../domain/eventos/eventos";
+import { calcularAdelanto, exigirTotal, rangoDelEvento, validarDias, validarTransicionEvento, venceAdelanto } from "../../../domain/eventos/eventos";
 import type { Dependencias, DireccionDe } from "../../dependencias";
 import type { EventoGuardado } from "../../puertos/eventos";
 import { aEvento, avisarDias, exigirEvento, NO_ENCONTRADO, type ContextoEvento } from "./solicitudes";
@@ -34,6 +34,7 @@ export async function aprobarEvento(id: string, contexto: ContextoEvento, direcc
   const evento = await exigirEvento(id, contexto, deps);
   validarTransicionEvento(evento.estado, "aprobado");
   validarDias(evento.primerDia, ahora, true);
+  exigirTotal(evento.total);
 
   const canchaIds = await canchasDelEvento(evento, contexto, deps);
   const { inicio, fin } = rangoDelEvento(evento.primerDia, evento.ultimoDia);

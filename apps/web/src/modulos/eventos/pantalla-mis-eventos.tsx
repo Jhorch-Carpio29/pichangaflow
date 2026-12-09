@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { PartyPopper } from "lucide-react";
+import { PartyPopper, Ticket } from "lucide-react";
 import { ESTADOS_EVENTO, formatearSoles, TIPOS_EVENTO, type Evento } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
@@ -29,7 +29,7 @@ function MiEvento({ evento }: { evento: Evento }) {
       <dl className="grid grid-cols-3 gap-2 text-sm">
         <div>
           <dt className="text-texto-suave">Total</dt>
-          <dd className="font-semibold tabular-nums">{formatearSoles(evento.total)}</dd>
+          <dd className="font-semibold tabular-nums">{evento.total === 0 ? "Por definir" : formatearSoles(evento.total)}</dd>
         </div>
         <div>
           <dt className="text-texto-suave">Pagado</dt>
@@ -43,6 +43,22 @@ function MiEvento({ evento }: { evento: Evento }) {
       {evento.estado === "aprobado" && evento.adelanto !== null && evento.venceEn && (
         <Aviso tono="aviso" titulo={`Paga el adelanto de ${formatearSoles(Math.max(0, evento.adelanto - evento.pagado))}`}>
           Hasta el {formatoPlazo.format(new Date(evento.venceEn))}, en caja del complejo. Si no, los días se liberan.
+        </Aviso>
+      )}
+      {evento.estado === "solicitado" && (
+        <p className="text-sm text-texto-suave">{evento.total === 0 ? "El complejo revisará tu pedido y te dirá el total al aprobarlo." : "El complejo revisará tu pedido; te avisamos por correo al aprobarlo."}</p>
+      )}
+      {evento.tipo === "concierto" && (evento.estado === "confirmado" || evento.estado === "finalizado") && (
+        <Aviso tono="info" titulo="Tus entradas con QR">
+          El complejo las genera; aquí las imprimes o guardas en PDF para venderlas o repartirlas. Cada QR entra una sola vez por la puerta.
+          <span className="mt-2 block">
+            <Boton comoHijo tamano="sm" variante="secundario">
+              <Link href={`/cuenta/eventos/${evento.id}/entradas`}>
+                <Ticket />
+                Ver mis entradas
+              </Link>
+            </Boton>
+          </span>
         </Aviso>
       )}
       {evento.motivo && (evento.estado === "rechazado" || evento.estado === "cancelado") && <p className="text-sm text-texto-suave">Motivo: {evento.motivo}</p>}

@@ -1,8 +1,8 @@
-import { diasDelEvento, type AjusteTotal, type DetalleEvento, type PagoEvento, type Evento, type EstadoEvento, type NuevoEvento, type SolicitudEvento, type TarifasEventos } from "@pichangaflow/shared";
+import { diasDelEvento, type AjusteTotal, type Choque, type ConsultaChoques, type DetalleEvento, type PagoEvento, type Evento, type EstadoEvento, type NuevoEvento, type SolicitudEvento, type TarifasEventos } from "@pichangaflow/shared";
 import { sumarDias } from "../../../domain/complejo/turnos";
 import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
-import { calcularAdelanto, calcularTotal, rangoDelEvento, validarAforo, validarAjuste, validarDias, venceAdelanto } from "../../../domain/eventos/eventos";
+import { calcularAdelanto, calcularTotal, exigirTotal, rangoDelEvento, validarAforo, validarAjuste, validarDias, venceAdelanto } from "../../../domain/eventos/eventos";
 import type { Dependencias } from "../../dependencias";
 import type { ClienteDeEvento, EventoGuardado, NuevoEventoGuardado, PagoEventoGuardado } from "../../puertos/eventos";
 import type { ContextoReserva } from "../reservas/comun";
@@ -73,7 +73,7 @@ async function espaciosYTotal(datos: SolicitudEvento, contexto: ContextoEvento, 
   const totalCalculado = calcularTotal({ primerDia: datos.primerDia, ultimoDia: datos.ultimoDia, complejoCompleto, tarifaComplejo: complejoCompleto ? await repositorio.tarifaComplejo() : null, canchas: elegidas });
   return {
     complejoCompleto,
-    canchas: elegidas.map(({ id, tarifaDia }) => ({ id, tarifaDia: tarifaDia as number })),
+    canchas: elegidas.map(({ id, tarifaDia }) => ({ id, tarifaDia })),
     /** Las canchas cuyos días se apartan: todas las del complejo si es completo. */
     canchaIds: complejoCompleto ? todas.map(({ id }) => id) : elegidas.map(({ id }) => id),
     totalCalculado,
@@ -112,8 +112,8 @@ export async function solicitarEvento(datos: SolicitudEvento, contexto: Contexto
     ...datosComunes(datos, { usuarioId: contexto.usuario.id, clienteMostradorId: null, nombre: contexto.usuario.nombre, correo: contexto.usuario.correo }, contexto.usuario.id),
     complejoCompleto,
     canchas,
-    totalCalculado,
-    total: totalCalculado,
+    totalCalculado: totalCalculado ?? 0,
+    total: totalCalculado ?? 0,
     motivoAjuste: null,
   });
   await deps.sala.avisar(contexto.empresa.id, { tipo: "eventos" });
@@ -125,8 +125,12 @@ export async function registrarEvento(datos: NuevoEvento, contexto: ContextoEven
   exigirAdmin(contexto);
   validarDias(datos.primerDia, ahora, true);
   const { complejoCompleto, canchas, canchaIds, totalCalculado } = await espaciosYTotal(datos, contexto, deps);
-  validarAjuste(totalCalculado, datos.total, datos.motivoAjuste);
-  const total = datos.total ?? totalCalculado;
+  if (totalCalculado === null && datos.total === undefined) {
+    throw new ErrorDeNegocio("datos_invalidos", "Escribe el total acordado: esos espacios aún no tienen tarifa por día.");
+  }
+  if (totalCalculado !== null) validarAjuste(totalCalculado, datos.total, datos.motivoAjuste);
+  const total = datos.total ?? totalCalculado ?? 0;
+  exigirTotal(total);
 
   const cliente = await clienteDe(datos.cliente, contexto, deps);
   const { inicio, fin } = rangoDelEvento(datos.primerDia, datos.ultimoDia);
@@ -140,9 +144,9 @@ export async function registrarEvento(datos: NuevoEvento, contexto: ContextoEven
     ...datosComunes(datos, cliente, contexto.usuario.id),
     complejoCompleto,
     canchas,
-    totalCalculado,
+    totalCalculado: totalCalculado ?? total,
     total,
-    motivoAjuste: total === totalCalculado ? null : (datos.motivoAjuste ?? null),
+    motivoAjuste: total === (totalCalculado ?? total) ? null : (datos.motivoAjuste ?? null),
     aprobacion: { usuarioId: contexto.usuario.id, adelanto: calcularAdelanto(total, politicas.adelantoEventoPct), venceEn: venceAdelanto(ahora, politicas.plazoAdelantoDias), canchaIds, inicio, fin },
   };
   const creado = await deps.eventosDe(contexto.empresa).crear(nuevo);
@@ -160,6 +164,20 @@ async function clienteDe(cliente: NuevoEvento["cliente"], contexto: ContextoEven
   const deMostrador = await deps.mostradorDe(contexto.empresa).clientePorId(cliente.id);
   if (!deMostrador) throw new ErrorDeNegocio("persona_no_encontrada", "No encontramos a ese cliente.");
   return { usuarioId: null, clienteMostradorId: deMostrador.id, nombre: deMostrador.nombre, correo: deMostrador.correo };
+}
+
+/**
+ * Lo que ya ocupa esos días (reservas, otros eventos, cierres y bloqueos), para avisar antes de pedir o registrar.
+ * El cliente solo ve qué está ocupado; el personal ve de quién es.
+ */
+export async function verChoques(datos: ConsultaChoques, contexto: ContextoEvento, deps: Pick<Dependencias, "eventosDe">): Promise<Choque[]> {
+  const repositorio = deps.eventosDe(contexto.empresa);
+  const todas = (await repositorio.canchasConTarifa()).filter(({ estado }) => estado !== "inactiva").map(({ id }) => id);
+  const canchaIds = datos.canchas === "complejo" ? todas : datos.canchas.filter((id) => todas.includes(id));
+  if (canchaIds.length === 0 || datos.ultimoDia < datos.primerDia) return [];
+  const choques = await repositorio.choques({ canchaIds, ...rangoDelEvento(datos.primerDia, datos.ultimoDia), primerDia: datos.primerDia, ultimoDia: datos.ultimoDia });
+  if (contexto.rol !== "cliente") return choques;
+  return choques.map((choque) => ({ ...choque, id: "", detalle: choque.tipo === "evento" ? "Ya hay un evento" : choque.tipo === "reserva" ? "Reservada" : choque.detalle }));
 }
 
 /** Eventos del complejo por estado y mes, para el admin y el cajero. */

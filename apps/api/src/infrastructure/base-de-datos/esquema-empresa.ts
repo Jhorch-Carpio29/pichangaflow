@@ -340,7 +340,7 @@ export const eventoCancha = pgTable(
   {
     eventoId: uuid("evento_id").notNull(),
     canchaId: uuid("cancha_id").notNull(),
-    tarifaDia: integer("tarifa_dia").notNull(),
+    tarifaDia: integer("tarifa_dia"),
   },
   (tabla) => [primaryKey({ columns: [tabla.eventoId, tabla.canchaId] })],
 );

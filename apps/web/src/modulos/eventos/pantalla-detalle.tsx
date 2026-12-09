@@ -87,10 +87,11 @@ export function PantallaDetalleEvento({ id }: { id: string }) {
                   <Aviso tono="exito" titulo="Sin choques: los días están libres." />
                 )}
                 {data.choques.length > 0 && <p className="text-sm text-texto-suave">Reprograma o cancela esas reservas desde la agenda; esta lista se actualiza sola.</p>}
+                {evento.total === 0 && <Aviso tono="aviso" titulo="Falta el total: usa Ajustar total con el precio acordado y luego aprueba." />}
                 {aprobar.error && <Aviso tono="error" titulo={aprobar.error.message} />}
                 <div className="flex flex-wrap justify-end gap-2 border-t border-borde pt-4">
                   <Rechazar id={id} />
-                  <Boton disabled={data.choques.length > 0} cargando={aprobar.isPending} onClick={() => aprobar.mutate()}>
+                  <Boton disabled={data.choques.length > 0 || evento.total === 0} cargando={aprobar.isPending} onClick={() => aprobar.mutate()}>
                     <Check />
                     Aprobar evento
                   </Boton>

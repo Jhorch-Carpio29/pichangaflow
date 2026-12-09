@@ -18,7 +18,7 @@ export type EventoGuardado = {
   primerDia: string;
   ultimoDia: string;
   complejoCompleto: boolean;
-  canchas: { id: string; nombre: string; tarifaDia: number }[];
+  canchas: { id: string; nombre: string; tarifaDia: number | null }[];
   asistentes: number;
   aforo: number | null;
   comentario: string | null;
@@ -38,7 +38,7 @@ export type NuevoEventoGuardado = Pick<
   "tipo" | "cliente" | "contacto" | "primerDia" | "ultimoDia" | "complejoCompleto" | "asistentes" | "aforo" | "comentario" | "totalCalculado" | "total" | "motivoAjuste"
 > & {
   /** Canchas con la tarifa copiada al pedir; vacía si es el complejo completo. */
-  canchas: { id: string; tarifaDia: number }[];
+  canchas: { id: string; tarifaDia: number | null }[];
   creadoPor: string;
   /** Si viene, el evento nace aprobado y aparta sus días en la misma transacción. */
   aprobacion?: Aprobacion;

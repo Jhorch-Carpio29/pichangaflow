@@ -664,4 +664,14 @@ export const MIGRACIONES_EMPRESA: readonly Migracion[] = [
       grant usage on all sequences in schema public to pf_empresa;
     `,
   },
+  {
+    version: 6,
+    nombre: "eventos_sin_tarifa_por_dia",
+    sql: `
+      -- Un evento puede pedirse aunque la cancha aún no tenga tarifa por día: el total queda por definir.
+      alter table evento_cancha alter column tarifa_dia drop not null;
+      alter table evento_cancha drop constraint if exists evento_cancha_tarifa_dia_check;
+      alter table evento_cancha add constraint evento_cancha_tarifa_dia_check check (tarifa_dia is null or tarifa_dia > 0);
+    `,
+  },
 ];

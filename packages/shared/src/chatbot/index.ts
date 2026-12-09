@@ -31,9 +31,13 @@ export const esquemaPedidoChat = z.object({
     ),
 });
 
+/** Con quién habla el asistente: el público o un rol de la sesión en este complejo. */
+export const ROLES_CHAT = ["publico", "cliente", "admin_empresa", "cajero", "garitero"] as const;
+
 /** Lo que el chat muestra al abrirse. */
 export const esquemaInicioChat = z.object({
   nombre: z.string(),
+  rol: z.enum(ROLES_CHAT),
   whatsapp: z.string().nullable(),
   telefono: z.string().nullable(),
   ejemplos: z.array(z.string()),
@@ -54,6 +58,7 @@ export const esquemaFicha = z.object({
 
 export const esquemaFichaGuardada = esquemaFicha.extend({ id: z.uuid(), actualizadoEn: z.iso.datetime({ offset: true }) });
 
+export type RolChat = (typeof ROLES_CHAT)[number];
 export type MensajeChat = z.infer<typeof esquemaMensajeChat>;
 export type PedidoChat = z.infer<typeof esquemaPedidoChat>;
 export type InicioChat = z.infer<typeof esquemaInicioChat>;

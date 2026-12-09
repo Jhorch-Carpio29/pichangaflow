@@ -35,10 +35,10 @@
 
 ## Phase 5b: User Story 5 - Asistente según el rol (P2)
 
-- [ ] T021 [US5] Dominio: guía del menú y resumen del día por rol en `apps/api/src/domain/chatbot/chatbot.ts`
-- [ ] T022 [US5] `preguntar.ts` lee el rol de la sesión y agrega su resumen (reutiliza el resumen del dashboard sin exigir admin)
-- [ ] T023 [US5] Web: robot en todos los paneles; saludo y ejemplos según el rol
-- [ ] T024 [P] [US5] Pruebas: unitarias por rol (sin ingresos para cajero y garitero, sin datos de clientes) y e2e del robot en el panel del cajero
+- [x] T021 [US5] Dominio: guía del menú y resumen del día por rol en `apps/api/src/domain/chatbot/chatbot.ts`
+- [x] T022 [US5] `preguntar.ts` lee el rol de la sesión y agrega su resumen (reutiliza el resumen del dashboard sin exigir admin)
+- [x] T023 [US5] Web: robot en todos los paneles; saludo y ejemplos según el rol
+- [x] T024 [P] [US5] Pruebas: unitarias por rol (sin ingresos para cajero y garitero, sin datos de clientes) y e2e del robot en el panel del cajero
 
 ## Phase 6: Polish
 

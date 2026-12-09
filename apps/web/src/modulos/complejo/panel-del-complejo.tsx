@@ -17,13 +17,13 @@ export function PanelDelComplejo(props: Omit<ComponentProps<typeof PanelPorRol>,
   return (
     <>
       <PanelPorRol {...props} conCampana marca={empresa ? { nombre: empresa.nombre, logoUrl: empresa.logoUrl } : undefined} />
-      <ChatbotDelCliente />
+      <ChatbotDelPanel />
     </>
   );
 }
 
-/** El robot del asistente solo acompaña al cliente; el personal no lo ve (FR-001). */
-function ChatbotDelCliente() {
+/** El robot acompaña a todos los roles del complejo y responde según el rol de la sesión (FR-001, FR-012). */
+function ChatbotDelPanel() {
   const { data: sesion } = useSesion();
-  return sesion?.rol === "cliente" ? <BotonChatbot /> : null;
+  return sesion ? <BotonChatbot /> : null;
 }

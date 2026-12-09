@@ -11,6 +11,7 @@ import {
   type Turno,
 } from "@pichangaflow/shared";
 import { DESFASE_LIMA, hoyEnLima, sumarDias } from "../../../domain/complejo/turnos";
+import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import { inicioDePeriodo, periodosDelRango, porcentaje, validarRango } from "../../../domain/reportes/reportes";
 import type { Dependencias } from "../../dependencias";
@@ -53,11 +54,16 @@ function porMedio(montos: readonly MontoDiario[]) {
 /** El día de hoy de un vistazo (RF-REP-01). */
 export async function verHoy(contexto: ContextoReserva, deps: Deps, ahora = new Date()): Promise<ResumenDia> {
   exigirAdmin(contexto);
+  return resumenDelDia(contexto.empresa, deps, ahora);
+}
+
+/** El resumen de hoy sin revisar el rol: el chatbot del personal solo usa la parte que su rol ya ve. */
+export async function resumenDelDia(empresa: Empresa, deps: Deps, ahora = new Date()): Promise<ResumenDia> {
   const hoy = hoyEnLima(ahora);
-  const reportes = deps.reportesDe(contexto.empresa);
+  const reportes = deps.reportesDe(empresa);
   const [[dia], canchas, montos, pendientes] = await Promise.all([
-    consultarDias(hoy, hoy, undefined, contexto.empresa, deps),
-    deps.canchasDe(contexto.empresa).listar(),
+    consultarDias(hoy, hoy, undefined, empresa, deps),
+    deps.canchasDe(empresa).listar(),
     reportes.montosPorDia(instantesDe(hoy, hoy), {}),
     reportes.pendientes(hoy, sumarDias(hoy, 7)),
   ]);

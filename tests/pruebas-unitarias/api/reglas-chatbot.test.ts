@@ -1,6 +1,6 @@
-import type { ComplejoPublico, Disponibilidad, Politicas } from "@pichangaflow/shared";
+import type { ComplejoPublico, Disponibilidad, Politicas, ResumenDia } from "@pichangaflow/shared";
 import { describe, expect, it } from "vitest";
-import { contextoEnTexto, fechasMencionadas, instrucciones, mensajesParaIA, quienPregunta } from "../../../apps/api/src/domain/chatbot/chatbot";
+import { contextoDelRol, contextoEnTexto, fechasMencionadas, instrucciones, mensajesParaIA, quienPregunta, rolDelChat } from "../../../apps/api/src/domain/chatbot/chatbot";
 import { eventosATexto, textoDeEvento } from "../../../apps/api/src/infrastructure/ia/asistente-workers-ai";
 
 // 2026-12-09 es miércoles.
@@ -159,5 +159,73 @@ describe("flujo de Workers AI", () => {
         .pipeThrough(new TextEncoderStream()),
     ).text();
     expect(texto).toBe("Hola, hay cancha");
+  });
+});
+
+const RESUMEN: ResumenDia = {
+  fecha: "2026-12-09",
+  canchas: [
+    { id: "11111111-1111-4111-8111-111111111111", nombre: "Uno", horasAbiertas: 14, horasReservadas: 5, porcentaje: 36, cerrada: false },
+    { id: "22222222-2222-4222-8222-222222222222", nombre: "Dos", horasAbiertas: 0, horasReservadas: 0, porcentaje: 0, cerrada: true },
+  ],
+  ingresos: { reservas: 45000, tienda: 3000, eventos: 0, cochera: 1000, devoluciones: -2000, total: 47000, porMedio: { efectivo: 10000, yape: 37000, plin: 0, culqi: 0 } },
+  pagosPorVerificar: 3,
+  stockBajo: [{ id: "33333333-3333-4333-8333-333333333333", nombre: "Gaseosa", stock: 2, minimo: 5 }],
+  proximosEventos: [{ id: "44444444-4444-4444-8444-444444444444", tipo: "Campeonato", cliente: "Ana Torres", primerDia: "2026-12-12", ultimoDia: "2026-12-13", estado: "aprobado" }],
+  turnosAbiertos: [{ id: "55555555-5555-4555-8555-555555555555", usuarioNombre: "Carlos Caja", abiertoEn: "2026-12-09T13:00:00.000Z" }],
+};
+
+describe("asistente según el rol (FR-012)", () => {
+  it("reconoce los roles del complejo; lo demás es público", () => {
+    expect(rolDelChat("cajero")).toBe("cajero");
+    expect(rolDelChat("admin_global")).toBe("publico");
+    expect(rolDelChat(undefined)).toBe("publico");
+  });
+
+  it("el admin conoce ingresos, pagos, stock, eventos y turnos abiertos", () => {
+    const texto = contextoDelRol("admin_empresa", RESUMEN);
+    expect(texto).toContain("el administrador");
+    expect(texto).toContain("Ingresos de hoy: S/ 470.00");
+    expect(texto).toContain("Yape S/ 370.00");
+    expect(texto).toContain("Pagos por verificar: 3");
+    expect(texto).toContain("Gaseosa (quedan 2, mínimo 5)");
+    expect(texto).toContain("Campeonato del 2026-12-12 al 2026-12-13");
+    expect(texto).toContain("Turnos de caja abiertos ahora: 1");
+    expect(texto).toContain("Uno: 5 de 14 horas reservadas (36 %)");
+    expect(texto).toContain("Dos: cerrada hoy");
+    expect(texto).toContain("Base de conocimiento");
+  });
+
+  it("el cajero no conoce ingresos ni eventos; el garitero, tampoco pagos ni stock", () => {
+    const cajero = contextoDelRol("cajero", RESUMEN);
+    expect(cajero).toContain("Pagos por verificar: 3");
+    expect(cajero).toContain("Turno de caja");
+    expect(cajero).not.toContain("Ingresos");
+    expect(cajero).not.toContain("Campeonato");
+
+    const garitero = contextoDelRol("garitero", RESUMEN);
+    expect(garitero).toContain("Cochera");
+    expect(garitero).toContain("Campeonato");
+    expect(garitero).not.toContain("Pagos por verificar");
+    expect(garitero).not.toContain("Gaseosa");
+  });
+
+  it("nunca lleva nombres de clientes ni del personal", () => {
+    for (const rol of ["admin_empresa", "cajero", "garitero"] as const) {
+      const texto = contextoDelRol(rol, RESUMEN);
+      expect(texto).not.toContain("Ana Torres");
+      expect(texto).not.toContain("Carlos Caja");
+    }
+  });
+
+  it("el cliente recibe la guía de su menú sin datos del día; el público, nada", () => {
+    expect(contextoDelRol("cliente", RESUMEN)).toContain("Mis reservas");
+    expect(contextoDelRol("cliente", RESUMEN)).not.toContain("Pagos por verificar");
+    expect(contextoDelRol("publico", RESUMEN)).toBe("");
+  });
+
+  it("las instrucciones del personal agregan los datos del panel", () => {
+    expect(instrucciones("Canchas Lima", HOY, "x", "Hablas con un cajero")).toContain("<datos_del_panel>");
+    expect(instrucciones("Canchas Lima", HOY, "x")).not.toContain("<datos_del_panel>");
   });
 });

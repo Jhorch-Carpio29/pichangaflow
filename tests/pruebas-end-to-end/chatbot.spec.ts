@@ -26,7 +26,7 @@ const PUBLICO = {
     { id: "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11", nombre: "Uno", deporte: "futbol", superficie: "grass_sintetico", techada: false, capacidad: 14, estado: "activa", plano: { x: 50, y: 40, giro: 0 }, fotos: [], precioDesde: 6000 },
   ],
 };
-const INICIO = { nombre: "Canchas Lima", whatsapp: "987654321", telefono: null, ejemplos: ["¿Hay cancha libre mañana a las 8 de la noche?", "¿Cuánto cuesta una hora de cancha?", "¿Hasta cuándo puedo cancelar mi reserva?"], restantes: 30 };
+const INICIO = { nombre: "Canchas Lima", rol: "publico", whatsapp: "987654321", telefono: null, ejemplos: ["¿Hay cancha libre mañana a las 8 de la noche?", "¿Cuánto cuesta una hora de cancha?", "¿Hasta cuándo puedo cancelar mi reserva?"], restantes: 30 };
 
 async function sinErroresDeAccesibilidad(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
@@ -109,6 +109,9 @@ async function enElPanel(page: Page, rol: "cliente" | "admin_empresa") {
   await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Ana Torres", correo: "ana@ejemplo.pe", rol, correoConfirmado: true } }));
   await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: EMPRESA }));
   await page.route("**/api/avisos/sin-leer", (ruta) => ruta.fulfill({ json: { total: 0 } }));
+  await page.route("**/api/chatbot/inicio", (ruta) =>
+    ruta.fulfill({ json: { ...INICIO, rol: rol === "cliente" ? "cliente" : "admin_empresa", ejemplos: rol === "cliente" ? INICIO.ejemplos : ["¿Cuánto llevamos vendido hoy?", "¿Qué productos están con poco stock?", "¿Dónde cambio las tarifas?"] } }),
+  );
   await page.route("**/api/cuenta/perfil", (ruta) => ruta.fulfill({ json: { nombre: "Ana Torres", correo: "ana@ejemplo.pe", dni: null, celular: null, correoPendiente: null } }));
 }
 
@@ -119,7 +122,7 @@ test.describe("Robot en los paneles", () => {
     await expect(page.getByRole("button", { name: "Abrir el asistente virtual" })).toBeVisible();
   });
 
-  test("el admin no lo ve y gestiona la base de conocimiento, sin errores de accesibilidad", async ({ page }) => {
+  test("el admin también lo tiene, con saludo y ejemplos de su panel, y gestiona la base de conocimiento, sin errores de accesibilidad", async ({ page }) => {
     await enElPanel(page, "admin_empresa");
     const fichas: { id: string; titulo: string; texto: string; actualizadoEn: string }[] = [];
     await page.route("**/api/conocimiento", (ruta) => {
@@ -131,7 +134,12 @@ test.describe("Robot en los paneles", () => {
 
     await page.goto(`${COMPLEJO}/panel/conocimiento`);
     await expect(page.getByRole("heading", { name: "Aún no hay fichas" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Abrir el asistente virtual" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Abrir el asistente virtual" }).click();
+    const chat = page.getByRole("dialog", { name: "Asistente virtual de Canchas Lima" });
+    await expect(chat.getByText(/te ayudo a usar tu panel y con los datos de hoy/)).toBeVisible();
+    await expect(chat.getByRole("button", { name: "¿Cuánto llevamos vendido hoy?" })).toBeVisible();
+    await sinErroresDeAccesibilidad(page);
+    await page.getByRole("button", { name: "Cerrar el asistente", exact: true }).click();
     await expect(page.getByRole("link", { name: "Chatbot" })).toHaveCount(0);
     await sinErroresDeAccesibilidad(page);
 

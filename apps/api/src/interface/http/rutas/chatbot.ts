@@ -4,9 +4,9 @@ import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import { obtenerSesion, type SesionActual } from "../../../application/casos-de-uso/acceso/sesion";
 import { borrarFicha, crearFicha, editarFicha, listarFichas } from "../../../application/casos-de-uso/chatbot/conocimiento";
-import { iniciarChat, LimiteDelChatbot, responderPregunta } from "../../../application/casos-de-uso/chatbot/preguntar";
+import { iniciarChat, LimiteDelChatbot, responderPregunta, type Persona } from "../../../application/casos-de-uso/chatbot/preguntar";
 import { obtenerEmpresaActual } from "../../../application/casos-de-uso/empresas/consultar-empresas";
-import { quienPregunta } from "../../../domain/chatbot/chatbot";
+import { quienPregunta, rolDelChat } from "../../../domain/chatbot/chatbot";
 import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { EntornoApp } from "../contexto";
@@ -15,11 +15,11 @@ import { COOKIE_SESION, exigirSesion } from "../middleware/peticion";
 /** El middleware garantiza que el Admin de empresa siempre llega con su empresa. */
 const empresaDe = (sesion: SesionActual) => sesion.empresa as Empresa;
 
-/** Para el límite: la cuenta si ingresó en este complejo; si no, la huella de su conexión. */
-async function quienDe<Env extends object>(c: Context<EntornoApp<Env>>): Promise<string> {
+/** Para el límite, la cuenta si ingresó en este complejo (si no, la huella de su conexión); y su rol, para responder según su panel. */
+async function personaDe<Env extends object>(c: Context<EntornoApp<Env>>): Promise<Persona> {
   const deps = c.get("deps");
   const sesion = await obtenerSesion(getCookie(c, COOKIE_SESION), c.get("subdominio"), deps).catch(() => null);
-  return quienPregunta(sesion?.usuario.id ?? null, await deps.tokens.huella(c.get("ip")));
+  return { quien: quienPregunta(sesion?.usuario.id ?? null, await deps.tokens.huella(c.get("ip"))), rol: rolDelChat(sesion?.rol) };
 }
 
 const parametroId = z.object({ id: z.uuid() });
@@ -72,7 +72,7 @@ export function registrarRutasChatbot<Env extends object>(app: OpenAPIHono<Entor
   app.openapi(rutaInicio, async (c) => {
     const empresa = await obtenerEmpresaActual(c.get("subdominio"), c.get("deps"));
     c.header("cache-control", "no-store");
-    return c.json(await iniciarChat(empresa, await quienDe(c), c.get("deps")), 200);
+    return c.json(await iniciarChat(empresa, await personaDe(c), c.get("deps")), 200);
   });
 
   // La respuesta llega por partes (texto plano) mientras la IA escribe.
@@ -83,7 +83,7 @@ export function registrarRutasChatbot<Env extends object>(app: OpenAPIHono<Entor
     const deps = c.get("deps");
     const empresa = await obtenerEmpresaActual(c.get("subdominio"), deps);
     try {
-      const respuesta = await responderPregunta(pedido.data, empresa, await quienDe(c), deps);
+      const respuesta = await responderPregunta(pedido.data, empresa, await personaDe(c), deps);
       return c.body(respuesta.pipeThrough(new TextEncoderStream()), 200, {
         "content-type": "text/plain; charset=utf-8",
         "cache-control": "no-store",

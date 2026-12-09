@@ -30,7 +30,7 @@ test.describe("La puerta", () => {
     await comoGaritero(page);
     let usadas = 0;
     await page.route("**/api/puerta", (ruta) =>
-      ruta.fulfill({ json: { concierto: { id: CONCIERTO, nombre: "Concierto de Ana Torres · 2031-02-10", primerDia: "2031-02-10", ultimoDia: "2031-02-10" }, aforo: aforo(usadas) } }),
+      ruta.fulfill({ json: { concierto: { id: CONCIERTO, nombre: "Concierto de Ana Torres · 2031-02-10", primerDia: "2031-02-10", ultimoDia: "2031-02-10" }, aforo: aforo(usadas), proximo: null } }),
     );
     const pedidos: unknown[] = [];
     await page.route("**/api/puerta/validar", (ruta) => {
@@ -67,10 +67,13 @@ test.describe("La puerta", () => {
 
   test("sin concierto hoy no hay escáner", async ({ page }) => {
     await comoGaritero(page);
-    await page.route("**/api/puerta", (ruta) => ruta.fulfill({ json: { concierto: null, aforo: null } }));
+    await page.route("**/api/puerta", (ruta) => ruta.fulfill({ json: { concierto: null, aforo: null, proximo: { id: CONCIERTO, nombre: "Concierto de Ana Torres · 2031-02-10", primerDia: "2031-02-10", ultimoDia: "2031-02-10" } } }));
 
     await page.goto(`${COMPLEJO}/panel/escaner`);
     await expect(page.getByText("Hoy no hay concierto")).toBeVisible();
+    await expect(page.getByText(/El próximo es el lunes, 10 de febrero: Concierto de Ana Torres/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Cómo funciona" })).toBeVisible();
+    await sinErroresDeAccesibilidad(page);
     await expect(page.getByRole("button", { name: "Escanear con la cámara" })).toHaveCount(0);
   });
 

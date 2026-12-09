@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import { Camara } from "@/modulos/tienda/escaner";
 import { usePuerta, useValidarEntrada } from "./api";
 
+const formatoDia = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 const formatoHora = new Intl.DateTimeFormat("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
 
 /** "Válida" o "Rechazada" en grande, para verlo de lejos en la puerta; un toque y sigue la fila (FR-019). */
@@ -35,6 +36,22 @@ function Resultado({ resultado, alSeguir }: { resultado: ResultadoDeIngreso; alS
         Siguiente entrada
       </Boton>
     </div>
+  );
+}
+
+/** Lo que hace el garitero en la puerta, en tres pasos. */
+function ComoFunciona() {
+  return (
+    <Tarjeta>
+      <EncabezadoTarjeta titulo="Cómo funciona" />
+      <CuerpoTarjeta>
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-texto-suave">
+          <li>El administrador genera las entradas del concierto; cada una tiene un QR con su código.</li>
+          <li>El día del concierto, escanea el QR con la cámara o digita el código si no se lee.</li>
+          <li>Verde: puede entrar (la entrada queda usada). Rojo: no entra, con el motivo. Cada entrada sirve una sola vez.</li>
+        </ol>
+      </CuerpoTarjeta>
+    </Tarjeta>
   );
 }
 
@@ -62,7 +79,15 @@ export function PantallaEscaner() {
 
   if (error) return <Aviso tono="error" titulo={error.message} />;
   if (!puerta) return <Esqueleto className="h-64" />;
-  if (!puerta.concierto) return <EstadoVacio icono={ScanLine} titulo="Hoy no hay concierto" descripcion="El escáner aparece el día de un concierto confirmado. Mientras tanto, revisa las reservas de hoy." />;
+  if (!puerta.concierto) {
+    const proximo = puerta.proximo ? `El próximo es el ${formatoDia.format(new Date(`${puerta.proximo.primerDia}T12:00:00Z`))}: ${puerta.proximo.nombre}.` : "No hay conciertos confirmados por ahora.";
+    return (
+      <div className="mx-auto max-w-xl space-y-5">
+        <EstadoVacio icono={ScanLine} titulo="Hoy no hay concierto" descripcion={`El escáner se activa solo el día de un concierto confirmado. ${proximo}`} />
+        <ComoFunciona />
+      </div>
+    );
+  }
 
   const { aforo } = puerta;
   return (
@@ -109,6 +134,7 @@ export function PantallaEscaner() {
           {validar.error && <Aviso tono="error" titulo={validar.error.message} />}
         </CuerpoTarjeta>
       </Tarjeta>
+      <ComoFunciona />
     </div>
   );
 }

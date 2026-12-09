@@ -17,12 +17,14 @@ const exigirPuerta = (contexto: ContextoEvento) => {
 export async function verPuerta(contexto: ContextoEvento, deps: Pick<Dependencias, "eventosDe" | "entradasDe">, ahora = new Date()): Promise<Puerta> {
   exigirPuerta(contexto);
   const hoy = hoyEnLima(ahora);
-  const [concierto] = (await deps.eventosDe(contexto.empresa).listar({ estado: "confirmado", desde: hoy, hasta: hoy })).filter((evento) => evento.tipo === "concierto");
-  if (!concierto) return { concierto: null, aforo: null };
-  return {
-    concierto: { id: concierto.id, nombre: nombreDelConcierto(concierto.cliente.nombre, concierto.primerDia), primerDia: concierto.primerDia, ultimoDia: concierto.ultimoDia },
-    aforo: await verAforo(concierto.id, contexto, deps),
-  };
+  const conciertos = (await deps.eventosDe(contexto.empresa).listar({ estado: "confirmado", desde: hoy })).filter((evento) => evento.tipo === "concierto");
+  const vista = (evento: (typeof conciertos)[number]) => ({ id: evento.id, nombre: nombreDelConcierto(evento.cliente.nombre, evento.primerDia), primerDia: evento.primerDia, ultimoDia: evento.ultimoDia });
+  const deHoy = conciertos.find((evento) => evento.primerDia <= hoy);
+  if (!deHoy) {
+    const [proximo] = conciertos;
+    return { concierto: null, aforo: null, proximo: proximo ? vista(proximo) : null };
+  }
+  return { concierto: vista(deHoy), aforo: await verAforo(deHoy.id, contexto, deps), proximo: null };
 }
 
 /**

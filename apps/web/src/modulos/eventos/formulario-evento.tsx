@@ -21,6 +21,7 @@ import { Casilla } from "@/components/ui/casilla";
 import { Segmentado } from "@/components/ui/segmentado";
 import { Selector } from "@/components/ui/selector";
 import { useClientePorDni } from "@/modulos/caja/mostrador/api";
+import { TarifasPorDia } from "./tarifas-por-dia";
 
 type Valores = {
   tipo: TipoEvento;
@@ -117,9 +118,24 @@ export function FormularioEvento({ tarifas, modo, contactoInicial, enviando, err
 
   const sinEspacios = alquilables.length === 0 && tarifas.complejo === null;
 
+  // Sin tarifa por día no hay qué alquilar: el admin la fija aquí mismo y el formulario aparece solo.
+  if (sinEspacios && modo === "panel") {
+    return (
+      <div className="space-y-4">
+        <Aviso tono="aviso" titulo="Primero fija la tarifa por día">
+          Los eventos se cobran por día. Escribe cuánto cobras por día en cada cancha (o por todo el complejo) y guarda: luego podrás registrar el evento aquí mismo. También
+          está en Complejo → Horarios y tarifas.
+        </Aviso>
+        <TarifasPorDia />
+      </div>
+    );
+  }
+  if (sinEspacios) {
+    return <Aviso tono="aviso" titulo="Este complejo aún no alquila por días.">Escríbele al complejo por WhatsApp para coordinar tu evento.</Aviso>;
+  }
+
   return (
     <form onSubmit={enviar} noValidate className="space-y-5">
-      {sinEspacios && <Aviso tono="aviso" titulo="Este complejo aún no alquila por días." />}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Selector

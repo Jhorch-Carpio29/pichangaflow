@@ -89,6 +89,7 @@ export const MENUS: Record<Rol, MenuRol> = {
         opciones: [
           { nombre: "Calendario de eventos", icono: CalendarRange, destino: "/panel/eventos" },
           { nombre: "Solicitudes", icono: Inbox, destino: "/panel/eventos/solicitudes" },
+          { nombre: "Escáner de entradas", icono: ScanLine, destino: "/panel/escaner" },
         ],
       },
       {

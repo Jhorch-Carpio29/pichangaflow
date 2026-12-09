@@ -2,13 +2,14 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Ban, Download, Plus, Printer, Ticket, Trash2 } from "lucide-react";
-import { esquemaAnulacionEntrada, esquemaNuevasEntradas, nombreDelConcierto, type Entrada, type Evento } from "@pichangaflow/shared";
+import { Ban, Download, List, Plus, Printer, Ticket, Trash2 } from "lucide-react";
+import { ESTADOS_ENTRADA, esquemaAnulacionEntrada, esquemaNuevasEntradas, nombreDelConcierto, type Entrada, type EstadoEntrada, type Evento } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
+import { Etiqueta } from "@/components/ui/etiqueta";
 import { Celda, Fila, FilaTitulos, Tabla, Titulo } from "@/components/ui/tabla";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { useAforo, useAnularEntrada, useEntradas, useGenerarEntradas } from "./api";
@@ -158,6 +159,61 @@ function Descargar({ evento }: { evento: Evento }) {
   );
 }
 
+const TONO: Record<EstadoEntrada, "exito" | "info" | "error"> = { valida: "info", usada: "exito", anulada: "error" };
+const formatoHora = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
+const MOSTRAR = 100;
+
+/** Las entradas guardadas en el sistema, con su código y estado al día (cambian en vivo al pasar por la puerta). */
+function ListaEntradas({ eventoId }: { eventoId: string }) {
+  const [abierta, setAbierta] = useState(false);
+  const [buscar, setBuscar] = useState("");
+  const { data: entradas, error } = useEntradas(eventoId, abierta);
+
+  if (!abierta) {
+    return (
+      <Boton variante="secundario" onClick={() => setAbierta(true)}>
+        <List />
+        Ver las entradas
+      </Boton>
+    );
+  }
+  const texto = normalizar(buscar);
+  const filtradas = (entradas ?? []).filter((entrada) => !texto || entrada.codigo.includes(texto) || normalizar(entrada.tipo).includes(texto));
+
+  return (
+    <div className="w-full space-y-3">
+      <Campo etiqueta="Buscar por código o tipo" name="buscar-entrada" autoComplete="off" value={buscar} onChange={(e) => setBuscar(e.currentTarget.value)} />
+      {error && <Aviso tono="error" titulo={error.message} />}
+      {!entradas && !error && <Esqueleto className="h-32" />}
+      {entradas && (
+        <Tabla etiqueta="Entradas del concierto">
+          <thead>
+            <FilaTitulos>
+              <Titulo>Código</Titulo>
+              <Titulo>Tipo</Titulo>
+              <Titulo>Estado</Titulo>
+              <Titulo>Detalle</Titulo>
+            </FilaTitulos>
+          </thead>
+          <tbody>
+            {filtradas.slice(0, MOSTRAR).map((entrada) => (
+              <Fila key={entrada.id}>
+                <Celda className="font-mono tracking-wider">{entrada.codigo.replace(/(.{4})(?=.)/g, "$1-")}</Celda>
+                <Celda>{entrada.tipo}</Celda>
+                <Celda>
+                  <Etiqueta tono={TONO[entrada.estado]}>{ESTADOS_ENTRADA[entrada.estado]}</Etiqueta>
+                </Celda>
+                <Celda className="text-texto-suave">{entrada.usadaEn ? `Entró el ${formatoHora.format(new Date(entrada.usadaEn))}` : (entrada.motivoAnulacion ?? "")}</Celda>
+              </Fila>
+            ))}
+          </tbody>
+        </Tabla>
+      )}
+      {entradas && <p className="text-xs text-texto-suave">{filtradas.length > MOSTRAR ? `Se muestran ${MOSTRAR} de ${filtradas.length}: busca por código para encontrar una.` : `${filtradas.length} entradas.`}</p>}
+    </div>
+  );
+}
+
 /** Entradas del concierto: generar por tipo, descargar, imprimir con QR, anular y ver el aforo en vivo (RF-EVE-12 a RF-EVE-14). */
 export function PanelEntradas({ evento }: { evento: Evento }) {
   const { data: aforo, error } = useAforo(evento.id);
@@ -170,6 +226,11 @@ export function PanelEntradas({ evento }: { evento: Evento }) {
         {error && <Aviso tono="error" titulo={error.message} />}
         {!aforo && !error && <Esqueleto className="h-24" />}
         {!confirmado && <Aviso tono="info" titulo="Las entradas se generan cuando el concierto está confirmado (con el adelanto pagado)." />}
+        <ol className="list-decimal space-y-1 pl-5 text-sm text-texto-suave">
+          <li>Genera las entradas por tipo. Cada una se guarda aquí, en el sistema, con un código único imposible de adivinar.</li>
+          <li>Entrégalas al organizador: en CSV o impresas con su QR (el QR solo lleva ese código).</li>
+          <li>El día del concierto el garitero las valida en &quot;Escáner de entradas&quot;; cada una sirve una sola vez y este aforo cambia en vivo.</li>
+        </ol>
         {aforo && aforo.tipos.length > 0 && (
           <Tabla etiqueta="Aforo por tipo de entrada">
             <thead>
@@ -194,6 +255,7 @@ export function PanelEntradas({ evento }: { evento: Evento }) {
             </tbody>
           </Tabla>
         )}
+        {aforo && aforo.total.generadas > 0 && <ListaEntradas eventoId={evento.id} />}
         {aforo && (
           <div className="flex flex-wrap justify-end gap-2 border-t border-borde pt-4">
             {aforo.total.generadas > 0 && (

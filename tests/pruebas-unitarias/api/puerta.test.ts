@@ -78,7 +78,8 @@ describe("el concierto de hoy (FR-021)", () => {
     const hoy = esquemaPuerta.parse(await verPuerta(gariteroCtx, deps, NOCHE));
     expect(hoy.concierto).toEqual({ id: concierto.id, nombre: "Concierto de ana · 2030-02-09", primerDia: "2030-02-09", ultimoDia: "2030-02-09" });
     expect(hoy.aforo?.total).toEqual({ generadas: 3, usadas: 1, anuladas: 0, disponibles: 2 });
-    expect(await verPuerta(gariteroCtx, deps, VISPERA)).toEqual({ concierto: null, aforo: null });
+    expect(await verPuerta(gariteroCtx, deps, VISPERA)).toEqual({ concierto: null, aforo: null, proximo: hoy.concierto });
+    expect(await verPuerta(gariteroCtx, deps, new Date("2030-02-10T20:00:00-05:00"))).toEqual({ concierto: null, aforo: null, proximo: null });
   });
 });
 

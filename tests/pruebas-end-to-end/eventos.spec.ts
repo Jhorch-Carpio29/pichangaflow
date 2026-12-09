@@ -97,6 +97,31 @@ test.describe("Eventos", () => {
     expect(acciones).toEqual(["rechazar:Hay torneo", "aprobar"]);
   });
 
+  test("sin tarifas por día, el admin las fija dentro de Registrar evento y el formulario aparece", async ({ page }) => {
+    await preparar(page, "admin_empresa");
+    let tarifas: { canchas: { id: string; nombre: string; tarifaDia: number | null }[]; complejo: number | null } = { canchas: [{ ...UNO, tarifaDia: null }, { ...DOS, tarifaDia: null }], complejo: null };
+    await page.unroute("**/api/publico/eventos/tarifas");
+    await page.route("**/api/publico/eventos/tarifas", (ruta) => ruta.fulfill({ json: tarifas }));
+    await page.route(/\/api\/eventos(\?.*)?$/, (ruta) => ruta.fulfill({ json: [] }));
+    const fijadas: unknown[] = [];
+    await page.route("**/api/canchas/*/tarifa-dia", (ruta) => {
+      fijadas.push(ruta.request().postDataJSON());
+      tarifas = { ...tarifas, canchas: [UNO, { ...DOS, tarifaDia: null }] };
+      return ruta.fulfill({ status: 204 });
+    });
+    await page.route("**/api/eventos/tarifa-complejo", (ruta) => ruta.fulfill({ status: 204 }));
+
+    await page.goto(`${COMPLEJO}/panel/eventos`);
+    await page.getByRole("button", { name: "Registrar evento" }).click();
+    const dialogo = page.getByRole("dialog");
+    await expect(dialogo.getByText("Primero fija la tarifa por día")).toBeVisible();
+    await sinErroresDeAccesibilidad(page);
+    await dialogo.getByLabel("Cancha Uno (S/ por día)").fill("500");
+    await dialogo.getByRole("button", { name: "Guardar tarifas por día" }).click();
+    await expect(dialogo.getByLabel(/Cancha Uno · S\/ 500.00 por día/)).toBeVisible();
+    expect(fijadas[0]).toEqual({ tarifaDia: 50_000 });
+  });
+
   test("el admin ve la solicitud con sus choques y registra un evento que nace aprobado", async ({ page }) => {
     await preparar(page, "admin_empresa");
     const registrados: Record<string, unknown>[] = [];
@@ -248,6 +273,14 @@ test.describe("Eventos", () => {
     const descarga = page.waitForEvent("download");
     await page.getByRole("button", { name: "CSV" }).click();
     expect((await descarga).suggestedFilename()).toBe(`entradas-${EVENTO.primerDia}.csv`);
+
+    await page.getByRole("button", { name: "Ver las entradas" }).click();
+    const lista = page.getByRole("region", { name: "Entradas del concierto" });
+    await expect(lista).toContainText("0A1B-2C3D-4E5F-6G7H");
+    await page.getByLabel("Buscar por código o tipo").fill("vip");
+    await expect(lista).not.toContainText("0A1B-2C3D-4E5F-6G7H");
+    await expect(lista).toContainText("9Z8Y-7X6W-5V4T-3S2R");
+    await sinErroresDeAccesibilidad(page);
   });
 
   test("la hoja para imprimir trae un QR por entrada válida; un campeonato no tiene entradas", async ({ page }) => {

@@ -248,10 +248,13 @@ export const esquemaResultadoIngreso = z.object({
   usadaEn: z.string().nullable(),
 });
 
-/** El concierto de hoy (o `null`) con su aforo: el escáner solo se muestra ese día (FR-021). */
+const esquemaConciertoEnPuerta = z.object({ id: z.uuid(), nombre: z.string(), primerDia: z.string(), ultimoDia: z.string() });
+
+/** El concierto de hoy (o `null`) con su aforo: el escáner solo se muestra ese día (FR-021). Sin concierto hoy, el próximo. */
 export const esquemaPuerta = z.object({
-  concierto: z.object({ id: z.uuid(), nombre: z.string(), primerDia: z.string(), ultimoDia: z.string() }).nullable(),
+  concierto: esquemaConciertoEnPuerta.nullable(),
   aforo: esquemaAforo.nullable(),
+  proximo: esquemaConciertoEnPuerta.nullable(),
 });
 
 export type ValidacionEntrada = z.infer<typeof esquemaValidacionEntrada>;

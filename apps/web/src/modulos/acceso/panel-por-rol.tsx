@@ -9,6 +9,7 @@ import { Aviso } from "@/components/ui/aviso";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { destinoActivo, INICIO_DE_ROL, MENU_DE_ROL, MENUS } from "@/config/menus";
 import { ErrorApi } from "@/lib/api";
+import { Campana } from "@/modulos/avisos/campana";
 import { useSesion } from "./api";
 import { MenuCuenta } from "./menu-cuenta";
 
@@ -17,6 +18,8 @@ type PanelPorRolProps = {
   roles: readonly Rol[];
   /** En un complejo, su marca reemplaza a la de PichangaFlow en el menú. */
   marca?: MarcaMenu;
+  /** Solo en un complejo: la campana de avisos. */
+  conCampana?: boolean;
   children: ReactNode;
 };
 
@@ -36,7 +39,7 @@ function Cargando({ children }: { children: ReactNode }) {
  * Plantilla de panel según el rol de la sesión. La pantalla solo decide qué mostrar:
  * el back valida rol y empresa en cada petición.
  */
-export function PanelPorRol({ roles, marca, children }: PanelPorRolProps) {
+export function PanelPorRol({ roles, marca, conCampana = false, children }: PanelPorRolProps) {
   const router = useRouter();
   const ruta = usePathname();
   const sesion = useSesion();
@@ -69,7 +72,12 @@ export function PanelPorRol({ roles, marca, children }: PanelPorRolProps) {
       rutaActual={activa.destino}
       titulo={activa.nombre}
       usuario={{ nombre: sesion.data.nombre, detalle: menu.nombreRol }}
-      acciones={<MenuCuenta />}
+      acciones={
+        <>
+          {conCampana && <Campana />}
+          <MenuCuenta />
+        </>
+      }
       marca={marca}
     >
       {!sesion.data.correoConfirmado && (

@@ -64,8 +64,8 @@ async function comoAna(page: Page, simulado: Simulado = { conexion: null, mias: 
   await page.routeWebSocket(/\/api\/en-vivo/, (conexion) => {
     simulado.conexion = conexion;
   });
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado: true } }));
-  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado: true } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
   await page.route("**/api/publico/complejo", (ruta) => ruta.fulfill({ json: COMPLEJO_PUBLICO }));
   await page.route("**/api/reservas/mias", (ruta) => ruta.fulfill({ json: simulado.mias }));
   await page.route("**/api/publico/disponibilidad?**", (ruta) =>

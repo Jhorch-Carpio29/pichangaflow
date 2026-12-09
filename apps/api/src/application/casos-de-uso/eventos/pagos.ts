@@ -6,7 +6,8 @@ import { ErrorDeNegocio } from "../../../domain/errores";
 import { montoADevolver, rangoDelEvento } from "../../../domain/eventos/eventos";
 import type { Dependencias, DireccionDe } from "../../dependencias";
 import type { EventoGuardado } from "../../puertos/eventos";
-import { aEvento, aPagos, avisarDias, NO_ENCONTRADO, type ContextoEvento } from "./solicitudes";
+import { notificar } from "../avisos/avisos";
+import { aEvento, aPagos, avisarDias, eventoEnTexto, NO_ENCONTRADO, type ContextoEvento } from "./solicitudes";
 
 const COBRAN = ["admin_empresa", "cajero"];
 /**
@@ -48,7 +49,7 @@ export async function cancelarEvento(
   datos: CancelacionEvento,
   contexto: ContextoEvento,
   direccionDe: DireccionDe,
-  deps: Pick<Dependencias, "eventosDe" | "politicasDe" | "sala" | "cacheDisponibilidad" | "correo">,
+  deps: Pick<Dependencias, "eventosDe" | "politicasDe" | "sala" | "cacheDisponibilidad" | "correo" | "avisosDe">,
   ahora = new Date(),
 ): Promise<EventoCancelado> {
   if (contexto.rol !== "admin_empresa") throw new ErrorDeNegocio("sin_permiso", "Solo el administrador cancela eventos.");
@@ -70,6 +71,8 @@ export async function cancelarEvento(
 
   await avisarCancelado(contexto, cancelado.evento, cancelado.devolucion, deps);
   await escribirAlCliente(contexto, direccionDe, cancelado.evento, `Hola, ${cancelado.evento.cliente.nombre}. Tu evento fue cancelado: ${datos.motivo}.`, cancelado.devolucion, deps);
+  const { usuarioId } = cancelado.evento.cliente;
+  if (usuarioId) await notificar(contexto.empresa, { usuarioId }, "evento.cancelado", { evento: eventoEnTexto(cancelado.evento), motivo: datos.motivo }, deps);
   return { evento: aEvento(cancelado.evento), devolucion: cancelado.devolucion };
 }
 

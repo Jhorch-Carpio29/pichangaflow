@@ -76,7 +76,8 @@ export interface RepositorioTienda {
    * Falla con `sin_turno_caja`, `sin_stock` (con lo que queda) o `datos_invalidos` (producto
    * desactivado o lo recibido no alcanza). Si la venta ya existe, la devuelve con `nueva: false`.
    */
-  vender(nueva: NuevaVentaGuardada): Promise<{ venta: VentaGuardada; nueva: boolean }>;
+  /** `bajoMinimo`: los productos que esta venta dejó en su stock mínimo o menos (antes estaban sobre él). */
+  vender(nueva: NuevaVentaGuardada): Promise<{ venta: VentaGuardada; nueva: boolean; bajoMinimo: { nombre: string; stock: number }[] }>;
   /**
    * Anula una venta cobrada de un turno abierto, en una sola transacción: el stock vuelve con su
    * movimiento de inventario, entra un movimiento de caja `anulacion` en negativo al turno de la venta

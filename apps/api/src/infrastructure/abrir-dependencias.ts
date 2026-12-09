@@ -8,6 +8,9 @@ import { CajaPostgres } from "./base-de-datos/repositorio-caja";
 import { EventosPostgres } from "./base-de-datos/repositorio-eventos";
 import { CocheraPostgres } from "./base-de-datos/repositorio-cochera";
 import { ReportesPostgres } from "./base-de-datos/repositorio-reportes";
+import { AvisosPostgres } from "./base-de-datos/repositorio-avisos";
+import { ClientePostgres } from "./base-de-datos/repositorio-cliente";
+import { CuentaPostgres } from "./base-de-datos/repositorio-cuenta";
 import { EntradasPostgres } from "./base-de-datos/repositorio-entradas";
 import { MostradorPostgres } from "./base-de-datos/repositorio-mostrador";
 import { TiendaPostgres } from "./base-de-datos/repositorio-tienda";
@@ -64,6 +67,9 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     entradasDe: (empresa) => new EntradasPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     cocheraDe: (empresa) => new CocheraPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     reportesDe: (empresa) => new ReportesPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    avisosDe: (empresa) => new AvisosPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    clienteEn: (empresa) => new ClientePostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    cuenta: new CuentaPostgres(db),
     leerJunto: (empresa, trabajo) => enUnaLectura(basesDeEmpresa.base(empresa.nombreBase), empresa.id, trabajo),
     candado: redis ? new CandadoRedis(redis) : new SinCandado(),
     cacheDisponibilidad: redis ? new CacheDisponibilidadRedis(redis) : new SinCacheDisponibilidad(),

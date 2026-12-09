@@ -39,7 +39,7 @@ describe("separar turnos (RF-RES-04, RF-RES-07)", () => {
     candados.clear();
 
     await expect(separarTurnos({ canchaId: cancha.id, inicio: en("18:00"), turnos: 2 }, como(beto), deps, AHORA)).rejects.toMatchObject({ codigo: "turno_ocupado" });
-    expect(candados.size).toBe(0);
+    expect([...candados.keys()].filter((llave) => !llave.startsWith("cliente-empresa:")).length).toBe(0);
   });
 
   it("pide el correo confirmado, medios de pago activos y la anticipación", async () => {
@@ -85,13 +85,16 @@ describe("subir y ver la captura (RF-PAG-02)", () => {
   it("la reserva pasa a por verificar, suelta el candado y avisa al cajero", async () => {
     const { deps, cancha, ana, como, candados, sala, archivos, empresa } = await preparar();
     const reserva = await separarTurnos({ canchaId: cancha.id, inicio: en("19:00"), turnos: 1 }, como(ana), deps, AHORA);
-    expect(candados.size).toBe(1);
+    expect([...candados.keys()].filter((llave) => !llave.startsWith("cliente-empresa:")).length).toBe(1);
 
     const conCaptura = await subirCaptura(reserva.id, PNG, { medio: "yape", operacion: "00123" }, como(ana), deps);
 
     expect(conCaptura).toMatchObject({ estado: "por_verificar", venceEn: null, mediosPago: [], pago: { medio: "yape", numeroOperacion: "00123", estado: "por_verificar", tieneCaptura: true } });
-    expect(candados.size).toBe(0);
-    expect(sala.avisos.at(-1)).toEqual({ empresaId: empresa.id, aviso: { tipo: "pagos" } });
+    expect([...candados.keys()].filter((llave) => !llave.startsWith("cliente-empresa:")).length).toBe(0);
+    expect(sala.avisos.slice(-2)).toEqual([
+      { empresaId: empresa.id, aviso: { tipo: "pagos" } },
+      { empresaId: empresa.id, aviso: { tipo: "avisos", para: "caja" } },
+    ]);
     expect([...archivos.archivos.keys()].some((clave) => clave.includes("/capturas/"))).toBe(true);
   });
 

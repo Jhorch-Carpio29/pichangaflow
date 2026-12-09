@@ -107,7 +107,7 @@ describe("vencer separaciones (RF-PAG-03)", () => {
 
     try {
       reloj.ahora = new Date(AHORA.getTime() + 999_000);
-      await crearTareasProgramadas(() => deps)({ cron: CADA_MINUTO }, {});
+      await crearTareasProgramadas(() => deps, () => (subdominio: string) => `https://${subdominio}.pichangaflow.online`)({ cron: CADA_MINUTO }, {});
       expect(errores).toHaveLength(1);
       expect(estado.cerrada).toBe(true);
     } finally {

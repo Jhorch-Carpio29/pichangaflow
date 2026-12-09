@@ -2,9 +2,10 @@ import type { AnulacionVenta, NuevaVenta, Venta } from "@pichangaflow/shared";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
 import type { VentaGuardada } from "../../puertos/tienda";
+import { notificar } from "../avisos/avisos";
 import { avisarStock, type ContextoTienda } from "./productos";
 
-type Deps = Pick<Dependencias, "tiendaDe" | "cajaDe" | "sala">;
+type Deps = Pick<Dependencias, "tiendaDe" | "cajaDe" | "sala" | "avisosDe">;
 
 export function aVenta({ id, total, medio, recibido, estado, motivoAnulacion, lineas, creadaEn }: VentaGuardada): Venta {
   // En efectivo sin monto recibido se pagó exacto: vuelto cero.
@@ -29,6 +30,7 @@ export async function vender({ id, lineas, medio, recibido, operacion }: NuevaVe
   if (resultado.nueva) {
     await avisarStock(contexto, deps);
     await deps.sala.avisar(contexto.empresa.id, { tipo: "caja" });
+    for (const { nombre, stock } of resultado.bajoMinimo) await notificar(contexto.empresa, { rol: "admin" }, "stock.bajo", { producto: nombre, stock }, deps);
   }
   return aVenta(resultado.venta);
 }

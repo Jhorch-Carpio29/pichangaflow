@@ -23,6 +23,8 @@ export type Entorno = {
   /** Upstash Redis: candado rápido y caché corta. Sin él, la base de datos decide sola (más lento). */
   UPSTASH_REDIS_REST_URL?: string;
   UPSTASH_REDIS_REST_TOKEN?: string;
+  /** Dominio público para los enlaces de las tareas programadas. Sin él, el front local. */
+  DOMINIO_APP?: string;
 };
 
 /** Configuración ya validada que usan los adaptadores. */
@@ -44,6 +46,12 @@ export type Configuracion = {
 /** Configuración de desarrollo: una sola conexión, correo en consola y sin Turnstile. */
 export function configuracionLocal(cadena: string): Configuracion {
   return { cadenaControl: cadena, cadenaDirecta: cadena, esLocal: true, resend: null, secretoTurnstile: null, cubeta: null, espacioKV: null, salas: null, redis: null };
+}
+
+/** Dirección de cada complejo para los correos de las tareas programadas, que no tienen una petición de donde sacarla. */
+export function direccionParaTareas(entorno: Entorno): (subdominio: string) => string {
+  const dominio = entorno.DOMINIO_APP;
+  return dominio ? (subdominio) => `https://${subdominio}.${dominio}` : (subdominio) => `http://${subdominio}.localhost:3000`;
 }
 
 export function esEntornoLocal(entorno: Entorno): boolean {

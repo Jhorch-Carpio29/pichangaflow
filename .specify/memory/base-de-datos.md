@@ -21,20 +21,23 @@ Redis y KV son solo caché: si se borran, todo se reconstruye desde Neon.
 
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
-| Usuario | Toda persona con cuenta: Admin Global, personal y clientes | Correo único, hash de contraseña, nombre, DNI, celular, correo verificado, estado, si es Admin Global |
+| Usuario | Toda persona con cuenta: Admin Global, personal y clientes | Correo único, hash de contraseña, nombre, DNI, celular, correo verificado, estado, si es Admin Global, fecha de eliminación |
 | Empresa | Un complejo deportivo cliente del SaaS | Nombre, RUC, subdominio único, estado (activa o suspendida), plan, nombre de su base, clave del logo en R2 y color de marca |
 | Membresía | Qué rol tiene un usuario en una empresa | Usuario, empresa, rol (Admin de empresa, Cajero o Garitero), estado |
 | Plan | Lo que incluye cada suscripción | Nombre, precio mensual, máximo de canchas y de personal, módulos |
 | Pago de suscripción | Cobro mensual a la empresa | Empresa, periodo, monto, fecha, registrado por |
 | Sesión | Ingreso activo de un usuario | Hash del token, usuario, vencimiento |
 | Intento de ingreso | Intentos fallidos, para bloquear ataques | Correo, IP, fecha |
-| Token de acceso | Enlaces de un solo uso: confirmar correo, invitación, recuperar contraseña | Usuario, tipo, hash del token, vence, usado |
+| Token de acceso | Enlaces de un solo uso: confirmar correo, invitación, recuperar contraseña, cambiar el correo | Usuario, tipo, hash del token, dato (el correo nuevo), vence, usado |
+| Complejo del cliente | Complejos donde un cliente reservó o que marcó como favoritos: el historial solo consulta esos, nunca todas las bases (010) | Usuario, empresa, primera reserva, favorito y cuándo |
 | Versión de migración | Qué migración tiene aplicada cada base de empresa | Empresa, versión, fecha |
 | Auditoría global | Acciones del Admin Global y accesos | Usuario, acción, antes y después, IP, fecha |
 | Conocimiento global | Preguntas frecuentes de la plataforma para el chatbot | Pregunta, respuesta |
 | Feriado nacional | Feriados del Perú, comunes a todas las empresas (se cargan solos desde Nager.Date) | Fecha, nombre |
 
 Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El personal es Usuario con Membresía en su empresa.
+
+Al **eliminar su cuenta** (Ley 29733), el cliente sin reservas ni eventos pendientes queda como "Cliente eliminado": en cada complejo sus reservas, eventos y comprobantes pierden nombre, correo, celular y documento (los montos siguen para los reportes) y se borran sus avisos; en la base de control su correo pasa a `eliminado-<id>@pichangaflow.invalid`, sin contraseña, DNI ni celular, y se borran sus sesiones, enlaces y complejos.
 
 ## Base de cada empresa
 
@@ -59,7 +62,7 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
 | Cliente de mostrador | Persona que reserva o compra en caja sin cuenta en línea | DNI (único en la empresa), nombre, celular, correo opcional |
-| Reserva | Uno o varios turnos seguidos en una cancha | Cancha, cliente (usuario en línea o cliente de mostrador, y copia de nombre, correo y celular), rango de fecha y hora, turnos, estado (`separada`, `por_verificar`, `pagada`, `vencida`, `cancelada`, `no_se_presento`), vencimiento de la separación, monto en céntimos, motivo, reprogramada desde, diferencia por cobrar, origen (web, mostrador o evento) |
+| Reserva | Uno o varios turnos seguidos en una cancha | Cancha, cliente (usuario en línea o cliente de mostrador, y copia de nombre, correo y celular), rango de fecha y hora, turnos, estado (`separada`, `por_verificar`, `pagada`, `vencida`, `cancelada`, `no_se_presento`), vencimiento de la separación, monto en céntimos, motivo, reprogramada desde, diferencia por cobrar, origen (web, mostrador o evento), inicio ya recordado (para no repetir el recordatorio de 2 h) |
 | Pago | Cada pago de una reserva o de un evento | Reserva o evento, medio (Yape, Plin, efectivo, Culqi), monto, ruta de la captura en R2, número de operación, estado, verificado por y cuándo |
 | Devolución | Dinero por devolver o devuelto | Reserva o evento, monto, estado (pendiente o hecha), motivo, medio, quién la hizo, cuándo y en qué turno |
 | Historial de la reserva | Cada cambio de estado | Reserva, estado anterior y nuevo, usuario (o el sistema), motivo, fecha (solo inserción) |
@@ -92,7 +95,8 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 |---|---|---|
 | Cochera | Configuración (una fila) | Espacios, tarifa por hora, horas gratis con reserva, activa |
 | Estadía en cochera | Un vehículo dentro del complejo (una abierta por placa) | Placa, tipo, ingreso, salida, quién, minutos, monto, medio, turno de caja, reserva asociada |
-| Notificación | Avisos de la campana | Usuario o rol destino, tipo, texto, leída |
+| Aviso | Avisos de la campana (010), se borran a los 90 días | Persona o rol destino (`caja` o `admin`, uno de los dos), tipo, texto, enlace, fecha |
+| Lectura de aviso y marca | Quién leyó cada aviso de rol, y hasta qué fecha marcó "todo leído" cada persona | Aviso, usuario, fecha; usuario, leído hasta |
 | Conocimiento | Información del complejo para el chatbot | Título, texto (sus fragmentos van a Vectorize) |
 | Auditoría | Cambios de dinero, precios y permisos (confirmar o rechazar pagos, cancelar o reprogramar reservas, cobros, anulaciones, tarifas, políticas, caja, eventos, cochera) | Usuario, acción, antes y después, fecha |
 

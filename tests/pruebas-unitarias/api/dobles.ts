@@ -1,5 +1,6 @@
 import { cocheraEnMemoria } from "./dobles-cochera";
 import { reportesEnMemoria } from "./dobles-reportes";
+import { avisosEnMemoria, clienteEnMemoria, cuentaEnMemoria } from "./dobles-avisos";
 import { eventosEnMemoria } from "./dobles-eventos";
 import { POLITICAS_POR_DEFECTO, type EstadoEmpresa, type Horario, type PerfilComplejo, type Politicas, type TarifasCancha } from "@pichangaflow/shared";
 import type { Dependencias } from "../../../apps/api/src/application/dependencias";
@@ -411,6 +412,24 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     if (!reportesPorEmpresa.has(empresa.id)) reportesPorEmpresa.set(empresa.id, reportesEnMemoria());
     return reportesPorEmpresa.get(empresa.id) as ReturnType<typeof reportesEnMemoria>;
   };
+  const avisosPorEmpresa = new Map<string, ReturnType<typeof avisosEnMemoria>>();
+  const fuentesDe = (empresa: Empresa) => ({ reservas: () => reservasDe(empresa).reservas, canchas: () => canchasDe(empresa).canchas });
+  const avisosDe = (empresa: Empresa) => {
+    if (!avisosPorEmpresa.has(empresa.id)) avisosPorEmpresa.set(empresa.id, avisosEnMemoria(reloj, fuentesDe(empresa)));
+    return avisosPorEmpresa.get(empresa.id) as ReturnType<typeof avisosEnMemoria>;
+  };
+  const clientesPorEmpresa = new Map<string, ReturnType<typeof clienteEnMemoria>>();
+  const clienteEn = (empresa: Empresa) => {
+    if (!clientesPorEmpresa.has(empresa.id)) clientesPorEmpresa.set(empresa.id, clienteEnMemoria(fuentesDe(empresa)));
+    return clientesPorEmpresa.get(empresa.id) as ReturnType<typeof clienteEnMemoria>;
+  };
+  const cuenta = cuentaEnMemoria(usuarios, {
+    enlacesDeCorreo: () => [...enlaces.values()].filter(({ tipo }) => tipo === "cambio_correo"),
+    membresiaActiva: (usuarioId) => [...membresias.entries()].some(([llave, { activa }]) => llave.startsWith(`${usuarioId}|`) && activa),
+    cerrarSesiones: (usuarioId) => {
+      for (const [hash, sesion] of sesiones) if (sesion.usuarioId === usuarioId) sesiones.delete(hash);
+    },
+  });
   const candados = new Map<string, string>();
   const disponibilidades = new Map<string, unknown>();
   const sala = new SalaEnMemoria();
@@ -453,6 +472,10 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
         const usuario = buscarUsuario(id);
         if (usuario) usuario.correoConfirmado = true;
       },
+      cambiarCorreo: async (id, correo) => {
+        const usuario = buscarUsuario(id);
+        if (usuario) Object.assign(usuario, { correo, correoConfirmado: true });
+      },
     },
     sesiones: {
       crear: async ({ hashToken, ...datos }) => void sesiones.set(hashToken, datos),
@@ -462,9 +485,9 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
         return sesion && usuario && sesion.venceEn > ahora ? { usuario, ambito: sesion.ambito } : null;
       },
       eliminar: async (hashToken) => void sesiones.delete(hashToken),
-      eliminarDeUsuario: async (usuarioId, ambito) => {
+      eliminarDeUsuario: async (usuarioId, ambito, excepto) => {
         for (const [hash, sesion] of sesiones) {
-          if (sesion.usuarioId === usuarioId && (!ambito || sesion.ambito === ambito)) sesiones.delete(hash);
+          if (sesion.usuarioId === usuarioId && (!ambito || sesion.ambito === ambito) && hash !== excepto) sesiones.delete(hash);
         }
       },
     },
@@ -488,7 +511,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
         for (const [hash, enlace] of enlaces) {
           if (enlace.usuarioId === datos.usuarioId && enlace.tipo === datos.tipo && !enlace.usadoEn) enlaces.delete(hash);
         }
-        enlaces.set(hashToken, { ...datos, usadoEn: null });
+        enlaces.set(hashToken, { ...datos, dato: datos.dato ?? null, usadoEn: null });
       },
       buscar: async (hashToken) => enlaces.get(hashToken) ?? null,
       marcarUsado: async (hashToken, ahora) => {
@@ -554,6 +577,9 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     entradasDe: (empresa) => eventosDe(empresa).repositorioEntradas,
     cocheraDe: (empresa) => cocheraDe(empresa).repositorio,
     reportesDe: (empresa) => reportesDe(empresa).repositorio,
+    avisosDe: (empresa) => avisosDe(empresa).repositorio,
+    clienteEn: (empresa) => clienteEn(empresa).repositorio,
+    cuenta: cuenta.repositorio,
     leerJunto: (_empresa, trabajo) => trabajo(),
     candado: {
       tomar: async (clave, duenio) => {
@@ -634,7 +660,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, cajaDe, mostradorDe, tiendaDe, eventosDe, cocheraDe, reportesDe, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, cajaDe, mostradorDe, tiendaDe, eventosDe, cocheraDe, reportesDe, avisosDe, clienteEn, cuenta, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

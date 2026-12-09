@@ -132,4 +132,28 @@ export const MIGRACIONES_CONTROL: readonly Migracion[] = [
       );
     `,
   },
+  {
+    version: 4,
+    nombre: "cuenta_del_cliente",
+    sql: `
+      -- Ley 29733: la cuenta eliminada queda anonimizada, no se borra (sus reservas la referencian).
+      alter table usuario add column eliminado_en timestamptz;
+
+      -- Cambio de correo: el enlace va al correo nuevo, que se guarda aquí hasta confirmarlo.
+      alter table token_acceso add column dato text;
+      alter table token_acceso drop constraint token_acceso_tipo_check;
+      alter table token_acceso add constraint token_acceso_tipo_check
+        check (tipo in ('invitacion', 'confirmacion', 'recuperacion', 'cambio_correo'));
+
+      -- Dónde reservó cada cliente y qué complejos marcó: el historial solo consulta estas empresas.
+      create table cliente_empresa (
+        usuario_id uuid not null references usuario (id) on delete cascade,
+        empresa_id uuid not null references empresa (id) on delete cascade,
+        reservo_en timestamptz,
+        favorito boolean not null default false,
+        favorito_en timestamptz,
+        primary key (usuario_id, empresa_id)
+      );
+    `,
+  },
 ];

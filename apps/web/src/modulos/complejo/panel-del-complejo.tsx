@@ -12,5 +12,5 @@ export function PanelDelComplejo(props: Omit<ComponentProps<typeof PanelPorRol>,
   const { data: empresa } = useEmpresaActual();
   useMarcaEnDocumento(empresa?.colorMarca);
 
-  return <PanelPorRol {...props} marca={empresa ? { nombre: empresa.nombre, logoUrl: empresa.logoUrl } : undefined} />;
+  return <PanelPorRol {...props} conCampana marca={empresa ? { nombre: empresa.nombre, logoUrl: empresa.logoUrl } : undefined} />;
 }

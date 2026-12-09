@@ -44,8 +44,10 @@ export const esquemaDisponibilidad = esquemaDiaTurnos.extend({
 
 /** Aviso en vivo: nunca lleva datos personales, solo qué recargar. */
 export const esquemaAvisoEnVivo = z.object({
-  tipo: z.enum(["disponibilidad", "pagos", "reserva", "stock", "caja", "eventos", "aforo", "cochera"]),
+  tipo: z.enum(["disponibilidad", "pagos", "reserva", "stock", "caja", "eventos", "aforo", "cochera", "avisos"]),
   fecha: z.iso.date().optional(),
+  /** Solo en `avisos`: un rol (`caja`, `admin`) o el id de la persona. Nunca el texto del aviso. */
+  para: z.string().max(40).optional(),
   reservaId: z.uuid().optional(),
   eventoId: z.uuid().optional(),
 });

@@ -177,7 +177,7 @@ describe("empresa actual por subdominio", () => {
     const encontrada = await app.request("/api/empresa-actual", { headers: { host: "canchas-lima.localhost" } });
     const ausente = await app.request("/api/empresa-actual", { headers: { host: "otra.localhost" } });
 
-    expect(await encontrada.json()).toEqual({ nombre: "Canchas Lima", subdominio: "canchas-lima", colorMarca: null, logoUrl: null });
+    expect(await encontrada.json()).toEqual({ id: expect.any(String), nombre: "Canchas Lima", subdominio: "canchas-lima", colorMarca: null, logoUrl: null });
     expect(ausente.status).toBe(404);
   });
 

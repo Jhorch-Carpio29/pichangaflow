@@ -11,3 +11,5 @@ export * from "./tienda";
 export * from "./cochera";
 export * from "./eventos";
 export * from "./reportes";
+export * from "./avisos";
+export * from "./cuenta";

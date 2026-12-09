@@ -11,7 +11,7 @@
   // Imágenes (logos, fotos y QR) y la copia pública de cada complejo. En local, `wrangler dev` los simula.
   "r2_buckets": [{ "binding": "ARCHIVOS", "bucket_name": "pichangaflow-archivos" }],
   "kv_namespaces": [{ "binding": "CONFIG", "id": "pichangaflow-config-local" }],
-  // Feriados del Perú cada día a las 06:00 de Lima (11:00 UTC) y vencimiento de separaciones cada minuto.
+  // Feriados y limpieza de avisos cada día a las 06:00 de Lima (11:00 UTC); separaciones y recordatorios cada minuto.
   "triggers": { "crons": ["0 11 * * *", "* * * * *"] },
   // Una sala en vivo por empresa (WebSocket con hibernación).
   "durable_objects": { "bindings": [{ "name": "SALA_EMPRESA", "class_name": "SalaEmpresa" }] },
@@ -41,7 +41,9 @@
       "durable_objects": { "bindings": [{ "name": "SALA_EMPRESA", "class_name": "SalaEmpresa" }] },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SalaEmpresa"] }],
       "vars": {
-        "CORREO_REMITENTE": "PichangaFlow <no-responder@pichangaflow.online>"
+        "CORREO_REMITENTE": "PichangaFlow <no-responder@pichangaflow.online>",
+        // Dominio de los enlaces que mandan las tareas programadas (recordatorios), que no tienen petición.
+        "DOMINIO_APP": "pichangaflow.online"
       }
     }
   }

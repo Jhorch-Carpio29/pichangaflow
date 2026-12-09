@@ -52,7 +52,7 @@ describe("venta en la tienda (FR-017, FR-018)", () => {
     expect((await movimientosDelTurno(caja, deps)).map(({ tipo, medio, monto }) => ({ tipo, medio, monto }))).toEqual([{ tipo: "venta", medio: "efectivo", monto: 550 }]);
     expect((await turnoActual(caja, deps, AHORA))?.esperado.efectivo).toBe(5_550);
     expect((await historialInventario(agua.id, adminCtx, deps))[0]).toMatchObject({ tipo: "venta", cantidad: -2, stockDespues: 8, usuarioNombre: "caja" });
-    expect(sala.avisos.map(({ aviso }) => aviso)).toEqual([{ tipo: "stock" }, { tipo: "caja" }]);
+    expect(sala.avisos.map(({ aviso }) => aviso.tipo)).toEqual(["stock", "caja", "avisos"]);
     expect((await ventasDelTurno(undefined, caja, deps)).map(({ id }) => id)).toEqual([venta.id]);
   });
 
@@ -150,7 +150,7 @@ describe("anular una venta (FR-020)", () => {
     expect((await movimientosDelTurno(caja, deps)).map(({ tipo, monto }) => [tipo, monto])).toEqual([["venta", 550], ["anulacion", -550]]);
     expect((await historialInventario(agua.id, adminCtx, deps))[0]).toMatchObject({ tipo: "anulacion", cantidad: 2, stockDespues: 10, motivo: "El cajero marcó de más" });
     expect(tiendaDe(empresa).datos.auditoria.at(-1)).toMatchObject({ accion: "venta.anular", despues: { ventaId: venta.id, motivo: "El cajero marcó de más" } });
-    expect(sala.avisos.map(({ aviso }) => aviso)).toEqual([{ tipo: "stock" }, { tipo: "caja" }]);
+    expect(sala.avisos.map(({ aviso }) => aviso.tipo)).toEqual(["stock", "caja"]);
     expect((await ventasDelTurno(undefined, caja, deps))[0]?.estado).toBe("anulada");
   });
 

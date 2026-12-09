@@ -688,4 +688,64 @@ export const MIGRACIONES_EMPRESA: readonly Migracion[] = [
       create index if not exists reserva_inicio on reserva (lower(rango));
     `,
   },
+  {
+    version: 8,
+    nombre: "avisos",
+    sql: `
+      -- Campana (RF-NOT-03): cada aviso va a una persona o a un rol; la lectura es de cada persona.
+      create table aviso (
+        id bigint primary key generated always as identity,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        para_usuario uuid,
+        para_rol text check (para_rol in ('caja', 'admin')),
+        tipo text not null,
+        texto text not null,
+        enlace text not null,
+        creado_en timestamptz not null default now(),
+        check (num_nonnulls(para_usuario, para_rol) = 1)
+      );
+      create index aviso_usuario on aviso (para_usuario, creado_en desc, id desc) where para_usuario is not null;
+      create index aviso_rol on aviso (para_rol, creado_en desc, id desc) where para_rol is not null;
+      create index aviso_fecha on aviso (creado_en);
+
+      create table aviso_lectura (
+        aviso_id bigint not null references aviso (id) on delete cascade,
+        usuario_id uuid not null,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        leido_en timestamptz not null default now(),
+        primary key (aviso_id, usuario_id)
+      );
+
+      create table aviso_marca (
+        usuario_id uuid primary key,
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        leido_hasta timestamptz not null
+      );
+
+      -- Recordatorio 2 h antes (RF-NOT-07): guarda para qué inicio ya se avisó.
+      alter table reserva add column recordatorio_para timestamptz;
+      create index reserva_por_recordar on reserva (lower(rango)) where estado = 'pagada';
+      -- Historial del cliente: sus reservas de la más nueva a la más vieja.
+      create index reserva_usuario_inicio on reserva (usuario_id, lower(rango) desc, id desc) where usuario_id is not null;
+
+      do $$
+      declare
+        tabla text;
+      begin
+        foreach tabla in array array['aviso', 'aviso_lectura', 'aviso_marca']
+        loop
+          execute format('alter table %I enable row level security', tabla);
+          execute format('alter table %I force row level security', tabla);
+          execute format(
+            'create policy aislamiento_empresa on %I using (empresa_id = empresa_de_la_conexion()) with check (empresa_id = empresa_de_la_conexion())',
+            tabla
+          );
+        end loop;
+      end;
+      $$;
+
+      grant select, insert, update, delete on aviso, aviso_lectura, aviso_marca to pf_empresa;
+      grant usage on all sequences in schema public to pf_empresa;
+    `,
+  },
 ];

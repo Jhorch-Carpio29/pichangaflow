@@ -153,6 +153,7 @@ export const reserva = pgTable("reserva", {
   cobradaPor: uuid("cobrada_por"),
   eventoId: uuid("evento_id"),
   creadaEn: timestamp("creada_en", { withTimezone: true }).notNull().defaultNow(),
+  recordatorioPara: timestamp("recordatorio_para", { withTimezone: true }),
 });
 
 export const pago = pgTable("pago", {
@@ -409,4 +410,30 @@ export const estadiaCochera = pgTable("estadia_cochera", {
   monto: integer("monto"),
   medio: text("medio", { enum: MEDIOS_CAJA }),
   turnoId: uuid("turno_id"),
+});
+
+/** Campana (RF-NOT-03): un aviso va a una persona o a un rol. */
+export const aviso = pgTable("aviso", {
+  id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+  paraUsuario: uuid("para_usuario"),
+  paraRol: text("para_rol", { enum: ["caja", "admin"] }),
+  tipo: text("tipo").notNull(),
+  texto: text("texto").notNull(),
+  enlace: text("enlace").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const avisoLectura = pgTable(
+  "aviso_lectura",
+  {
+    avisoId: bigint("aviso_id", { mode: "number" }).notNull(),
+    usuarioId: uuid("usuario_id").notNull(),
+    leidoEn: timestamp("leido_en", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.avisoId, tabla.usuarioId] })],
+);
+
+export const avisoMarca = pgTable("aviso_marca", {
+  usuarioId: uuid("usuario_id").primaryKey(),
+  leidoHasta: timestamp("leido_hasta", { withTimezone: true }).notNull(),
 });

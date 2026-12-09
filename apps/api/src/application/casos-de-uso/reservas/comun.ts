@@ -1,4 +1,5 @@
 import type { Reserva } from "@pichangaflow/shared";
+import type { DatosAviso } from "../../../domain/avisos/avisos";
 import type { Usuario } from "../../../domain/acceso/reglas";
 import { urlDeArchivo } from "../../../domain/complejo/imagenes";
 import { hoyEnLima } from "../../../domain/complejo/turnos";
@@ -114,6 +115,14 @@ export async function nombresDeCanchas(contexto: ContextoReserva, deps: Pick<Dep
 
 const formatoDia = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Lima" });
 const formatoHora = new Intl.DateTimeFormat("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
+
+/** Lo que necesita el texto de un aviso sobre una reserva. */
+export async function datosDeAviso(reserva: ReservaGuardada, empresa: Empresa, deps: Pick<Dependencias, "canchasDe">): Promise<DatosAviso> {
+  const cancha = (await deps.canchasDe(empresa).buscar(reserva.canchaId))?.nombre ?? "tu cancha";
+  return { cancha, cuando: horarioEnTexto(reserva), cliente: reserva.cliente.nombre, reservaId: reserva.id, fecha: fechaEnLima(reserva.inicio), motivo: reserva.motivo };
+}
+
+const fechaEnLima = (fecha: Date) => hoyEnLima(fecha);
 
 /** "sábado, 5 de diciembre de 19:00 a 20:00", en hora de Lima, para los correos. */
 export function horarioEnTexto(reserva: Pick<ReservaGuardada, "inicio" | "fin">): string {

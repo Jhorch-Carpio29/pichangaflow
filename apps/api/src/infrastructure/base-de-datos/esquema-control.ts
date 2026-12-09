@@ -1,4 +1,4 @@
-import { bigint, boolean, date, integer, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const usuario = pgTable("usuario", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -9,6 +9,8 @@ export const usuario = pgTable("usuario", {
   dni: text("dni"),
   correoConfirmado: boolean("correo_confirmado").notNull().default(false),
   aceptoDatosEn: timestamp("acepto_datos_en", { withTimezone: true }),
+  celular: text("celular"),
+  eliminadoEn: timestamp("eliminado_en", { withTimezone: true }),
 });
 
 export const sesion = pgTable("sesion", {
@@ -31,7 +33,8 @@ export const membresia = pgTable("membresia", {
 export const tokenAcceso = pgTable("token_acceso", {
   hashToken: text("hash_token").primaryKey(),
   usuarioId: uuid("usuario_id").notNull(),
-  tipo: text("tipo", { enum: ["invitacion", "confirmacion", "recuperacion"] }).notNull(),
+  tipo: text("tipo", { enum: ["invitacion", "confirmacion", "recuperacion", "cambio_correo"] }).notNull(),
+  dato: text("dato"),
   empresaId: uuid("empresa_id"),
   venceEn: timestamp("vence_en", { withTimezone: true }).notNull(),
   usadoEn: timestamp("usado_en", { withTimezone: true }),
@@ -79,3 +82,16 @@ export const feriadoNacional = pgTable("feriado_nacional", {
   fecha: date("fecha").primaryKey(),
   nombre: text("nombre").notNull(),
 });
+
+/** Dónde reservó cada cliente y qué complejos marcó como favoritos (historial sin consultar todas las empresas). */
+export const clienteEmpresa = pgTable(
+  "cliente_empresa",
+  {
+    usuarioId: uuid("usuario_id").notNull(),
+    empresaId: uuid("empresa_id").notNull(),
+    reservoEn: timestamp("reservo_en", { withTimezone: true }),
+    favorito: boolean("favorito").notNull().default(false),
+    favoritoEn: timestamp("favorito_en", { withTimezone: true }),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.usuarioId, tabla.empresaId] })],
+);

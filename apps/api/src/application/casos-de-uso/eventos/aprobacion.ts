@@ -4,9 +4,10 @@ import { ErrorDeNegocio } from "../../../domain/errores";
 import { calcularAdelanto, exigirTotal, rangoDelEvento, validarDias, validarTransicionEvento, venceAdelanto } from "../../../domain/eventos/eventos";
 import type { Dependencias, DireccionDe } from "../../dependencias";
 import type { EventoGuardado } from "../../puertos/eventos";
-import { aEvento, avisarDias, exigirEvento, NO_ENCONTRADO, type ContextoEvento } from "./solicitudes";
+import { notificar } from "../avisos/avisos";
+import { aEvento, avisarDias, eventoEnTexto, exigirEvento, NO_ENCONTRADO, type ContextoEvento } from "./solicitudes";
 
-type Deps = Pick<Dependencias, "eventosDe" | "politicasDe" | "sala" | "cacheDisponibilidad" | "correo">;
+type Deps = Pick<Dependencias, "eventosDe" | "politicasDe" | "sala" | "cacheDisponibilidad" | "correo" | "avisosDe">;
 
 const exigirAdmin = (contexto: ContextoEvento) => {
   if (contexto.rol !== "admin_empresa") throw new ErrorDeNegocio("sin_permiso", "Solo el administrador puede aprobar o rechazar eventos.");
@@ -64,6 +65,7 @@ export async function aprobarEvento(id: string, contexto: ContextoEvento, direcc
     `Tu evento fue aprobado`,
     `¡Buenas noticias, ${aprobado.cliente.nombre}! Aprobamos tu evento ${dias(aprobado)}. Total: ${formatearSoles(aprobado.total)}. Para confirmarlo, paga el adelanto de ${formatearSoles(aprobado.adelanto ?? 0)} hasta el ${aprobado.venceEn ? formatoPlazo.format(aprobado.venceEn) : "plazo indicado"}; si no, los días se liberan.`,
   );
+  if (aprobado.cliente.usuarioId) await notificar(contexto.empresa, { usuarioId: aprobado.cliente.usuarioId }, "evento.aprobado", { evento: eventoEnTexto(aprobado) }, deps);
   return aEvento(aprobado);
 }
 
@@ -75,6 +77,9 @@ export async function rechazarEvento(id: string, datos: RechazoEvento, contexto:
 
   await deps.sala.avisar(contexto.empresa.id, { tipo: "eventos", eventoId: id });
   await escribirAlCliente(rechazado, contexto, direccionDe, deps, `No pudimos aceptar tu evento`, `Hola, ${rechazado.cliente.nombre}. No pudimos aceptar tu evento ${dias(rechazado)}: ${datos.motivo}.`);
+  if (rechazado.cliente.usuarioId) {
+    await notificar(contexto.empresa, { usuarioId: rechazado.cliente.usuarioId }, "evento.rechazado", { evento: eventoEnTexto(rechazado), motivo: datos.motivo }, deps);
+  }
   return aEvento(rechazado);
 }
 

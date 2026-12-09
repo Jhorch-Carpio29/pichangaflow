@@ -13,6 +13,8 @@ import type { Empresa } from "../domain/empresa/empresa";
 import type { RepositorioCaja, RepositorioMostrador } from "./puertos/caja";
 import type { RepositorioCochera } from "./puertos/cochera";
 import type { RepositorioReportes } from "./puertos/reportes";
+import type { RepositorioAvisos } from "./puertos/avisos";
+import type { DatosDeCliente, RepositorioCuenta } from "./puertos/cuenta";
 import type {
   AlmacenArchivos,
   CachePublica,
@@ -59,6 +61,11 @@ export type Dependencias = {
   entradasDe(empresa: Empresa): RepositorioEntradas;
   cocheraDe(empresa: Empresa): RepositorioCochera;
   reportesDe(empresa: Empresa): RepositorioReportes;
+  avisosDe(empresa: Empresa): RepositorioAvisos;
+  /** Lo del cliente en la base de una empresa: historial, datos y anonimización. */
+  clienteEn(empresa: Empresa): DatosDeCliente;
+  /** La cuenta del cliente en la base de control. */
+  cuenta: RepositorioCuenta;
   /** Junta varias lecturas de la base de la empresa en una sola transacción (más rápido). Solo para leer. */
   leerJunto<Resultado>(empresa: Empresa, trabajo: () => Promise<Resultado>): Promise<Resultado>;
   candado: CandadoHorarios;

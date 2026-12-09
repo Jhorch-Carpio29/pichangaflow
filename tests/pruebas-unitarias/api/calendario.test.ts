@@ -86,7 +86,7 @@ describe("carga de feriados (RF-EXT-03)", () => {
     const { deps, fuente, estado } = await preparar();
     const errores = vi.spyOn(console, "error").mockImplementation(() => {});
     const avisos = vi.spyOn(console, "log").mockImplementation(() => {});
-    const tarea = crearTareasProgramadas(() => deps);
+    const tarea = crearTareasProgramadas(() => deps, () => (subdominio: string) => `https://${subdominio}.pichangaflow.online`);
 
     await tarea({}, {});
     expect(avisos).toHaveBeenCalled();

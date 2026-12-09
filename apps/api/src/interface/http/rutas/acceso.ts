@@ -83,7 +83,7 @@ export function registrarRutasAcceso<Env extends object>(app: OpenAPIHono<Entorn
 
   app.openapi(rutaSesion, (c) => {
     const { usuario, rol } = c.get("sesion");
-    return c.json({ nombre: usuario.nombre, correo: usuario.correo, rol, correoConfirmado: usuario.correoConfirmado }, 200);
+    return c.json({ id: usuario.id, nombre: usuario.nombre, correo: usuario.correo, rol, correoConfirmado: usuario.correoConfirmado }, 200);
   });
 
   app.openapi(rutaSalir, async (c) => {

@@ -22,8 +22,8 @@ const PUBLICO = {
 
 const USUARIOS = {
   visitante: null,
-  ana: { nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado: true },
-  cajero: { nombre: "Caja", correo: "caja@ejemplo.pe", rol: "cajero", correoConfirmado: true },
+  ana: { id: "11111111-1111-4111-8111-111111111111", nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado: true },
+  cajero: { id: "33333333-3333-4333-8333-333333333333", nombre: "Caja", correo: "caja@ejemplo.pe", rol: "cajero", correoConfirmado: true },
 };
 
 /** El back simulado: el estado del turno y de la reserva, y las pestañas conectadas. */
@@ -63,7 +63,7 @@ function crearBack() {
     const { pathname } = new URL(peticion.url());
     const metodo = peticion.method();
 
-    if (pathname === "/api/empresa-actual") return ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } });
+    if (pathname === "/api/empresa-actual") return ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } });
     if (pathname === "/api/publico/complejo") return ruta.fulfill({ json: PUBLICO });
     if (pathname === "/api/publico/disponibilidad") return ruta.fulfill({ json: disponibilidad() });
     if (pathname.startsWith("/api/archivos/")) return ruta.fulfill({ body: PNG, contentType: "image/png" });

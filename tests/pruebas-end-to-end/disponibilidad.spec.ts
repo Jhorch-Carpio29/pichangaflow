@@ -69,7 +69,7 @@ async function comoVisitante(page: Page, respuestas: object[]) {
   const sala: { conexion: WebSocketRoute | null } = { conexion: null };
   let pedido = 0;
 
-  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#0b5cad", logoUrl: null } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#0b5cad", logoUrl: null } }));
   await page.route("**/api/publico/complejo", (ruta) => ruta.fulfill({ json: PUBLICO }));
   await page.route("**/api/publico/disponibilidad?**", (ruta) => ruta.fulfill({ json: respuestas[Math.min(pedido++, respuestas.length - 1)] }));
   await page.routeWebSocket(/\/api\/en-vivo/, (conexion) => {
@@ -161,7 +161,7 @@ const reserva = (extra: object = {}) => ({
 /** Un cliente con sesión: la sesión, el separar, la reserva y la captura simulados. */
 async function comoCliente(page: Page, { correoConfirmado = true } = {}) {
   await comoVisitante(page, [dia("disponible")]);
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado } }));
   await page.route("**/api/archivos/**", (ruta) => ruta.fulfill({ body: PNG, contentType: "image/png" }));
 
   const pedidos: { separar: unknown[]; captura: string[] } = { separar: [], captura: [] };
@@ -217,7 +217,7 @@ test.describe("Separar y pagar", () => {
   test("sin sesión: elige, ingresa y vuelve a separar el mismo turno hasta la página de pago", async ({ page }) => {
     const pedidos = await comoCliente(page);
     let conectado = false;
-    const ana = { nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado: true };
+    const ana = { id: "11111111-1111-4111-8111-111111111111", nombre: "Ana", correo: "ana@ejemplo.pe", rol: "cliente", correoConfirmado: true };
     await page.route("**/api/acceso/sesion", (ruta) => (conectado ? ruta.fulfill({ json: ana }) : ruta.fulfill({ status: 401, json: { codigo: "no_autenticado", mensaje: "Ingresa." } })));
     await page.route("**/api/acceso/ingresar", (ruta) => {
       conectado = true;

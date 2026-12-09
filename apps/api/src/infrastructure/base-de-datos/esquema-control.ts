@@ -95,3 +95,14 @@ export const clienteEmpresa = pgTable(
   },
   (tabla) => [primaryKey({ columns: [tabla.usuarioId, tabla.empresaId] })],
 );
+
+export const usoChatbot = pgTable(
+  "uso_chatbot",
+  {
+    empresaId: uuid("empresa_id").notNull(),
+    quien: text("quien").notNull(),
+    fecha: date("fecha").notNull(),
+    mensajes: integer("mensajes").notNull().default(0),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.empresaId, tabla.quien, tabla.fecha] })],
+);

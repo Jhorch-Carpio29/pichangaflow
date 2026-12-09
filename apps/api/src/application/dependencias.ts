@@ -1,3 +1,4 @@
+import type { Asistente, RepositorioConocimiento, UsoChatbot } from "./puertos/chatbot";
 import type {
   EnviadorCorreos,
   GeneradorTokens,
@@ -66,6 +67,11 @@ export type Dependencias = {
   clienteEn(empresa: Empresa): DatosDeCliente;
   /** La cuenta del cliente en la base de control. */
   cuenta: RepositorioCuenta;
+  /** Modelo de lenguaje del chatbot (Workers AI). */
+  asistente: Asistente;
+  conocimientoDe(empresa: Empresa): RepositorioConocimiento;
+  /** Mensajes del chatbot por persona y por complejo cada día (base de control). */
+  usoChatbot: UsoChatbot;
   /** Junta varias lecturas de la base de la empresa en una sola transacción (más rápido). Solo para leer. */
   leerJunto<Resultado>(empresa: Empresa, trabajo: () => Promise<Resultado>): Promise<Resultado>;
   candado: CandadoHorarios;

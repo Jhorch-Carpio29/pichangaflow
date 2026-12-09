@@ -60,6 +60,8 @@ const dia = (estadoDeUno19: string, extra: object = {}) => ({
 });
 
 async function sinErroresDeAccesibilidad(page: Page) {
+  // Los colores de un turno recién elegido cambian con una transición: se revisa cuando terminan.
+  await page.waitForFunction(() => document.getAnimations().every((animacion) => !(animacion instanceof CSSTransition)));
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(violations.map((falla) => `${falla.id}: ${falla.nodes[0]?.target}`)).toEqual([]);
 }

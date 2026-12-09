@@ -15,6 +15,7 @@ import { registrarRutasCochera } from "./rutas/cochera";
 import { registrarRutasReportes } from "./rutas/reportes";
 import { registrarRutasAvisos } from "./rutas/avisos";
 import { registrarRutasCuenta } from "./rutas/cuenta";
+import { registrarRutasChatbot } from "./rutas/chatbot";
 import { registrarRutasEntradas } from "./rutas/entradas";
 import { registrarRutasEventos } from "./rutas/eventos";
 import { registrarRutasHorario } from "./rutas/horario";
@@ -34,6 +35,7 @@ const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
   acceso_bloqueado: 429,
   accion_no_permitida: 409,
   archivo_muy_pesado: 413,
+  asistente_no_disponible: 503,
   caja_abierta: 409,
   cancha_duplicada: 409,
   clave_incorrecta: 403,
@@ -47,6 +49,7 @@ const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
   enlace_invalido: 410,
   es_personal: 409,
   limite_alcanzado: 409,
+  limite_chatbot: 429,
   no_autenticado: 401,
   personal_duplicado: 409,
   persona_no_encontrada: 404,
@@ -78,7 +81,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
-  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/clientes-mostrador", "/api/comprobantes", "/api/comprobantes/*", "/api/productos", "/api/productos/*", "/api/inventario", "/api/ventas", "/api/ventas/*", "/api/devoluciones", "/api/devoluciones/*", "/api/eventos", "/api/eventos/*", "/api/mis-eventos", "/api/entradas/*", "/api/puerta", "/api/puerta/*", "/api/cochera", "/api/cochera/*", "/api/reportes/*", "/api/auditoria", "/api/avisos", "/api/avisos/*", "/api/cuenta/*", "/api/archivos/*"]) {
+  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/clientes-mostrador", "/api/comprobantes", "/api/comprobantes/*", "/api/productos", "/api/productos/*", "/api/inventario", "/api/ventas", "/api/ventas/*", "/api/devoluciones", "/api/devoluciones/*", "/api/eventos", "/api/eventos/*", "/api/mis-eventos", "/api/entradas/*", "/api/puerta", "/api/puerta/*", "/api/cochera", "/api/cochera/*", "/api/reportes/*", "/api/auditoria", "/api/avisos", "/api/avisos/*", "/api/cuenta/*", "/api/chatbot", "/api/chatbot/*", "/api/conocimiento", "/api/conocimiento/*", "/api/archivos/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
 
@@ -105,6 +108,7 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
   registrarRutasReportes(app);
   registrarRutasAvisos(app);
   registrarRutasCuenta(app);
+  registrarRutasChatbot(app);
   registrarRutaArchivos(app);
 
   app.doc31("/api/openapi.json", {

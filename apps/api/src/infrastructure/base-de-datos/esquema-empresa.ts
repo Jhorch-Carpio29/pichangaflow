@@ -437,3 +437,11 @@ export const avisoMarca = pgTable("aviso_marca", {
   usuarioId: uuid("usuario_id").primaryKey(),
   leidoHasta: timestamp("leido_hasta", { withTimezone: true }).notNull(),
 });
+
+export const conocimiento = pgTable("conocimiento", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  titulo: text("titulo").notNull(),
+  texto: text("texto").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
+});

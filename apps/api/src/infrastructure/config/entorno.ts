@@ -1,6 +1,7 @@
 import type { CubetaR2 } from "../archivos/almacen-r2";
 import type { EspacioKV } from "../cache/cache-kv";
 import type { EspacioSalas } from "../en-vivo/sala-empresa";
+import type { EnlaceIA } from "../ia/asistente-workers-ai";
 
 /** Variables y secretos que Cloudflare entrega al Worker. */
 export type Entorno = {
@@ -25,6 +26,10 @@ export type Entorno = {
   UPSTASH_REDIS_REST_TOKEN?: string;
   /** Dominio público para los enlaces de las tareas programadas. Sin él, el front local. */
   DOMINIO_APP?: string;
+  /** Workers AI del chatbot. Solo en producción: en local consumiría la cuota gratis. */
+  AI?: EnlaceIA;
+  /** Nombre del AI Gateway (caché, límites y registro de la IA). Opcional. */
+  AI_GATEWAY?: string;
 };
 
 /** Configuración ya validada que usan los adaptadores. */
@@ -41,11 +46,12 @@ export type Configuracion = {
   espacioKV: EspacioKV | null;
   salas: EspacioSalas | null;
   redis: { url: string; token: string } | null;
+  ia: { enlace: EnlaceIA; gateway: string | null } | null;
 };
 
 /** Configuración de desarrollo: una sola conexión, correo en consola y sin Turnstile. */
 export function configuracionLocal(cadena: string): Configuracion {
-  return { cadenaControl: cadena, cadenaDirecta: cadena, esLocal: true, resend: null, secretoTurnstile: null, cubeta: null, espacioKV: null, salas: null, redis: null };
+  return { cadenaControl: cadena, cadenaDirecta: cadena, esLocal: true, resend: null, secretoTurnstile: null, cubeta: null, espacioKV: null, salas: null, redis: null, ia: null };
 }
 
 /** Dirección de cada complejo para los correos de las tareas programadas, que no tienen una petición de donde sacarla. */
@@ -91,5 +97,6 @@ export function leerConfiguracion(entorno: Entorno): Configuracion {
     espacioKV: entorno.CONFIG ?? null,
     salas: entorno.SALA_EMPRESA ?? null,
     redis: entorno.UPSTASH_REDIS_REST_URL && entorno.UPSTASH_REDIS_REST_TOKEN ? { url: entorno.UPSTASH_REDIS_REST_URL, token: entorno.UPSTASH_REDIS_REST_TOKEN } : null,
+    ia: entorno.AI ? { enlace: entorno.AI, gateway: entorno.AI_GATEWAY ?? null } : null,
   };
 }

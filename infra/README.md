@@ -159,6 +159,14 @@ npx wrangler secret put UPSTASH_REDIS_REST_TOKEN -c apps/api/wrangler.jsonc --en
 - Pega el valor **sin comillas**. Si la URL no es válida, el back sigue funcionando sin Redis y lo anota en el registro.
 - Para comprobarlo: en **Upstash › Data Browser** aparecen claves `candado:…` y `disponibilidad:…` mientras alguien separa o mira el mapa; `npx wrangler tail -c apps/api/wrangler.jsonc --env production` no debe mostrar errores de Redis.
 
+## 14 · Workers AI para el chatbot (feature 011)
+
+El binding `AI` ya está en `wrangler.jsonc` (solo en producción) y no tiene secretos: el chatbot funciona al publicar. Usa la cuota gratis diaria de Workers AI y un tope de 300 mensajes por complejo al día.
+
+- Opcional, para caché y registro de las llamadas: **Cloudflare › AI › AI Gateway › Create Gateway** › nombre `pichangaflow` (gratis). Luego agrega `"AI_GATEWAY": "pichangaflow"` en los `vars` de producción de `apps/api/wrangler.jsonc`.
+- Para revisar el gasto: **Cloudflare › AI › Workers AI** muestra las neuronas usadas por día (la cuota gratis es de 10 000).
+- En local no hay binding `AI` (siempre usaría la IA remota): el chat responde que el asistente no está disponible.
+
 ## Publicar
 
 Con los pasos 1 a 8 y 11 listos, unir un pull request a `main` publica todo: GitHub Actions corre las pruebas, aplica las migraciones, publica el back y el front, y hace una prueba de humo.

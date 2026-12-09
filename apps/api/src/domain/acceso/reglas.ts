@@ -15,6 +15,7 @@ export const VIGENCIA_ENLACE_MS: Record<TipoEnlace, number> = {
   invitacion: 7 * 24 * HORA_MS,
   confirmacion: 24 * HORA_MS,
   recuperacion: 30 * 60 * 1_000,
+  cambio_correo: 24 * HORA_MS,
 };
 
 export type Usuario = {
@@ -26,6 +27,8 @@ export type Usuario = {
   esAdminGlobal: boolean;
   correoConfirmado: boolean;
   dni: string | null;
+  /** Celular del perfil: llena la reserva para que el complejo pueda escribirle. */
+  celular?: string | null;
 };
 
 export type Membresia = { rol: RolPersonal; activa: boolean };

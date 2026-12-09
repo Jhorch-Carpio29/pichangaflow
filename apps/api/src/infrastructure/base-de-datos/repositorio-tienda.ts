@@ -1,4 +1,5 @@
 import type { DatosProducto } from "@pichangaflow/shared";
+import { cruzaElMinimo } from "../../domain/avisos/avisos";
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
 import type {
   FiltroProductos,
@@ -169,12 +170,12 @@ export class TiendaPostgres implements RepositorioTienda {
     );
   }
 
-  async vender(nueva: NuevaVentaGuardada): Promise<{ venta: VentaGuardada; nueva: boolean }> {
+  async vender(nueva: NuevaVentaGuardada): ReturnType<RepositorioTienda["vender"]> {
     try {
       return await this.en(async (tx) => {
         // Si el navegador reintentó el cobro, se devuelve la venta que ya existe: no se cobra dos veces.
         const [yaHecha] = await leerVentas(tx, eq(venta.id, nueva.id));
-        if (yaHecha) return { venta: yaHecha, nueva: false };
+        if (yaHecha) return { venta: yaHecha, nueva: false, bajoMinimo: [] };
 
         // Bloquea el turno: nadie lo cierra mientras entra este cobro.
         const [turno] = await tx
@@ -193,7 +194,7 @@ export class TiendaPostgres implements RepositorioTienda {
           if (!actual) throw new ErrorDeNegocio("datos_invalidos", "Un producto del carrito ya no existe. Quítalo e inténtalo de nuevo.");
           if (!actual.activo) throw new ErrorDeNegocio("datos_invalidos", `${actual.nombre} ya no se vende. Quítalo del carrito.`);
           if (actual.stock < cantidad) throw new ErrorDeNegocio("sin_stock", mensajeSinStock(actual.nombre, actual.stock));
-          return { productoId, nombre: actual.nombre, cantidad, precio: actual.precio, stock: actual.stock - cantidad };
+          return { productoId, nombre: actual.nombre, cantidad, precio: actual.precio, stock: actual.stock - cantidad, antes: actual.stock, minimo: actual.stockMinimo };
         });
 
         const total = totalDeLineas(lineas);
@@ -210,14 +211,15 @@ export class TiendaPostgres implements RepositorioTienda {
         await tx.insert(auditoria).values({ usuarioId, accion: "venta.cobrar", despues: { ventaId: id, turnoId: turno.id, total, medio } });
 
         const [guardada] = await leerVentas(tx, eq(venta.id, id));
-        return { venta: guardada as VentaGuardada, nueva: true };
+        const bajoMinimo = lineas.filter((linea) => cruzaElMinimo(linea.antes, linea.stock, linea.minimo)).map(({ nombre, stock }) => ({ nombre, stock }));
+        return { venta: guardada as VentaGuardada, nueva: true, bajoMinimo };
       });
     } catch (error) {
       // Dos pedidos con el mismo id a la vez: el segundo choca con la clave y recibe la venta del primero.
       if (codigoDe(error) !== UNICO) throw error;
       const existente = await this.venta(nueva.id);
       if (!existente) throw error;
-      return { venta: existente, nueva: false };
+      return { venta: existente, nueva: false, bajoMinimo: [] };
     }
   }
 

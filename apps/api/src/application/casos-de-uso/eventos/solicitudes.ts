@@ -1,4 +1,4 @@
-import { diasDelEvento, type AjusteTotal, type Choque, type ConsultaChoques, type DetalleEvento, type PagoEvento, type Evento, type EstadoEvento, type NuevoEvento, type SolicitudEvento, type TarifasEventos } from "@pichangaflow/shared";
+import { diasDelEvento, TIPOS_EVENTO, type AjusteTotal, type Choque, type ConsultaChoques, type DetalleEvento, type PagoEvento, type Evento, type EstadoEvento, type NuevoEvento, type SolicitudEvento, type TarifasEventos } from "@pichangaflow/shared";
 import { sumarDias } from "../../../domain/complejo/turnos";
 import type { Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
@@ -6,10 +6,21 @@ import { calcularAdelanto, calcularTotal, exigirTotal, rangoDelEvento, validarAf
 import type { Dependencias } from "../../dependencias";
 import type { ClienteDeEvento, EventoGuardado, NuevoEventoGuardado, PagoEventoGuardado } from "../../puertos/eventos";
 import type { ContextoReserva } from "../reservas/comun";
+import { notificar } from "../avisos/avisos";
+import { registrarComplejo } from "../cuenta/cuenta";
 
 export type ContextoEvento = ContextoReserva;
 
-type Deps = Pick<Dependencias, "eventosDe" | "politicasDe" | "usuarios" | "mostradorDe" | "sala" | "cacheDisponibilidad">;
+type Deps = Pick<Dependencias, "eventosDe" | "politicasDe" | "usuarios" | "mostradorDe" | "sala" | "cacheDisponibilidad" | "avisosDe" | "cuenta" | "candado">;
+
+const formatoDia = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/** "Campeonato del 5 al 7 de diciembre", para los avisos. */
+export function eventoEnTexto(evento: Pick<EventoGuardado, "tipo" | "primerDia" | "ultimoDia">): string {
+  const dia = (fecha: string) => formatoDia.format(new Date(`${fecha}T00:00:00Z`));
+  const dias = evento.primerDia === evento.ultimoDia ? `el ${dia(evento.primerDia)}` : `del ${dia(evento.primerDia)} al ${dia(evento.ultimoDia)}`;
+  return `${TIPOS_EVENTO[evento.tipo]} ${dias}`;
+}
 
 export const NO_ENCONTRADO = "No encontramos ese evento.";
 
@@ -117,6 +128,8 @@ export async function solicitarEvento(datos: SolicitudEvento, contexto: Contexto
     motivoAjuste: null,
   });
   await deps.sala.avisar(contexto.empresa.id, { tipo: "eventos" });
+  await notificar(contexto.empresa, { rol: "admin" }, "evento.solicitado", { evento: eventoEnTexto(creado) }, deps);
+  await registrarComplejo(contexto.usuario.id, contexto.empresa, deps, ahora);
   return aEvento(creado);
 }
 

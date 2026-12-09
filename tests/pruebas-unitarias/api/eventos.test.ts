@@ -74,7 +74,7 @@ describe("solicitar un evento (FR-002, FR-003)", () => {
       cliente: { nombre: "ana", correo: "ana@ejemplo.pe" },
       canchas: [{ nombre: "Uno", tarifaDia: 40_000 }],
     });
-    expect(sala.avisos.map(({ aviso }) => aviso.tipo)).toEqual(["eventos"]);
+    expect(sala.avisos.map(({ aviso }) => aviso.tipo)).toEqual(["eventos", "avisos"]);
     expect(auditoria.at(-1)?.accion).toBe("evento.solicitar");
     // Una solicitud no aparta días.
     expect(reservasDe(empresa).reservas).toHaveLength(0);
@@ -185,7 +185,7 @@ describe("aprobar y rechazar (FR-006 a FR-009)", () => {
     expect((await detalleEvento(pedido.id, adminCtx, deps)).choques.map(({ tipo }) => tipo)).toEqual(["reserva"]);
     await expect(aprobarEvento(pedido.id, adminCtx, direccionDe, deps, AHORA)).rejects.toMatchObject({ codigo: "turno_ocupado", message: expect.stringContaining("1 choque") });
 
-    await cancelarReserva(reserva.id, anaCtx, deps, AHORA);
+    await cancelarReserva(reserva.id, anaCtx, direccionDe, deps, AHORA);
     sala.avisos.length = 0;
     const aprobado = await aprobarEvento(pedido.id, adminCtx, direccionDe, deps, AHORA);
 
@@ -195,6 +195,7 @@ describe("aprobar y rechazar (FR-006 a FR-009)", () => {
       ["eventos", pedido.id],
       ["disponibilidad", "2030-01-12"],
       ["disponibilidad", "2030-01-13"],
+      ["avisos", undefined],
     ]);
     expect(correos.at(-1)).toMatchObject({ para: "ana@ejemplo.pe", asunto: expect.stringContaining("aprobado"), texto: expect.stringContaining("S/ 400.00"), enlace: "https://canchas.pichangaflow.online/cuenta/eventos" });
 

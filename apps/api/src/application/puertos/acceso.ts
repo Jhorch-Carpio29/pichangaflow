@@ -16,6 +16,8 @@ export interface RepositorioUsuarios {
   crear(usuario: NuevoUsuario): Promise<Usuario>;
   cambiarClave(id: string, hashClave: string): Promise<void>;
   confirmarCorreo(id: string): Promise<void>;
+  /** Cambia el correo y lo deja confirmado (se confirmó con el enlace). */
+  cambiarCorreo(id: string, correo: string): Promise<void>;
 }
 
 export type SesionGuardada = { usuario: Usuario; ambito: string };
@@ -24,8 +26,8 @@ export interface RepositorioSesiones {
   crear(sesion: { hashToken: string; usuarioId: string; venceEn: Date; ambito: string }): Promise<void>;
   buscarVigente(hashToken: string, ahora: Date): Promise<SesionGuardada | null>;
   eliminar(hashToken: string): Promise<void>;
-  /** Cierra todas las sesiones del usuario, o solo las de una dirección. */
-  eliminarDeUsuario(usuarioId: string, ambito?: string): Promise<void>;
+  /** Cierra todas las sesiones del usuario, o solo las de una dirección; `excepto` deja viva la sesión actual. */
+  eliminarDeUsuario(usuarioId: string, ambito?: string, excepto?: string): Promise<void>;
 }
 
 export interface RepositorioMembresias {
@@ -42,11 +44,12 @@ export type EnlaceGuardado = {
   empresaId: string | null;
   venceEn: Date;
   usadoEn: Date | null;
+  dato: string | null;
 };
 
 export interface RepositorioEnlaces {
   /** Guarda el enlace nuevo e invalida los pendientes del mismo usuario y tipo. */
-  crear(enlace: { hashToken: string; usuarioId: string; tipo: TipoEnlace; empresaId: string | null; venceEn: Date }): Promise<void>;
+  crear(enlace: { hashToken: string; usuarioId: string; tipo: TipoEnlace; empresaId: string | null; venceEn: Date; dato?: string | null }): Promise<void>;
   buscar(hashToken: string): Promise<EnlaceGuardado | null>;
   /** Marca el enlace como usado solo si nadie lo usó antes. */
   marcarUsado(hashToken: string, ahora: Date): Promise<boolean>;

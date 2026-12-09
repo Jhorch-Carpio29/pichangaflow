@@ -50,6 +50,7 @@ async function comoAdmin(page: Page) {
   await page.route("**/api/acceso/sesion", (ruta) =>
     ruta.fulfill({
       json: {
+        id: "11111111-1111-4111-8111-111111111111",
         nombre: "Dueña",
         correo: "d@ejemplo.pe",
         rol: "admin_empresa",
@@ -60,6 +61,7 @@ async function comoAdmin(page: Page) {
   await page.route("**/api/empresa-actual", (ruta) =>
     ruta.fulfill({
       json: {
+        id: "22222222-2222-4222-8222-222222222222",
         nombre: PERFIL.nombre,
         subdominio: "canchas",
         colorMarca: PERFIL.colorMarca,
@@ -161,6 +163,7 @@ test("el ingreso del complejo muestra su logo", async ({ page }) => {
   await page.route("**/api/empresa-actual", (ruta) =>
     ruta.fulfill({
       json: {
+        id: "22222222-2222-4222-8222-222222222222",
         nombre: "Canchas Lima",
         subdominio: "canchas",
         colorMarca: null,

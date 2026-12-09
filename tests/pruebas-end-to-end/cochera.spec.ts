@@ -23,8 +23,8 @@ async function sinErroresDeAccesibilidad(page: Page) {
 
 async function preparar(page: Page, rol: "garitero" | "admin_empresa") {
   await page.routeWebSocket(/\/api\/en-vivo/, () => undefined);
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Puerta", correo: "puerta@ejemplo.pe", rol, correoConfirmado: true } }));
-  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Puerta", correo: "puerta@ejemplo.pe", rol, correoConfirmado: true } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
   await page.route(/\/api\/agenda/, (ruta) => ruta.fulfill({ json: { fecha: "2031-01-20", reservas: [RESERVA] } }));
 }
 
@@ -124,7 +124,7 @@ test.describe("Cochera", () => {
     expect(estado.pedidos[0]).toEqual({ ruta: "configurar", cuerpo: CONFIGURACION });
 
     await page.unroute("**/api/acceso/sesion");
-    await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Puerta", correo: "puerta@ejemplo.pe", rol: "garitero", correoConfirmado: true } }));
+    await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Puerta", correo: "puerta@ejemplo.pe", rol: "garitero", correoConfirmado: true } }));
     await page.reload();
     if (isMobile) await page.getByRole("button", { name: "Abrir menú" }).click();
     await expect(page.getByRole("link", { name: "Turno de caja" })).toBeVisible();

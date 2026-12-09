@@ -42,6 +42,6 @@ export async function iniciarSesion({ correo, clave, ip, subdominio }: DatosIngr
   return {
     token,
     venceEn,
-    usuario: { nombre: usuario.nombre, correo: usuario.correo, rol, correoConfirmado: usuario.correoConfirmado },
+    usuario: { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo, rol, correoConfirmado: usuario.correoConfirmado },
   };
 }

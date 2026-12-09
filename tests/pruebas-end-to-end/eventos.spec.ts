@@ -31,8 +31,8 @@ async function sinErroresDeAccesibilidad(page: Page) {
 
 async function preparar(page: Page, rol: "cliente" | "admin_empresa" | "cajero") {
   await page.routeWebSocket(/\/api\/en-vivo/, () => undefined);
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Ana Torres", correo: "ana@ejemplo.pe", rol, correoConfirmado: true } }));
-  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Ana Torres", correo: "ana@ejemplo.pe", rol, correoConfirmado: true } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
   await page.route("**/api/publico/eventos/tarifas", (ruta) => ruta.fulfill({ json: TARIFAS }));
   await page.route("**/api/eventos/choques", (ruta) => ruta.fulfill({ json: [] }));
 }

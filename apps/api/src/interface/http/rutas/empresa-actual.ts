@@ -18,8 +18,8 @@ const rutaEmpresaActual = createRoute({
 export function registrarRutaEmpresaActual<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
   app.openapi(rutaEmpresaActual, async (c) => {
     try {
-      const { nombre, subdominio, colorMarca, logoClave } = await obtenerEmpresaActual(c.get("subdominio"), c.get("deps"));
-      return c.json({ nombre, subdominio, colorMarca, logoUrl: urlDeArchivo(logoClave) }, 200);
+      const { id, nombre, subdominio, colorMarca, logoClave } = await obtenerEmpresaActual(c.get("subdominio"), c.get("deps"));
+      return c.json({ id, nombre, subdominio, colorMarca, logoUrl: urlDeArchivo(logoClave) }, 200);
     } catch (error) {
       if (error instanceof ErrorDeNegocio) throw error;
 

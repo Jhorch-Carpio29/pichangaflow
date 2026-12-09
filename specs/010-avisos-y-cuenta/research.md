@@ -2,9 +2,10 @@
 
 ## 1. Dónde guardar los avisos
 
-- **Decisión**: en la base de cada empresa, en la misma transacción que el hecho (pago subido, cancelación, solicitud, stock).
-- **Por qué**: queda aislado por RLS; un aviso nunca existe sin su hecho ni al revés; borrar 90 días es local a cada empresa.
+- **Decisión**: en la base de cada empresa. El caso de uso crea el aviso justo después de que el hecho quedó guardado (pago subido, cancelación, solicitud, stock), en su propia escritura, y luego avisa en vivo. Si falla, se registra el error y la operación sigue (FR-013), igual que los correos.
+- **Por qué**: queda aislado por RLS; borrar 90 días es local a cada empresa; ningún repositorio de dinero se toca para avisar.
 - **Alternativas**:
+  - En la misma transacción del hecho: obliga a que cada repositorio arme textos, y un aviso fallido deshace un cobro.
   - En la base de control: mezclaría datos de empresas.
   - Solo en vivo, sin guardar: se pierde lo que llega con la pantalla cerrada.
 

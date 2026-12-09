@@ -17,8 +17,8 @@ async function sinErroresDeAccesibilidad(page: Page) {
 
 function comoPersonal(page: Page, rol: "cajero" | "admin_empresa") {
   return Promise.all([
-    page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Carla", correo: "caja@ejemplo.pe", rol, correoConfirmado: true } })),
-    page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } })),
+    page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Carla", correo: "caja@ejemplo.pe", rol, correoConfirmado: true } })),
+    page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } })),
     page.routeWebSocket(/\/api\/en-vivo/, () => undefined),
   ]);
 }

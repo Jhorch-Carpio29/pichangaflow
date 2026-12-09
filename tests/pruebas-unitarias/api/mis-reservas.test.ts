@@ -49,7 +49,7 @@ describe("cancelar (RF-PAG-07)", () => {
   it("una pagada a tiempo se cancela, libera el turno y deja la devolución pendiente", async () => {
     const base = await conReservas();
 
-    const { reserva, devolucion } = await cancelarReserva(base.pagada.id, base.comoAna, base.deps, AHORA);
+    const { reserva, devolucion } = await cancelarReserva(base.pagada.id, base.comoAna, direccionDe, base.deps, AHORA);
 
     expect(reserva).toMatchObject({ estado: "cancelada", motivo: "Cancelada por el cliente" });
     expect(devolucion).toBe(9000);
@@ -60,21 +60,21 @@ describe("cancelar (RF-PAG-07)", () => {
   it("fuera de plazo se cancela sin devolución, y una separada suelta su candado", async () => {
     const base = await conReservas();
 
-    expect((await cancelarReserva(base.pagada.id, base.comoAna, base.deps, TARDE)).devolucion).toBeNull();
+    expect((await cancelarReserva(base.pagada.id, base.comoAna, direccionDe, base.deps, TARDE)).devolucion).toBeNull();
     expect(base.reservasDe(base.empresa).devoluciones).toEqual([]);
 
-    expect(base.candados.size).toBe(1);
-    expect((await cancelarReserva(base.separada.id, base.comoAna, base.deps, AHORA)).devolucion).toBeNull();
-    expect(base.candados.size).toBe(0);
+    expect([...base.candados.keys()].filter((llave) => !llave.startsWith("cliente-empresa:")).length).toBe(1);
+    expect((await cancelarReserva(base.separada.id, base.comoAna, direccionDe, base.deps, AHORA)).devolucion).toBeNull();
+    expect([...base.candados.keys()].filter((llave) => !llave.startsWith("cliente-empresa:")).length).toBe(0);
   });
 
   it("no cancela dos veces, ni una que ya empezó, ni la de otro cliente", async () => {
     const base = await conReservas();
-    await cancelarReserva(base.separada.id, base.comoAna, base.deps, AHORA);
+    await cancelarReserva(base.separada.id, base.comoAna, direccionDe, base.deps, AHORA);
 
-    await expect(cancelarReserva(base.separada.id, base.comoAna, base.deps, AHORA)).rejects.toMatchObject({ codigo: "accion_no_permitida" });
-    await expect(cancelarReserva(base.pagada.id, base.comoAna, base.deps, new Date("2030-01-07T19:30:00-05:00"))).rejects.toMatchObject({ codigo: "accion_no_permitida" });
-    await expect(cancelarReserva(base.pagada.id, base.como(base.beto), base.deps, AHORA)).rejects.toMatchObject({ codigo: "recurso_no_encontrado" });
+    await expect(cancelarReserva(base.separada.id, base.comoAna, direccionDe, base.deps, AHORA)).rejects.toMatchObject({ codigo: "accion_no_permitida" });
+    await expect(cancelarReserva(base.pagada.id, base.comoAna, direccionDe, base.deps, new Date("2030-01-07T19:30:00-05:00"))).rejects.toMatchObject({ codigo: "accion_no_permitida" });
+    await expect(cancelarReserva(base.pagada.id, base.como(base.beto), direccionDe, base.deps, AHORA)).rejects.toMatchObject({ codigo: "recurso_no_encontrado" });
   });
 });
 

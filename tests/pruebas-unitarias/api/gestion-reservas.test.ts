@@ -40,7 +40,7 @@ describe("el personal cancela (FR-011)", () => {
   it("una pagada dentro del plazo: libera el turno para todos y deja la devolución pendiente", async () => {
     const base = await conReservasPagadas();
 
-    const { reserva, devolucion } = await cancelarReserva(base.noche.id, base.caja, base.deps, AHORA);
+    const { reserva, devolucion } = await cancelarReserva(base.noche.id, base.caja, direccionDe, base.deps, AHORA);
 
     expect(reserva).toMatchObject({ estado: "cancelada", motivo: "Cancelada por el complejo" });
     expect(devolucion).toBe(9_000);
@@ -53,7 +53,7 @@ describe("el personal cancela (FR-011)", () => {
   it("fuera del plazo: se cancela sin devolución", async () => {
     const base = await conReservasPagadas();
 
-    expect((await cancelarReserva(base.noche.id, base.caja, base.deps, TARDE)).devolucion).toBeNull();
+    expect((await cancelarReserva(base.noche.id, base.caja, direccionDe, base.deps, TARDE)).devolucion).toBeNull();
     expect(await listarDevoluciones(undefined, base.caja, base.deps)).toEqual([]);
   });
 });
@@ -100,7 +100,7 @@ describe("el personal reprograma (FR-011)", () => {
 describe("devoluciones (FR-012, RF-PAG-07)", () => {
   async function conDevolucion() {
     const base = await conReservasPagadas();
-    await cancelarReserva(base.noche.id, base.comoAna, base.deps, AHORA);
+    await cancelarReserva(base.noche.id, base.comoAna, direccionDe, base.deps, AHORA);
     const [pendiente] = await listarDevoluciones("pendiente", base.caja, base.deps);
     return { ...base, devolucion: pendiente as NonNullable<typeof pendiente> };
   }

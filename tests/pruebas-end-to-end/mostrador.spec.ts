@@ -31,8 +31,8 @@ async function enCaja(page: Page, { conTurno = true } = {}) {
   let ocupado = false;
   let cliente: object | null = null;
 
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Carla", correo: "caja@ejemplo.pe", rol: "cajero", correoConfirmado: true } }));
-  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Carla", correo: "caja@ejemplo.pe", rol: "cajero", correoConfirmado: true } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
   await page.routeWebSocket(/\/api\/en-vivo/, () => undefined);
   await page.route("**/api/caja/turno", (ruta) => ruta.fulfill({ json: conTurno ? TURNO_CAJA : null }));
   await page.route("**/api/publico/complejo", (ruta) => ruta.fulfill({ json: PUBLICO }));

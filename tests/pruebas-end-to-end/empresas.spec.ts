@@ -26,7 +26,7 @@ async function sinErroresDeAccesibilidad(page: Page) {
 
 /** Simula un back con sesión abierta. */
 async function conSesion(page: Page, empresas: object[] = [EMPRESA]) {
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe", rol: "admin_global", correoConfirmado: true } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe", rol: "admin_global", correoConfirmado: true } }));
   await page.route("**/api/planes", (ruta) => ruta.fulfill({ json: [PLAN] }));
   await page.route("**/api/empresas?*", (ruta) => ruta.fulfill({ json: empresas }));
 }
@@ -53,12 +53,12 @@ test.describe("ingreso del Admin Global", () => {
     let conectado = false;
     await page.route("**/api/acceso/sesion", (ruta) =>
       conectado
-        ? ruta.fulfill({ json: { nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe", rol: "admin_global", correoConfirmado: true } })
+        ? ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe", rol: "admin_global", correoConfirmado: true } })
         : ruta.fulfill({ status: 401, json: { codigo: "no_autenticado", mensaje: "Ingresa." } }),
     );
     await page.route("**/api/acceso/ingresar", (ruta) => {
       conectado = true;
-      return ruta.fulfill({ json: { nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe", rol: "admin_global", correoConfirmado: true } });
+      return ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Admin Ejemplo", correo: "admin@ejemplo.pe", rol: "admin_global", correoConfirmado: true } });
     });
     await page.route("**/api/empresas?*", (ruta) => ruta.fulfill({ json: [EMPRESA] }));
 
@@ -129,7 +129,7 @@ test.describe("página de cada complejo", () => {
   const responder = (page: Page, status: number, json: object) => page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ status, json }));
 
   test("muestra la empresa activa", async ({ page }) => {
-    await responder(page, 200, { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#1b5da6" });
+    await responder(page, 200, { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#1b5da6" });
     await page.route("**/api/publico/complejo", (ruta) =>
       ruta.fulfill({
         json: {

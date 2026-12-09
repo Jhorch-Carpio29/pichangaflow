@@ -24,8 +24,8 @@ async function enTienda(page: Page, iniciales: Producto[] = []) {
   const anotar = (id: string, tipo: string, cantidad: number, stockDespues: number, motivo: string | null) =>
     historial.get(id)?.unshift({ tipo, cantidad, stockDespues, motivo, usuarioNombre: "Dueña", creadoEn: "2030-01-07T15:00:00.000Z" });
 
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Dueña", correo: "duena@ejemplo.pe", rol: "admin_empresa", correoConfirmado: true } }));
-  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Dueña", correo: "duena@ejemplo.pe", rol: "admin_empresa", correoConfirmado: true } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
   await page.routeWebSocket(/\/api\/en-vivo/, () => undefined);
 
   await page.route(/\/api\/productos(\?.*)?$/, (ruta) => {

@@ -6,7 +6,7 @@
 
 ## Summary
 
-Los avisos se guardan en la base de cada empresa (tabla `aviso`, dirigida a una persona o a un rol) y se crean en la misma transacción que el hecho que los origina. La sala en vivo ya existente reenvía un mensaje corto `{ tipo: "avisos", para }`; solo las pantallas a las que va dirigido piden de nuevo el contador, así una empresa con mil clientes conectados no se llena de pedidos. La lectura es por persona: una marca "leído hasta" para "marcar todo" y filas sueltas para cada aviso abierto.
+Los avisos se guardan en la base de cada empresa (tabla `aviso`, dirigida a una persona o a un rol) y se crean justo después del hecho que los origina; un aviso que falla no deshace la operación. La sala en vivo ya existente reenvía un mensaje corto `{ tipo: "avisos", para }`; solo las pantallas a las que va dirigido piden de nuevo el contador, así una empresa con mil clientes conectados no se llena de pedidos. La lectura es por persona: una marca "leído hasta" para "marcar todo" y filas sueltas para cada aviso abierto.
 
 La cuenta del cliente vive en la base de control. Se agrega el celular, el cambio de correo con enlace y la eliminación. Para no consultar todas las empresas, la base de control guarda la lista `cliente_empresa` (dónde reservó y qué marcó como favorito). Se llena al separar una reserva o pedir un evento, y una sola vez para lo ya existente desde `npm run migrar`. El historial y la descarga de datos consultan en paralelo solo esas empresas.
 
@@ -25,7 +25,7 @@ El recordatorio usa la tarea de cada minuto. Una sola sentencia `update ... retu
 **Testing**:
 - Vitest con dobles: destinos de cada aviso, contador, permisos de lectura, perfil, correo pendiente, reglas de eliminación y ventana del recordatorio.
 - Integración con PostgreSQL real:
-  - aviso en la misma transacción;
+  - aviso guardado y visible solo para su destino;
   - RLS entre dos empresas;
   - recordatorio sin duplicados con dos ejecuciones a la vez;
   - historial de 3 empresas;
@@ -80,7 +80,6 @@ apps/api/src/
 │   └── casos-de-uso/avisos/     listar, contar, marcar, recordar, limpiar
 │       casos-de-uso/cuenta/     perfil, correo, clave, historial, mis datos, eliminar, favoritos
 ├── infrastructure/base-de-datos/repositorio-avisos.ts, repositorio-cuenta.ts
-│   (y avisos nuevos en los repositorios de reservas, pagos, eventos y productos)
 ├── interface/http/rutas/avisos.ts, cuenta.ts
 └── interface/programadas.ts     Recordatorios cada minuto y limpieza diaria
 

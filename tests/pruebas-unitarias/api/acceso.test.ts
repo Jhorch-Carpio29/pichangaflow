@@ -11,7 +11,7 @@ describe("ingreso del Admin Global", () => {
 
     const resultado = await iniciarSesion(correctos, deps);
 
-    expect(resultado.usuario).toEqual({ nombre: ADMIN.nombre, correo: ADMIN.correo, rol: "admin_global", correoConfirmado: true });
+    expect(resultado.usuario).toEqual({ id: ADMIN.id, nombre: ADMIN.nombre, correo: ADMIN.correo, rol: "admin_global", correoConfirmado: true });
     expect(auditoria).toEqual([{ accion: "ingreso" }]);
   });
 

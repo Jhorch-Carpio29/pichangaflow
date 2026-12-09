@@ -4,7 +4,7 @@ import { esquemaEnlace, esquemaUsuarioSesion, type Ingreso, type Registro, type 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { pedirApi } from "@/lib/api";
 
-const CLAVE_SESION = ["sesion"];
+export const CLAVE_SESION = ["sesion"];
 
 /** Datos de un formulario público junto con el token de la verificación anti-bots. */
 type ConVerificacion<Datos> = { datos: Datos; verificacion: string | null };

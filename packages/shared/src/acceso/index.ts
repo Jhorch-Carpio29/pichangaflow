@@ -13,7 +13,7 @@ export const esquemaRolPersonal = z.enum(["admin_empresa", "cajero", "garitero"]
 
 export const esquemaRol = z.enum(["admin_global", "admin_empresa", "cajero", "garitero", "cliente"]);
 
-export const esquemaTipoEnlace = z.enum(["invitacion", "confirmacion", "recuperacion"]);
+export const esquemaTipoEnlace = z.enum(["invitacion", "confirmacion", "recuperacion", "cambio_correo"]);
 
 export const esquemaIngreso = z.object({
   correo: esquemaCorreo,
@@ -37,6 +37,8 @@ export const esquemaUsarEnlace = z.object({
 export const esquemaEnlace = z.object({ tipo: esquemaTipoEnlace, correo: z.string() });
 
 export const esquemaUsuarioSesion = z.object({
+  /** Para reconocer en vivo los avisos dirigidos a esta persona. */
+  id: z.uuid(),
   nombre: z.string(),
   correo: z.string(),
   rol: esquemaRol,

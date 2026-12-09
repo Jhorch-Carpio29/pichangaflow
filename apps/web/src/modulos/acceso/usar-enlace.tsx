@@ -14,7 +14,10 @@ const TEXTOS: Record<TipoEnlace, { boton: string; listo: string }> = {
   invitacion: { boton: "Crear mi contraseña", listo: "Tu cuenta está lista." },
   recuperacion: { boton: "Cambiar mi contraseña", listo: "Tu contraseña cambió. Cerramos tus demás sesiones." },
   confirmacion: { boton: "Confirmar mi correo", listo: "Tu correo quedó confirmado." },
+  cambio_correo: { boton: "Usar este correo", listo: "Tu correo cambió. Ingresa con tu correo nuevo." },
 };
+
+const SIN_CLAVE: TipoEnlace[] = ["confirmacion", "cambio_correo"];
 
 function Listo({ mensaje }: { mensaje: string }) {
   return (
@@ -51,7 +54,7 @@ export function UsarEnlace() {
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
 
-    if (tipo === "confirmacion") {
+    if (SIN_CLAVE.includes(tipo)) {
       usar.mutate({ token: token ?? "" });
       return;
     }
@@ -70,7 +73,7 @@ export function UsarEnlace() {
     <form onSubmit={enviar} noValidate className="space-y-4">
       {(error ?? usar.error?.message) && <Aviso tono="error" titulo={error ?? usar.error?.message ?? ""} />}
       <Campo etiqueta="Correo" value={correo} readOnly disabled />
-      {tipo !== "confirmacion" && (
+      {!SIN_CLAVE.includes(tipo) && (
         <>
           <Campo etiqueta="Nueva contraseña" name="clave" type="password" autoComplete="new-password" ayuda="Mínimo 8 caracteres." required />
           <Campo etiqueta="Repite la contraseña" name="repetir" type="password" autoComplete="new-password" required />

@@ -188,7 +188,7 @@ export function tiendaEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeof 
       ),
     vender: async (nueva) => {
       const yaHecha = datos.ventas.find((venta) => venta.id === nueva.id);
-      if (yaHecha) return { venta: structuredClone(yaHecha), nueva: false };
+      if (yaHecha) return { venta: structuredClone(yaHecha), nueva: false, bajoMinimo: [] };
 
       // Como en la base: se valida todo antes de tocar nada, y el turno aplica el movimiento entero o nada.
       return caja.repositorio.enTurnoAbierto(nueva.usuarioId, async ({ turno }, operaciones) => {
@@ -207,14 +207,16 @@ export function tiendaEnMemoria(reloj: { ahora: Date }, caja: ReturnType<typeof 
           estado: "cobrada", motivoAnulacion: null, creadaPor: nueva.usuarioId, creadaEn: new Date(reloj.ahora),
           lineas: lineas.map(({ linea }) => linea).sort((uno, otro) => uno.nombre.localeCompare(otro.nombre)),
         };
+        const bajoMinimo: { nombre: string; stock: number }[] = [];
         for (const { actual, linea } of lineas) {
+          if (actual.stock > actual.stockMinimo && actual.stock - linea.cantidad <= actual.stockMinimo) bajoMinimo.push({ nombre: actual.nombre, stock: actual.stock - linea.cantidad });
           actual.stock -= linea.cantidad;
           anotar(actual.id, { tipo: "venta", cantidad: -linea.cantidad, stockDespues: actual.stock, motivo: null, usuarioId: nueva.usuarioId });
         }
         if (total > 0) await operaciones.agregarMovimiento({ tipo: "venta", medio: nueva.medio, monto: total, motivo: null, numeroOperacion: nueva.numeroOperacion, creadoPor: nueva.usuarioId, ventaId: venta.id });
         datos.ventas.push(venta);
         datos.auditoria.push({ usuarioId: nueva.usuarioId, accion: "venta.cobrar", despues: { ventaId: venta.id, turnoId: turno.id, total, medio: nueva.medio } });
-        return { venta: structuredClone(venta), nueva: true };
+        return { venta: structuredClone(venta), nueva: true, bajoMinimo };
       });
     },
     anular: async (id, { motivo, usuarioId }) => {

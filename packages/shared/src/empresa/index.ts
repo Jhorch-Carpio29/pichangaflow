@@ -80,6 +80,8 @@ export const esquemaEmpresa = z.object({
 export const esquemaPlan = z.object({ id: z.uuid(), nombre: z.string() });
 
 export const esquemaEmpresaPublica = z.object({
+  /** Para marcarla como favorita. */
+  id: z.uuid(),
   nombre: z.string(),
   subdominio: z.string(),
   colorMarca: z.string().nullable(),

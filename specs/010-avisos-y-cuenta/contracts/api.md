@@ -20,7 +20,7 @@ Mensaje en vivo nuevo: `{ tipo: "avisos", para: "caja" | "admin" | <uuid> }`.
 | `GET /api/cuenta/perfil` | | `{ nombre, dni, celular, correo, correoPendiente }` |
 | `PUT /api/cuenta/perfil` | `{ nombre, dni?, celular? }` | perfil (422 `datos_invalidos`) |
 | `POST /api/cuenta/correo` | `{ correo }` | 202 (409 `correo_en_uso`) |
-| `POST /api/cuenta/correo/confirmar` | `{ token }` | 204 (410 `enlace_vencido`) |
+| (confirmación del correo) | | Se usa la página `/enlace?token=…` con el tipo `cambio_correo`: `POST /api/acceso/enlace` cambia el correo y cierra las sesiones (409 `correo_en_uso` si otro lo tomó antes) |
 | `PUT /api/cuenta/clave` | `{ actual, nueva }` | 204 (403 `clave_incorrecta`) |
 | `GET /api/cuenta/historial` | `?empresaId&anio&antesDe=<inicio>\|<id>` | `{ filas: [{ id, empresa: { id, nombre, subdominio, disponible }, cancha, inicio, fin, monto, estado, medio }], siguiente, faltan: [nombres] }` |
 | `GET /api/cuenta/complejos` | | `[{ id, nombre, subdominio, logoUrl, favorito }]` |

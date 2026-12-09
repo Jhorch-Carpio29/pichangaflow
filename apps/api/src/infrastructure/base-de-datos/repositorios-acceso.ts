@@ -1,5 +1,5 @@
 import type { Persona } from "@pichangaflow/shared";
-import { and, asc, count, eq, gt, isNull, or } from "drizzle-orm";
+import { and, asc, count, eq, gt, isNull, ne, or } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type {
   EnlaceGuardado,
@@ -24,6 +24,7 @@ const CAMPOS_USUARIO = {
   esAdminGlobal: usuario.esAdminGlobal,
   correoConfirmado: usuario.correoConfirmado,
   dni: usuario.dni,
+  celular: usuario.celular,
 };
 
 export class UsuariosPostgres implements RepositorioUsuarios {
@@ -55,6 +56,10 @@ export class UsuariosPostgres implements RepositorioUsuarios {
   async confirmarCorreo(id: string): Promise<void> {
     await this.db.update(usuario).set({ correoConfirmado: true }).where(eq(usuario.id, id));
   }
+
+  async cambiarCorreo(id: string, correo: string): Promise<void> {
+    await this.db.update(usuario).set({ correo, correoConfirmado: true }).where(eq(usuario.id, id));
+  }
 }
 
 export class SesionesPostgres implements RepositorioSesiones {
@@ -79,9 +84,10 @@ export class SesionesPostgres implements RepositorioSesiones {
     await this.db.delete(sesion).where(eq(sesion.hashToken, hashToken));
   }
 
-  async eliminarDeUsuario(usuarioId: string, ambito?: string): Promise<void> {
-    const filtro = ambito ? and(eq(sesion.usuarioId, usuarioId), eq(sesion.ambito, ambito)) : eq(sesion.usuarioId, usuarioId);
-    await this.db.delete(sesion).where(filtro);
+  async eliminarDeUsuario(usuarioId: string, ambito?: string, excepto?: string): Promise<void> {
+    await this.db
+      .delete(sesion)
+      .where(and(eq(sesion.usuarioId, usuarioId), ambito ? eq(sesion.ambito, ambito) : undefined, excepto ? ne(sesion.hashToken, excepto) : undefined));
   }
 }
 
@@ -127,7 +133,7 @@ export class MembresiasPostgres implements RepositorioMembresias {
 export class EnlacesPostgres implements RepositorioEnlaces {
   constructor(private readonly db: BaseDatos) {}
 
-  async crear(datos: { hashToken: string; usuarioId: string; tipo: EnlaceGuardado["tipo"]; empresaId: string | null; venceEn: Date }): Promise<void> {
+  async crear(datos: { hashToken: string; usuarioId: string; tipo: EnlaceGuardado["tipo"]; empresaId: string | null; venceEn: Date; dato?: string | null }): Promise<void> {
     await this.db.transaction(async (transaccion) => {
       await transaccion
         .delete(tokenAcceso)
@@ -144,6 +150,7 @@ export class EnlacesPostgres implements RepositorioEnlaces {
         empresaId: tokenAcceso.empresaId,
         venceEn: tokenAcceso.venceEn,
         usadoEn: tokenAcceso.usadoEn,
+        dato: tokenAcceso.dato,
       })
       .from(tokenAcceso)
       .where(eq(tokenAcceso.hashToken, hashToken))

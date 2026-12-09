@@ -1,11 +1,14 @@
 import type { CategoriaProducto, Inventario, MovimientoInventario, NuevoMovimientoInventario, Producto } from "@pichangaflow/shared";
+import { cruzaElMinimo } from "../../../domain/avisos/avisos";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import { valorDeStock } from "../../../domain/tienda/tienda";
 import type { Dependencias } from "../../dependencias";
 import type { Contexto } from "../complejo/cambios";
+import { notificar } from "../avisos/avisos";
 import { aProducto, avisarStock, NO_ENCONTRADO } from "./productos";
 
 type Deps = Pick<Dependencias, "tiendaDe" | "sala">;
+type DepsMover = Deps & Pick<Dependencias, "avisosDe">;
 
 const ALGUIEN = "Usuario eliminado";
 
@@ -25,10 +28,14 @@ export async function verInventario(categoria: CategoriaProducto | undefined, co
 }
 
 /** Entrada de mercadería o ajuste con motivo; nunca deja el stock en negativo (FR-019). */
-export async function moverInventario(id: string, movimiento: NuevoMovimientoInventario, contexto: Contexto, deps: Deps): Promise<Producto> {
+export async function moverInventario(id: string, movimiento: NuevoMovimientoInventario, contexto: Contexto, deps: DepsMover): Promise<Producto> {
   const producto = await deps.tiendaDe(contexto.empresa).moverStock(id, movimiento, contexto.usuario.id);
   if (!producto) throw new ErrorDeNegocio("recurso_no_encontrado", NO_ENCONTRADO);
   await avisarStock(contexto, deps);
+  // Entrada y ajuste suman la cantidad con su signo: el stock de antes sale del de ahora.
+  if (cruzaElMinimo(producto.stock - movimiento.cantidad, producto.stock, producto.stockMinimo)) {
+    await notificar(contexto.empresa, { rol: "admin" }, "stock.bajo", { producto: producto.nombre, stock: producto.stock }, deps);
+  }
   return aProducto(producto);
 }
 

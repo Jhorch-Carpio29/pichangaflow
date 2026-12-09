@@ -2,13 +2,14 @@ import type { NuevaReserva, Reserva, Turno } from "@pichangaflow/shared";
 import { hoyEnLima, sumarDias } from "../../../domain/complejo/turnos";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import { elegirTurnosSeguidos, validarAnticipacion, validarLimiteSeparaciones, venceEn } from "../../../domain/reservas/reglas";
+import { registrarComplejo } from "../cuenta/cuenta";
 import type { Dependencias } from "../../dependencias";
 import { consultarTurnos } from "../complejo/horario";
 import { avisarCambio, claveCandado, iniciosDeTurnos, vistaDeReserva, type ContextoReserva } from "./comun";
 
 type Deps = Pick<
   Dependencias,
-  "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe" | "politicasDe" | "candado" | "cacheDisponibilidad" | "sala"
+  "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe" | "politicasDe" | "candado" | "cacheDisponibilidad" | "sala" | "cuenta"
 >;
 
 type DepsTurnos = Pick<Deps, "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe">;
@@ -74,10 +75,11 @@ export async function separarTurnos(pedido: NuevaReserva, contexto: ContextoRese
       turnos: pedido.turnos,
       monto: elegidos.monto,
       venceEn: venceEn(ahora, politicas.separacionMin),
-      cliente: { usuarioId: usuario.id, nombre: usuario.nombre, correo: usuario.correo, celular: null },
+      cliente: { usuarioId: usuario.id, nombre: usuario.nombre, correo: usuario.correo, celular: usuario.celular ?? null },
     });
 
     await avisarCambio(empresa.id, reserva, deps);
+    await registrarComplejo(usuario.id, empresa, deps, ahora);
     return vistaDeReserva(reserva, contexto, deps);
   } catch (error) {
     for (const tomado of tomados) await deps.candado.soltar(tomado, usuario.id);

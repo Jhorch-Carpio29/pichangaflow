@@ -3,9 +3,10 @@ import { marcaDe } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias, DireccionDe } from "../../dependencias";
 import type { ReservaGuardada } from "../../puertos/reservas";
-import { avisarCambio, exigirReservaVisible, horarioEnTexto, nombresDeCanchas, vistaDeReserva, type ContextoReserva } from "./comun";
+import { notificar } from "../avisos/avisos";
+import { avisarCambio, datosDeAviso, exigirReservaVisible, horarioEnTexto, nombresDeCanchas, vistaDeReserva, type ContextoReserva } from "./comun";
 
-type Deps = Pick<Dependencias, "reservasDe" | "canchasDe" | "politicasDe" | "cacheDisponibilidad" | "sala" | "correo" | "leerJunto">;
+type Deps = Pick<Dependencias, "reservasDe" | "canchasDe" | "politicasDe" | "cacheDisponibilidad" | "sala" | "correo" | "leerJunto" | "avisosDe">;
 
 const YA_DECIDIDO = "Este pago ya fue revisado por otra persona. La lista se actualizó.";
 
@@ -44,6 +45,10 @@ async function decidirPago(id: string, decision: Decision, contexto: ContextoRes
 
   await avisarCambio(contexto.empresa.id, decidida, deps, { pagos: true });
   await escribirAlCliente(decidida, contexto, direccionDe, deps);
+  if (decidida.cliente.usuarioId) {
+    const tipo = decidida.estado === "pagada" ? "pago.confirmado" : "pago.rechazado";
+    await notificar(contexto.empresa, { usuarioId: decidida.cliente.usuarioId }, tipo, await datosDeAviso(decidida, contexto.empresa, deps), deps);
+  }
   return vistaDeReserva(decidida, contexto, deps);
 }
 

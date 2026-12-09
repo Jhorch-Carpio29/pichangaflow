@@ -1,14 +1,16 @@
-import type { Cancelacion, Politicas, Reprogramacion, Reserva } from "@pichangaflow/shared";
+import { formatearSoles, type Cancelacion, type Politicas, type Reprogramacion, type Reserva } from "@pichangaflow/shared";
+import { marcaDe, type Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
 import { correspondeDevolucion, elegirTurnosSeguidos, puedeMarcarInasistencia, rangoSeparable, validarAnticipacion, validarReprogramacion } from "../../../domain/reservas/reglas";
-import type { Dependencias } from "../../dependencias";
+import type { Dependencias, DireccionDe } from "../../dependencias";
+import { notificar } from "../avisos/avisos";
 import type { ReservaGuardada } from "../../puertos/reservas";
-import { avisarCambio, esPersonalDeCaja, exigirReservaVisible, NO_ENCONTRADA, nombresDeCanchas, soltarCandados, vistaDeReserva, type ContextoReserva } from "./comun";
+import { avisarCambio, datosDeAviso, esPersonalDeCaja, exigirReservaVisible, NO_ENCONTRADA, nombresDeCanchas, soltarCandados, vistaDeReserva, type ContextoReserva } from "./comun";
 import { turnosDeLaCancha } from "./separar";
 
 type Deps = Pick<
   Dependencias,
-  "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe" | "politicasDe" | "candado" | "cacheDisponibilidad" | "sala" | "leerJunto"
+  "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe" | "politicasDe" | "candado" | "cacheDisponibilidad" | "sala" | "leerJunto" | "avisosDe" | "correo"
 >;
 
 const HORA = 60 * 60 * 1000;
@@ -61,7 +63,7 @@ export async function misReservas(contexto: ContextoReserva, deps: Deps, ahora =
  * deja una devolución pendiente para el cajero (RF-PAG-07); fuera de plazo, o si aún no estaba pagada,
  * se cancela sin devolución.
  */
-export async function cancelarReserva(id: string, contexto: ContextoReserva, deps: Deps, ahora = new Date()): Promise<Cancelacion> {
+export async function cancelarReserva(id: string, contexto: ContextoReserva, direccionDe: DireccionDe, deps: Deps, ahora = new Date()): Promise<Cancelacion> {
   const personal = esPersonalDeCaja(contexto.rol);
   const reserva = await exigirQuePuedaCambiarla(id, contexto, deps);
   const politicas = await deps.politicasDe(contexto.empresa).obtener();
@@ -80,7 +82,40 @@ export async function cancelarReserva(id: string, contexto: ContextoReserva, dep
   await avisarCambio(contexto.empresa.id, cancelada, deps, { pagos: reserva.estado === "por_verificar" });
   // La devolución pendiente aparece al instante en "Turno de caja".
   if (acciones.devolucion !== null) await deps.sala.avisar(contexto.empresa.id, { tipo: "caja" });
+
+  // Caja se entera de que el cliente canceló; el cliente, de que lo hizo el complejo (RF-NOT-03).
+  const datos = await datosDeAviso(cancelada, contexto.empresa, deps);
+  if (!personal) await notificar(contexto.empresa, { rol: "caja" }, "reserva.cancelada_por_cliente", datos, deps);
+  else if (cancelada.cliente.usuarioId) await notificar(contexto.empresa, { usuarioId: cancelada.cliente.usuarioId }, "reserva.cancelada", datos, deps);
+  await escribirCancelacion(cancelada.cliente, contexto.empresa, datos, acciones.devolucion, direccionDe, deps);
+
   return { reserva: await vistaDeReserva(cancelada, contexto, deps), devolucion: acciones.devolucion };
+}
+
+/** Correo de cancelación (RF-NOT-04). Si no sale, la cancelación sigue: queda en el registro de errores. */
+async function escribirCancelacion(
+  cliente: ReservaGuardada["cliente"],
+  empresa: Empresa,
+  { cancha, cuando, reservaId, motivo }: Awaited<ReturnType<typeof datosDeAviso>>,
+  devolucion: number | null,
+  direccionDe: DireccionDe,
+  deps: Pick<Dependencias, "correo">,
+) {
+  if (!cliente.correo) return;
+  const direccion = direccionDe(empresa.subdominio);
+  const devuelve = devolucion ? ` Te devolveremos ${formatearSoles(devolucion)}; el complejo te avisará cuando esté hecho.` : "";
+  try {
+    await deps.correo.enviar({
+      para: cliente.correo,
+      asunto: `Tu reserva en ${empresa.nombre} fue cancelada`,
+      texto: `Hola, ${cliente.nombre}. Tu reserva de ${cancha}, ${cuando}, quedó cancelada (${motivo ?? "sin motivo"}).${devuelve}`,
+      enlace: `${direccion}/cuenta/reservas/${reservaId}`,
+      textoBoton: "Ver mi reserva",
+      marca: marcaDe(empresa, direccion),
+    });
+  } catch (error) {
+    console.error("No se pudo enviar el correo de cancelación", error);
+  }
 }
 
 /**
@@ -126,5 +161,8 @@ export async function reprogramarReserva(id: string, pedido: Reprogramacion, con
   await avisarCambio(contexto.empresa.id, reserva, deps);
   await avisarCambio(contexto.empresa.id, movida, deps);
   if (cobra) await deps.sala.avisar(contexto.empresa.id, { tipo: "caja" });
+  if (personal && movida.cliente.usuarioId) {
+    await notificar(contexto.empresa, { usuarioId: movida.cliente.usuarioId }, "reserva.reprogramada", await datosDeAviso(movida, contexto.empresa, deps), deps);
+  }
   return { ...(await vistaDeReserva(movida, contexto, deps)), acciones: accionesDe(movida, politicas, ahora, personal) };
 }

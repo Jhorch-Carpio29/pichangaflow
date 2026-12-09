@@ -12,7 +12,7 @@ async function sinErroresDeAccesibilidad(page: Page) {
 }
 
 async function conRol(page: Page, rol: Rol, correoConfirmado = true) {
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Persona Ejemplo", correo: "p@ejemplo.pe", rol, correoConfirmado } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Persona Ejemplo", correo: "p@ejemplo.pe", rol, correoConfirmado } }));
 }
 
 const PERSONAL = [
@@ -92,7 +92,7 @@ test.describe("personal", () => {
 
 test.describe("cuentas", () => {
   test.beforeEach(async ({ page }) => {
-    await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#1b5da6" } }));
+    await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#1b5da6" } }));
   });
 
   test("el ingreso lleva la marca del complejo y da la bienvenida al invitado", async ({ page, isMobile }) => {

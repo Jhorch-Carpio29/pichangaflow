@@ -11,6 +11,9 @@ import { Esqueleto } from "@/components/ui/esqueleto";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { pedirApi } from "@/lib/api";
+import { useSesion } from "@/modulos/acceso/api";
+import { useMisComplejos } from "@/modulos/cuenta/api";
+import { BotonFavorito } from "@/modulos/cuenta/pantalla-historial";
 import { SeccionDisponibilidad } from "@/modulos/reservas/disponibilidad/seccion-disponibilidad";
 import { ConMarcaDelComplejo } from "./marca-del-complejo";
 import { MapaUbicacion } from "./perfil/mapa-ubicacion";
@@ -21,10 +24,20 @@ export function useComplejoPublico() {
 
 /** Página pública del complejo: cualquiera la ve sin cuenta (RF-RES-12). */
 export function PaginaComplejo() {
-  return <ConMarcaDelComplejo>{(empresa) => <PortadaDelComplejo nombre={empresa.nombre} logoUrl={empresa.logoUrl} />}</ConMarcaDelComplejo>;
+  return <ConMarcaDelComplejo>{(empresa) => <PortadaDelComplejo id={empresa.id} nombre={empresa.nombre} logoUrl={empresa.logoUrl} />}</ConMarcaDelComplejo>;
 }
 
-function Encabezado({ nombre, logoUrl }: { nombre: string; logoUrl: string | null }) {
+/** El corazón solo aparece al cliente con sesión (RF-CLI-04). */
+function FavoritoDelComplejo({ id, nombre }: { id: string; nombre: string }) {
+  const { data: sesion } = useSesion();
+  const esCliente = sesion?.rol === "cliente";
+  const complejos = useMisComplejos(esCliente);
+  if (!esCliente || !complejos.data) return null;
+  const favorito = complejos.data.some((complejo) => complejo.id === id && complejo.favorito);
+  return <BotonFavorito complejo={{ id, nombre, favorito }} claro />;
+}
+
+function Encabezado({ id, nombre, logoUrl }: { id: string; nombre: string; logoUrl: string | null }) {
   return (
     <header className="sticky top-0 z-20 border-b border-white/10 bg-marca text-white shadow-tarjeta">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
@@ -32,7 +45,8 @@ function Encabezado({ nombre, logoUrl }: { nombre: string; logoUrl: string | nul
           <LogoEmpresa nombre={nombre} logoUrl={logoUrl} claro tamano="sm" />
           <span className="truncate font-titulo text-lg font-semibold">{nombre}</span>
         </Link>
-        <nav aria-label="Cuenta" className="flex shrink-0 gap-2">
+        <nav aria-label="Cuenta" className="flex shrink-0 items-center gap-2">
+          <FavoritoDelComplejo id={id} nombre={nombre} />
           <Link href="/ingresar" className="rounded-control px-3 py-2 text-sm font-medium text-white hover:bg-white/15">
             Ingresar
           </Link>
@@ -194,12 +208,12 @@ function Contacto({ complejo }: { complejo: ComplejoPublico }) {
   );
 }
 
-function PortadaDelComplejo({ nombre, logoUrl }: { nombre: string; logoUrl: string | null }) {
+function PortadaDelComplejo({ id, nombre, logoUrl }: { id: string; nombre: string; logoUrl: string | null }) {
   const { data: complejo, error } = useComplejoPublico();
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <Encabezado nombre={nombre} logoUrl={logoUrl} />
+      <Encabezado id={id} nombre={nombre} logoUrl={logoUrl} />
 
       {error && (
         <main className="mx-auto w-full max-w-6xl p-4 sm:p-6">

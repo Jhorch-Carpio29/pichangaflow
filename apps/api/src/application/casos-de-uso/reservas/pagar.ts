@@ -3,9 +3,10 @@ import { claveDeArchivo, validarImagen } from "../../../domain/complejo/imagenes
 import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
 import type { ArchivoGuardado } from "../../puertos/complejo";
-import { avisarCambio, exigirReservaVisible, NO_ENCONTRADA, soltarCandados, vistaDeReserva, type ContextoReserva } from "./comun";
+import { notificar } from "../avisos/avisos";
+import { avisarCambio, datosDeAviso, exigirReservaVisible, NO_ENCONTRADA, soltarCandados, vistaDeReserva, type ContextoReserva } from "./comun";
 
-type Deps = Pick<Dependencias, "reservasDe" | "canchasDe" | "politicasDe" | "archivos" | "candado" | "cacheDisponibilidad" | "sala">;
+type Deps = Pick<Dependencias, "reservasDe" | "canchasDe" | "politicasDe" | "archivos" | "candado" | "cacheDisponibilidad" | "sala" | "avisosDe">;
 
 export function obtenerReserva(id: string, contexto: ContextoReserva, deps: Deps): Promise<Reserva> {
   return exigirReservaVisible(id, contexto, deps).then((reserva) => vistaDeReserva(reserva, contexto, deps));
@@ -47,6 +48,7 @@ export async function subirCaptura(
   // El turno ya lo protege la base: el candado de Redis se suelta.
   await soltarCandados(reserva, contexto.empresa.id, deps);
   await avisarCambio(contexto.empresa.id, actualizada, deps, { pagos: true });
+  await notificar(contexto.empresa, { rol: "caja" }, "pago.por_verificar", await datosDeAviso(actualizada, contexto.empresa, deps), deps);
   return vistaDeReserva(actualizada, contexto, deps);
 }
 

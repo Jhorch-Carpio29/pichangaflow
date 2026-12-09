@@ -53,7 +53,7 @@ async function sinErroresDeAccesibilidad(page: Page) {
 async function comoVisitante(page: Page) {
   await page.route("https://tile.openstreetmap.org/**", (ruta) => ruta.fulfill({ body: PNG, contentType: "image/png" }));
   await page.route("**/api/archivos/**", (ruta) => ruta.fulfill({ body: PNG, contentType: "image/png" }));
-  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#0b5cad", logoUrl: null } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: "#0b5cad", logoUrl: null } }));
   await page.route("**/api/publico/complejo", (ruta) => ruta.fulfill({ json: PUBLICO }));
   await page.route("**/api/publico/disponibilidad?**", (ruta) =>
     ruta.fulfill({

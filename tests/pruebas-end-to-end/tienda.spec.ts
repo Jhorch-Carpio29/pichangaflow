@@ -20,8 +20,8 @@ async function sinErroresDeAccesibilidad(page: Page) {
 /** Un cajero con su turno abierto y una tienda en memoria. Devuelve lo que se envió. */
 async function enTienda(page: Page) {
   const enviados: { ruta: string; cuerpo: Record<string, unknown> }[] = [];
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Carla", correo: "caja@ejemplo.pe", rol: "cajero", correoConfirmado: true } }));
-  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Carla", correo: "caja@ejemplo.pe", rol: "cajero", correoConfirmado: true } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
   await page.routeWebSocket(/\/api\/en-vivo/, () => undefined);
   await page.route("**/api/caja/turno", (ruta) => ruta.fulfill({ json: TURNO_CAJA }));
   await page.route(/\/api\/productos(\?.*)?$/, (ruta) => {

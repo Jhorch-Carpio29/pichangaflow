@@ -93,7 +93,7 @@ export function registrarRutasReservas<Env extends object>(app: OpenAPIHono<Ento
 
   app.openapi(rutaCancelar, async (c) => {
     exigirRol(c.get("sesion"), CAMBIAN_RESERVAS);
-    return c.json(await cancelarReserva(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("deps")), 200);
+    return c.json(await cancelarReserva(c.req.valid("param").id, contextoDe(c.get("sesion")), c.get("direccionDe"), c.get("deps")), 200);
   });
 
   app.openapi(rutaReprogramar, async (c) => {

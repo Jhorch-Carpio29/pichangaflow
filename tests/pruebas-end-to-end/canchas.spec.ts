@@ -30,8 +30,8 @@ async function comoAdmin(page: Page, maximo = 3) {
   const pedidos: { metodo: string; ruta: string; cuerpo: unknown }[] = [];
   const lista = { maximo, canchas: [cancha(UNO, "Cancha 1"), cancha(DOS, "Cancha 2", { estado: "mantenimiento", plano: { x: 70, y: 60, giro: 90 }, techada: true })] };
 
-  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { nombre: "Dueña", correo: "d@ejemplo.pe", rol: "admin_empresa", correoConfirmado: true } }));
-  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
+  await page.route("**/api/acceso/sesion", (ruta) => ruta.fulfill({ json: { id: "11111111-1111-4111-8111-111111111111", nombre: "Dueña", correo: "d@ejemplo.pe", rol: "admin_empresa", correoConfirmado: true } }));
+  await page.route("**/api/empresa-actual", (ruta) => ruta.fulfill({ json: { id: "22222222-2222-4222-8222-222222222222", nombre: "Canchas Lima", subdominio: "canchas", colorMarca: null, logoUrl: null } }));
   await page.route("**/api/canchas**", async (ruta) => {
     const peticion = ruta.request();
     if (peticion.method() === "GET") return ruta.fulfill({ json: lista });

@@ -5,6 +5,7 @@ import { rangoDelEvento } from "../../apps/api/src/domain/eventos/eventos";
 import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/src/infrastructure/base-de-datos/conexion";
 import { ConexionesDeEmpresa, enEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/conexion-empresa";
 import { migrarBaseControl, migrarBaseEmpresa } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
+import { CocheraPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-cochera";
 import { CanchasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-canchas";
 import { EntradasPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-entradas";
 import { EventosPostgres } from "../../apps/api/src/infrastructure/base-de-datos/repositorio-eventos";
@@ -12,8 +13,8 @@ import { ReservasPostgres } from "../../apps/api/src/infrastructure/base-de-dato
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
 const sufijo = Date.now().toString(36);
-const baseControl = `pf_prueba_ctl_eventos_${sufijo}`;
-const baseEmpresa = `pf_prueba_eventos_${sufijo}`;
+const baseControl = `pfprueba_ctl_eventos_${sufijo}`;
+const baseEmpresa = `pfprueba_eventos_${sufijo}`;
 
 const EMPRESA = crypto.randomUUID();
 const OTRA = crypto.randomUUID();
@@ -29,6 +30,7 @@ describe("eventos y cochera con PostgreSQL real", () => {
   const eventos = () => new EventosPostgres(conexiones.base(baseEmpresa), EMPRESA);
   const reservas = () => new ReservasPostgres(conexiones.base(baseEmpresa), EMPRESA);
   const entradas = () => new EntradasPostgres(conexiones.base(baseEmpresa), EMPRESA);
+  const cochera = () => new CocheraPostgres(conexiones.base(baseEmpresa), EMPRESA);
   const enLaEmpresa = <R>(empresaId: string, trabajo: Parameters<typeof enEmpresa<R>>[2]) => enEmpresa(conexiones.base(baseEmpresa), empresaId, trabajo);
   let uno: string;
   let dos: string;
@@ -269,6 +271,40 @@ describe("eventos y cochera con PostgreSQL real", () => {
       { resultado: "usada", n: 19 },
       { resultado: "valida", n: 1 },
     ]);
+  }, 120_000);
+
+  it("con la cochera casi llena, 6 ingresos a la vez: entran justo los que caben; la salida cobra una vez en el turno", async () => {
+    const PUERTA = crypto.randomUUID();
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
+    const entrar = (placa: string, id: string = crypto.randomUUID()) => cochera().ingresar({ id, placa, tipo: "auto", reservaId: null, usuarioId: PUERTA, hoy });
+    await expect(entrar("AAA111")).rejects.toThrow("no está activa");
+    await cochera().configurar({ espacios: 3, tarifaHora: 300, horasGratis: 2, activa: true }, ADMIN);
+    const primera = await entrar("AAA111");
+
+    const intentos = await Promise.allSettled(["BBB222", "CCC333", "DDD444", "EEE555", "FFF666", "GGG777"].map((placa) => entrar(placa)));
+    expect(intentos.filter((intento) => intento.status === "fulfilled")).toHaveLength(2);
+    const fallas = intentos.filter((intento): intento is PromiseRejectedResult => intento.status === "rejected");
+    expect(new Set(fallas.map(({ reason }) => (reason as Error).message))).toEqual(new Set(["La cochera está llena."]));
+    expect(await cochera().adentro()).toHaveLength(3);
+    await expect(cochera().configurar({ espacios: 2, tarifaHora: 300, horasGratis: 2, activa: true }, ADMIN)).rejects.toThrow("no puedes dejar menos espacios");
+
+    // La misma placa no entra dos veces, y repetir el mismo ingreso no ocupa otro espacio.
+    await cochera().configurar({ espacios: 10, tarifaHora: 300, horasGratis: 2, activa: true }, ADMIN);
+    const repetida = await Promise.allSettled([entrar("HHH888"), entrar("HHH888")]);
+    expect(repetida.map((intento) => (intento.status === "fulfilled" ? "ok" : (intento.reason as Error).message)).sort()).toEqual(["Esa placa ya está adentro.", "ok"]);
+    expect(await entrar("AAA111", primera.estadia.id)).toMatchObject({ nueva: false });
+
+    // Sin turno no cobra; con turno, el cobro entra una sola vez aunque se repita la salida.
+    const cobrar = () => ({ minutos: 130, monto: 900 });
+    const salida = { usuarioId: PUERTA, ahora: new Date(), medio: "efectivo" as const, numeroOperacion: null, cobrar };
+    await expect(cochera().salir(primera.estadia.id, salida)).rejects.toMatchObject({ codigo: "sin_turno_caja" });
+    await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`insert into turno_caja (usuario_id, usuario_nombre, inicial) values (${PUERTA}, 'Puerta', 0)`));
+    const salidas = await Promise.all([cochera().salir(primera.estadia.id, salida), cochera().salir(primera.estadia.id, salida)]);
+    expect(salidas.map((resultado) => resultado?.nueva).sort()).toEqual([false, true]);
+    expect(salidas[0]?.estadia).toMatchObject({ minutos: 130, monto: 900, medio: "efectivo" });
+    const cobros = await enLaEmpresa(EMPRESA, (tx) => tx.execute(sql`select monto from movimiento_caja where tipo = 'cochera' and estadia_id = ${primera.estadia.id}`));
+    expect(cobros as unknown as { monto: number }[]).toEqual([{ monto: 900 }]);
+    expect(await cochera().adentro()).toHaveLength(3);
   }, 120_000);
 
   it("la RLS esconde los eventos, entradas y cochera de otra empresa", async () => {

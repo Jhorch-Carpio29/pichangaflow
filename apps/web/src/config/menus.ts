@@ -155,6 +155,10 @@ export const MENUS: Record<Rol, MenuRol> = {
           { nombre: "Escáner de entradas", icono: ScanLine, destino: "/panel/escaner" },
         ],
       },
+      {
+        titulo: "Caja",
+        opciones: [{ nombre: "Turno de caja", icono: Landmark, destino: "/panel/turno" }],
+      },
     ],
   },
   cliente: {

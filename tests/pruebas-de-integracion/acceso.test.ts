@@ -5,7 +5,7 @@ import { abrirConexion, cadenaParaBase, type ConexionSql } from "../../apps/api/
 import { migrarBaseControl } from "../../apps/api/src/infrastructure/base-de-datos/migrador";
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
-const baseControl = `pf_prueba_acceso_${Date.now().toString(36)}`;
+const baseControl = `pfprueba_acceso_${Date.now().toString(36)}`;
 
 describe("acceso con PostgreSQL real", () => {
   let servidor: ConexionSql;

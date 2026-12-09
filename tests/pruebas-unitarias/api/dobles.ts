@@ -1,6 +1,7 @@
 import { cocheraEnMemoria } from "./dobles-cochera";
 import { reportesEnMemoria } from "./dobles-reportes";
 import { avisosEnMemoria, clienteEnMemoria, cuentaEnMemoria } from "./dobles-avisos";
+import { asistenteFalso, conocimientoEnMemoria, usoEnMemoria } from "./dobles-chatbot";
 import { eventosEnMemoria } from "./dobles-eventos";
 import { POLITICAS_POR_DEFECTO, type EstadoEmpresa, type Horario, type PerfilComplejo, type Politicas, type TarifasCancha } from "@pichangaflow/shared";
 import type { Dependencias } from "../../../apps/api/src/application/dependencias";
@@ -423,6 +424,13 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     if (!clientesPorEmpresa.has(empresa.id)) clientesPorEmpresa.set(empresa.id, clienteEnMemoria(fuentesDe(empresa)));
     return clientesPorEmpresa.get(empresa.id) as ReturnType<typeof clienteEnMemoria>;
   };
+  const ia = asistenteFalso();
+  const uso = usoEnMemoria();
+  const conocimientosPorEmpresa = new Map<string, ReturnType<typeof conocimientoEnMemoria>>();
+  const conocimientoDe = (empresa: Empresa) => {
+    if (!conocimientosPorEmpresa.has(empresa.id)) conocimientosPorEmpresa.set(empresa.id, conocimientoEnMemoria());
+    return conocimientosPorEmpresa.get(empresa.id) as ReturnType<typeof conocimientoEnMemoria>;
+  };
   const cuenta = cuentaEnMemoria(usuarios, {
     enlacesDeCorreo: () => [...enlaces.values()].filter(({ tipo }) => tipo === "cambio_correo"),
     membresiaActiva: (usuarioId) => [...membresias.entries()].some(([llave, { activa }]) => llave.startsWith(`${usuarioId}|`) && activa),
@@ -580,6 +588,9 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     avisosDe: (empresa) => avisosDe(empresa).repositorio,
     clienteEn: (empresa) => clienteEn(empresa).repositorio,
     cuenta: cuenta.repositorio,
+    asistente: ia.asistente,
+    conocimientoDe: (empresa) => conocimientoDe(empresa).repositorio,
+    usoChatbot: uso.repositorio,
     leerJunto: (_empresa, trabajo) => trabajo(),
     candado: {
       tomar: async (clave, duenio) => {
@@ -660,7 +671,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, cajaDe, mostradorDe, tiendaDe, eventosDe, cocheraDe, reportesDe, avisosDe, clienteEn, cuenta, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, cajaDe, mostradorDe, tiendaDe, eventosDe, cocheraDe, reportesDe, avisosDe, clienteEn, cuenta, ia, uso, conocimientoDe, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

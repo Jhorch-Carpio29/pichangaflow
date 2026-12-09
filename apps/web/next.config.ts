@@ -15,7 +15,8 @@ const cabecerasDeSeguridad = [
  */
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["*.localhost"],
-  devIndicators: { position: "bottom-right" },
+  // Abajo a la derecha va el robot del chatbot.
+  devIndicators: { position: "bottom-left" },
   transpilePackages: ["@pichangaflow/shared"],
   turbopack: {
     rules: {

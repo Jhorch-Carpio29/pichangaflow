@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarX2, MessageCircle } from "lucide-react";
 import { formatearSoles, LIMITES_RESERVA, type CanchaPublica, type Disponibilidad, type Turno } from "@pichangaflow/shared";
@@ -229,9 +229,18 @@ function BarraSeparar({ elegidos, cancha }: { elegidos: Turno[]; cancha?: Cancha
   );
 }
 
+/** Una fecha "AAAA-MM-DD" desde hoy en adelante. */
+function fechaElegible(valor: unknown): valor is string {
+  return typeof valor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(valor) && valor >= hoyEnLima();
+}
+
 /** Disponibilidad del complejo sin cuenta: fecha, mapa en vivo y turnos con precio (RF-RES-12). */
 export function SeccionDisponibilidad({ canchas }: { canchas: CanchaPublica[] }) {
-  const [fecha, setFechaElegida] = useState(hoyEnLima);
+  // La sección se arma en el navegador (después de cargar el complejo): puede leer ?fecha= del enlace del chatbot.
+  const [fecha, setFechaElegida] = useState(() => {
+    const deLaUrl = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("fecha");
+    return fechaElegible(deLaUrl) ? deLaUrl : hoyEnLima();
+  });
   const [seleccion, setSeleccion] = useState<Turno[]>([]);
   const { data: dia, error, isFetching } = useDisponibilidad(fecha);
   const setFecha = (nueva: string) => {
@@ -239,11 +248,24 @@ export function SeccionDisponibilidad({ canchas }: { canchas: CanchaPublica[] })
     setSeleccion([]);
   };
 
+  // En esta misma página, el enlace "Reservar" del chatbot cambia el día con un evento.
+  useEffect(() => {
+    const alElegir = (evento: Event) => {
+      const elegida = (evento as CustomEvent<unknown>).detail;
+      if (fechaElegible(elegida)) {
+        setFechaElegida(elegida);
+        setSeleccion([]);
+      }
+    };
+    window.addEventListener("pf:elegir-fecha", alElegir);
+    return () => window.removeEventListener("pf:elegir-fecha", alElegir);
+  }, []);
+
   // Si en vivo alguien ocupa un turno elegido, deja de estar elegido.
   const elegidos = dia ? seleccion.filter((turno) => dia.turnos.some((actual) => actual.inicio === turno.inicio && actual.canchaId === turno.canchaId && esElegible(actual, dia))) : [];
 
   return (
-    <Tarjeta>
+    <Tarjeta id="disponibilidad" className="scroll-mt-20">
       <EncabezadoTarjeta titulo="Disponibilidad" descripcion="Elige un día y mira qué canchas están libres. Se actualiza en vivo." />
       <CuerpoTarjeta className="space-y-5" aria-busy={isFetching || undefined}>
         <SelectorFecha fecha={fecha} alCambiar={setFecha} />

@@ -2,7 +2,6 @@ import {
   ArrowLeftRight,
   BadgeCheck,
   BookOpen,
-  Bot,
   Boxes,
   Building2,
   CalendarCheck,
@@ -113,7 +112,7 @@ export const MENUS: Record<Rol, MenuRol> = {
           { nombre: "Políticas", icono: ScrollText, destino: "/panel/politicas" },
           { nombre: "Medios de pago", icono: Wallet, destino: "/panel/medios-de-pago" },
           { nombre: "Cochera", icono: Car, destino: "/panel/cochera" },
-          { nombre: "Chatbot", icono: Bot, destino: "/panel/chatbot" },
+          { nombre: "Base de conocimiento", icono: BookOpen, destino: "/panel/conocimiento" },
         ],
       },
       {

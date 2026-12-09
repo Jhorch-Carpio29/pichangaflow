@@ -11,6 +11,8 @@ import { ReportesPostgres } from "./base-de-datos/repositorio-reportes";
 import { AvisosPostgres } from "./base-de-datos/repositorio-avisos";
 import { ClientePostgres } from "./base-de-datos/repositorio-cliente";
 import { CuentaPostgres } from "./base-de-datos/repositorio-cuenta";
+import { ConocimientoPostgres, UsoChatbotPostgres } from "./base-de-datos/repositorio-chatbot";
+import { AsistenteWorkersAI, SinAsistente } from "./ia/asistente-workers-ai";
 import { EntradasPostgres } from "./base-de-datos/repositorio-entradas";
 import { MostradorPostgres } from "./base-de-datos/repositorio-mostrador";
 import { TiendaPostgres } from "./base-de-datos/repositorio-tienda";
@@ -70,6 +72,9 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     avisosDe: (empresa) => new AvisosPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     clienteEn: (empresa) => new ClientePostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
     cuenta: new CuentaPostgres(db),
+    asistente: configuracion.ia ? new AsistenteWorkersAI(configuracion.ia.enlace, configuracion.ia.gateway) : new SinAsistente(),
+    conocimientoDe: (empresa) => new ConocimientoPostgres(basesDeEmpresa.base(empresa.nombreBase), empresa.id),
+    usoChatbot: new UsoChatbotPostgres(db),
     leerJunto: (empresa, trabajo) => enUnaLectura(basesDeEmpresa.base(empresa.nombreBase), empresa.id, trabajo),
     candado: redis ? new CandadoRedis(redis) : new SinCandado(),
     cacheDisponibilidad: redis ? new CacheDisponibilidadRedis(redis) : new SinCacheDisponibilidad(),

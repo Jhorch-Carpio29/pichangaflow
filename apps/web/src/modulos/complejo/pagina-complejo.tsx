@@ -12,6 +12,7 @@ import { Etiqueta } from "@/components/ui/etiqueta";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { pedirApi } from "@/lib/api";
 import { useSesion } from "@/modulos/acceso/api";
+import { BotonChatbot } from "@/modulos/chatbot/boton-chatbot";
 import { useMisComplejos } from "@/modulos/cuenta/api";
 import { BotonFavorito } from "@/modulos/cuenta/pantalla-historial";
 import { SeccionDisponibilidad } from "@/modulos/reservas/disponibilidad/seccion-disponibilidad";
@@ -290,6 +291,9 @@ function PortadaDelComplejo({ id, nombre, logoUrl }: { id: string; nombre: strin
               {complejo.nombre} · Con tecnología de PichangaFlow
             </p>
           </footer>
+
+          {/* Asistente virtual (RF-IA-01): sube en el celular para no tapar la barra de "Separar". */}
+          <BotonChatbot className="max-sm:bottom-24" />
         </>
       )}
     </div>

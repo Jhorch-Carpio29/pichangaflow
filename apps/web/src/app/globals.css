@@ -212,6 +212,44 @@
   }
 }
 
+/* Robot del chatbot: flota, parpadea y su antena brilla. Quieto con "menos movimiento". */
+.robot-flota {
+  animation: robot-flotar 3.2s ease-in-out infinite;
+}
+
+.robot-ojos {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: robot-parpadear 4.5s infinite;
+}
+
+.robot-antena {
+  animation: robot-brillar 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes robot-flotar {
+  50% {
+    transform: translateY(-5px) rotate(-3deg);
+  }
+}
+
+@keyframes robot-parpadear {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes robot-brillar {
+  to {
+    opacity: 0.35;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .solo-con-movimiento {
     display: none;

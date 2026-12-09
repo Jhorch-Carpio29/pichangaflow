@@ -156,4 +156,19 @@ export const MIGRACIONES_CONTROL: readonly Migracion[] = [
       );
     `,
   },
+  {
+    version: 5,
+    nombre: "uso_del_chatbot",
+    sql: `
+      -- Mensajes del chatbot por día (RF-IA-04, RNF-IA-03): una fila por persona y otra '*' por complejo.
+      create table uso_chatbot (
+        empresa_id uuid not null references empresa (id) on delete cascade,
+        quien text not null,
+        fecha date not null,
+        mensajes integer not null default 0 check (mensajes >= 0),
+        primary key (empresa_id, quien, fecha)
+      );
+      create index uso_chatbot_fecha on uso_chatbot (fecha);
+    `,
+  },
 ];

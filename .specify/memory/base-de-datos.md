@@ -13,7 +13,7 @@ Diseño general, sin código: qué bases hay, qué guarda cada una y qué reglas
 | **Upstash Redis** | Bloqueos de horario, disponibilidad del día, sesiones revocadas, intentos fallidos | De 1 s a 30 días, siempre con vencimiento |
 | **Workers KV** | Configuración, tarifas y feriados ya calculados por empresa | Hasta que cambian (≈ 60 s en propagarse) |
 | **R2** | Capturas de pago, logos, fotos y copias diarias de las bases | Capturas: 1 año · copias: 30 días |
-| **Vectorize** | Fragmentos del conocimiento del chatbot, separados por empresa | Hasta que el admin los cambia |
+| **Vectorize** | Más adelante, si el conocimiento crece: fragmentos por empresa. Hoy las fichas (≤ 30) van completas al chatbot (011) | Hasta que el admin los cambia |
 
 Redis y KV son solo caché: si se borran, todo se reconstruye desde Neon.
 
@@ -32,6 +32,7 @@ Redis y KV son solo caché: si se borran, todo se reconstruye desde Neon.
 | Complejo del cliente | Complejos donde un cliente reservó o que marcó como favoritos: el historial solo consulta esos, nunca todas las bases (010) | Usuario, empresa, primera reserva, favorito y cuándo |
 | Versión de migración | Qué migración tiene aplicada cada base de empresa | Empresa, versión, fecha |
 | Auditoría global | Acciones del Admin Global y accesos | Usuario, acción, antes y después, IP, fecha |
+| Uso del chatbot | Mensajes al chatbot por día: una fila por persona (cuenta o huella de la conexión) y una `*` por complejo, para el límite de 30 y el tope de 300 (011) | Empresa, quién, fecha, mensajes |
 | Conocimiento global | Preguntas frecuentes de la plataforma para el chatbot | Pregunta, respuesta |
 | Feriado nacional | Feriados del Perú, comunes a todas las empresas (se cargan solos desde Nager.Date) | Fecha, nombre |
 
@@ -97,7 +98,7 @@ Al **eliminar su cuenta** (Ley 29733), el cliente sin reservas ni eventos pendie
 | Estadía en cochera | Un vehículo dentro del complejo (una abierta por placa) | Placa, tipo, ingreso, salida, quién, minutos, monto, medio, turno de caja, reserva asociada |
 | Aviso | Avisos de la campana (010), se borran a los 90 días | Persona o rol destino (`caja` o `admin`, uno de los dos), tipo, texto, enlace, fecha |
 | Lectura de aviso y marca | Quién leyó cada aviso de rol, y hasta qué fecha marcó "todo leído" cada persona | Aviso, usuario, fecha; usuario, leído hasta |
-| Conocimiento | Información del complejo para el chatbot | Título, texto (sus fragmentos van a Vectorize) |
+| Conocimiento | Fichas del complejo para el chatbot (011), máximo 30 | Título (≤ 100), texto (≤ 1 500), fechas |
 | Auditoría | Cambios de dinero, precios y permisos (confirmar o rechazar pagos, cancelar o reprogramar reservas, cobros, anulaciones, tarifas, políticas, caja, eventos, cochera) | Usuario, acción, antes y después, fecha |
 
 ## Reglas que cumplen todas las tablas

@@ -748,4 +748,26 @@ export const MIGRACIONES_EMPRESA: readonly Migracion[] = [
       grant usage on all sequences in schema public to pf_empresa;
     `,
   },
+  {
+    version: 9,
+    nombre: "conocimiento_del_chatbot",
+    sql: `
+      -- Base de conocimiento del chatbot (RF-CFG-12): fichas cortas que el admin escribe.
+      create table conocimiento (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null default empresa_de_la_conexion(),
+        titulo text not null check (char_length(titulo) between 1 and 100),
+        texto text not null check (char_length(texto) between 1 and 1500),
+        creado_en timestamptz not null default now(),
+        actualizado_en timestamptz not null default now()
+      );
+
+      alter table conocimiento enable row level security;
+      alter table conocimiento force row level security;
+      create policy aislamiento_empresa on conocimiento
+        using (empresa_id = empresa_de_la_conexion()) with check (empresa_id = empresa_de_la_conexion());
+
+      grant select, insert, update, delete on conocimiento to pf_empresa;
+    `,
+  },
 ];

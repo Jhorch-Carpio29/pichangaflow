@@ -32,13 +32,13 @@ const espacios = (evento: Evento) => (evento.complejoCompleto ? "Todo el complej
 function AjustarTotal({ evento }: { evento: Evento }) {
   const [abierto, setAbierto] = useState(false);
   const [total, setTotal] = useState("");
-  const [motivo, setMotivo] = useState("");
+  const [motivo, setMotivo] = useState(evento.totalCalculado === 0 ? "Precio acordado con el cliente" : "");
   const ajustar = useAjustarTotal(evento.id);
 
   return (
     <Dialogo
       titulo="Ajustar total"
-      descripcion={`Calculado: ${formatearSoles(evento.totalCalculado)}. Pagado: ${formatearSoles(evento.pagado)}.`}
+      descripcion={evento.totalCalculado === 0 ? "Esos espacios no tienen tarifa por día: escribe el total que acordaron con el cliente." : `Calculado: ${formatearSoles(evento.totalCalculado)}. Pagado: ${formatearSoles(evento.pagado)}.`}
       abierto={abierto}
       alCambiarAbierto={(valor) => (setAbierto(valor), ajustar.reset())}
       disparador={
@@ -108,7 +108,7 @@ export function TarjetaEvento({ evento, conChoques = false, conDetalle = true }:
       {conChoques && <Choques id={evento.id} />}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-borde pt-3">
         <p className="text-sm text-texto-suave">
-          Total <span className="font-semibold text-texto tabular-nums">{formatearSoles(evento.total)}</span> · Pagado <span className="tabular-nums">{formatearSoles(evento.pagado)}</span> · Saldo{" "}
+          Total <span className="font-semibold text-texto tabular-nums">{evento.total === 0 ? "Por definir" : formatearSoles(evento.total)}</span> · Pagado <span className="tabular-nums">{formatearSoles(evento.pagado)}</span> · Saldo{" "}
           <span className="tabular-nums">{formatearSoles(evento.saldo)}</span>
           {evento.motivoAjuste && <> · Ajuste: {evento.motivoAjuste}</>}
         </p>

@@ -8,7 +8,7 @@ import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { Selector } from "@/components/ui/selector";
-import { useDetalleEvento } from "../api";
+import { useDetalleEvento, useMisEventos } from "../api";
 import { useEntradas } from "./api";
 import { nombreConcierto } from "./panel-entradas";
 
@@ -31,22 +31,24 @@ function useQrs(entradas: Entrada[]) {
 }
 
 /** Una hoja A4 con un QR por entrada, para imprimir o guardar como PDF (FR-016). */
-export function ImprimirEntradas({ id }: { id: string }) {
-  const { data: detalle, error: errorEvento } = useDetalleEvento(id);
+export function ImprimirEntradas({ id, desdeCuenta = false }: { id: string; desdeCuenta?: boolean }) {
+  const { data: detalle, error: errorDetalle } = useDetalleEvento(desdeCuenta ? null : id);
+  const { data: misEventos, error: errorMios } = useMisEventos(desdeCuenta);
+  const errorEvento = errorDetalle ?? errorMios;
   const { data: entradas, error } = useEntradas(id);
   const [tipo, setTipo] = useState(TODOS);
   const tipos = [...new Set((entradas ?? []).map((entrada) => entrada.tipo))];
   const todas = useMemo(() => (entradas ?? []).filter((entrada) => entrada.estado === "valida"), [entradas]);
   const validas = todas.filter((entrada) => tipo === TODOS || entrada.tipo === tipo);
   const qrs = useQrs(todas);
-  const evento = detalle?.evento;
+  const evento = desdeCuenta ? misEventos?.find((mio) => mio.id === id) : detalle?.evento;
 
   return (
     <div className="space-y-5">
       <Boton comoHijo variante="fantasma" tamano="sm">
-        <Link href={`/panel/eventos/${id}`}>
+        <Link href={desdeCuenta ? "/cuenta/eventos" : `/panel/eventos/${id}`}>
           <ArrowLeft />
-          Volver al concierto
+          {desdeCuenta ? "Mis eventos" : "Volver al concierto"}
         </Link>
       </Boton>
       {(error ?? errorEvento) && <Aviso tono="error" titulo={(error ?? errorEvento)?.message ?? ""} />}

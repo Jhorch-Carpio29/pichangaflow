@@ -21,7 +21,7 @@ import { Casilla } from "@/components/ui/casilla";
 import { Segmentado } from "@/components/ui/segmentado";
 import { Selector } from "@/components/ui/selector";
 import { useClientePorDni } from "@/modulos/caja/mostrador/api";
-import { TarifasPorDia } from "./tarifas-por-dia";
+import { useChoquesPrevios } from "./api";
 
 type Valores = {
   tipo: TipoEvento;
@@ -41,6 +41,8 @@ type Valores = {
   motivoAjuste: string;
 };
 
+const formatoChoque = new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
+
 const entero = (texto: string) => (/^\d+$/.test(texto.trim()) ? Number(texto) : Number.NaN);
 
 /** Total que verá el admin: días × tarifa del complejo o la suma de las canchas elegidas (RF-EVE-04). */
@@ -49,6 +51,8 @@ export function totalEstimado(tarifas: TarifasEventos, valores: Pick<Valores, "p
   const dias = diasDelEvento(valores.primerDia, valores.ultimoDia);
   if (valores.complejo) return tarifas.complejo === null ? null : dias * tarifas.complejo;
   if (valores.canchas.length === 0) return null;
+  const elegidas = tarifas.canchas.filter(({ id }) => valores.canchas.includes(id));
+  if (elegidas.some(({ tarifaDia }) => tarifaDia === null)) return null;
   return dias * tarifas.canchas.filter(({ id }) => valores.canchas.includes(id)).reduce((suma, { tarifaDia }) => suma + (tarifaDia ?? 0), 0);
 }
 
@@ -82,7 +86,14 @@ export function FormularioEvento({ tarifas, modo, contactoInicial, enviando, err
   });
   const [errores, setErrores] = useState<Record<string, string>>({});
   const clienteMostrador = useClientePorDni(modo === "panel" && valores.clienteTipo === "mostrador" ? valores.clienteDni : "");
-  const alquilables = tarifas.canchas.filter(({ tarifaDia }) => tarifaDia !== null);
+  const conEspacios = valores.complejo || valores.canchas.length > 0;
+  const consulta = valores.primerDia && conEspacios && (!valores.ultimoDia || valores.ultimoDia >= valores.primerDia)
+    ? { primerDia: valores.primerDia, ultimoDia: valores.ultimoDia || valores.primerDia, canchas: valores.complejo ? ("complejo" as const) : valores.canchas }
+    : null;
+  const { data: choques } = useChoquesPrevios(consulta);
+  const enChoque = consulta !== null ? (choques ?? []) : [];
+  // El personal no registra sobre días ocupados; el cliente puede pedir aunque haya reservas (el complejo las reprograma), pero no sobre otro evento o un día cerrado.
+  const bloquean = modo === "panel" ? enChoque : enChoque.filter(({ tipo }) => tipo !== "reserva");
   const total = totalEstimado(tarifas, valores);
   const cambiar = (cambios: Partial<Valores>) => setValores((actuales) => ({ ...actuales, ...cambios }));
 
@@ -116,22 +127,8 @@ export function FormularioEvento({ tarifas, modo, contactoInicial, enviando, err
     alEnviar(resultado.data);
   }
 
-  const sinEspacios = alquilables.length === 0 && tarifas.complejo === null;
-
-  // Sin tarifa por día no hay qué alquilar: el admin la fija aquí mismo y el formulario aparece solo.
-  if (sinEspacios && modo === "panel") {
-    return (
-      <div className="space-y-4">
-        <Aviso tono="aviso" titulo="Primero fija la tarifa por día">
-          Los eventos se cobran por día. Escribe cuánto cobras por día en cada cancha (o por todo el complejo) y guarda: luego podrás registrar el evento aquí mismo. También
-          está en Complejo → Horarios y tarifas.
-        </Aviso>
-        <TarifasPorDia />
-      </div>
-    );
-  }
-  if (sinEspacios) {
-    return <Aviso tono="aviso" titulo="Este complejo aún no alquila por días.">Escríbele al complejo por WhatsApp para coordinar tu evento.</Aviso>;
+  if (tarifas.canchas.length === 0) {
+    return <Aviso tono="aviso" titulo="Este complejo aún no tiene canchas registradas." />;
   }
 
   return (
@@ -163,23 +160,38 @@ export function FormularioEvento({ tarifas, modo, contactoInicial, enviando, err
 
       <fieldset className="space-y-2">
         <legend className="mb-1.5 text-sm font-medium text-texto">Espacios</legend>
-        {tarifas.complejo !== null && (
-          <Casilla checked={valores.complejo} onChange={(e) => cambiar({ complejo: e.currentTarget.checked })}>
-            Todo el complejo · {formatearSoles(tarifas.complejo)} por día
-          </Casilla>
-        )}
+        <Casilla checked={valores.complejo} onChange={(e) => cambiar({ complejo: e.currentTarget.checked })}>
+          Todo el complejo · {tarifas.complejo === null ? "precio a acordar" : `${formatearSoles(tarifas.complejo)} por día`}
+        </Casilla>
         {!valores.complejo &&
-          alquilables.map((cancha) => (
+          tarifas.canchas.map((cancha) => (
             <Casilla
               key={cancha.id}
               checked={valores.canchas.includes(cancha.id)}
               onChange={(e) => cambiar({ canchas: e.currentTarget.checked ? [...valores.canchas, cancha.id] : valores.canchas.filter((id) => id !== cancha.id) })}
             >
-              {cancha.nombre} · {formatearSoles(cancha.tarifaDia ?? 0)} por día
+              {cancha.nombre} · {cancha.tarifaDia === null ? "precio a acordar" : `${formatearSoles(cancha.tarifaDia)} por día`}
             </Casilla>
           ))}
         {errores.canchas && <p className="text-sm text-error">{errores.canchas}</p>}
       </fieldset>
+
+      {enChoque.length > 0 && (
+        <Aviso tono={bloquean.length > 0 ? "error" : "aviso"} titulo={bloquean.length > 0 ? "Esos días ya están ocupados: elige otras fechas o espacios." : "Esos días tienen reservas: el complejo las revisará antes de aprobar."}>
+          <ul className="mt-1 list-disc pl-5">
+            {enChoque.slice(0, 8).map((choque, indice) => (
+              <li key={`${choque.tipo}-${choque.id}-${indice}`}>
+                {choque.canchaNombre ? `${choque.canchaNombre}: ` : ""}
+                {choque.detalle}
+                {choque.tipo !== "cierre" && ` · ${formatoChoque.format(new Date(choque.inicio))}`}
+              </li>
+            ))}
+          </ul>
+          {enChoque.length > 8 && <p>Y {enChoque.length - 8} más.</p>}
+          {modo === "panel" && bloquean.length > 0 && <p className="mt-1">Reprograma o cancela esas reservas desde la agenda; este aviso se actualiza solo.</p>}
+        </Aviso>
+      )}
+      {consulta !== null && choques && enChoque.length === 0 && <Aviso tono="exito" titulo="Esos días están libres." />}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo etiqueta="Nombre de contacto" name="contactoNombre" autoComplete="name" value={valores.contactoNombre} onChange={(e) => cambiar({ contactoNombre: e.currentTarget.value })} error={errores["contacto.nombre"]} />
@@ -213,17 +225,19 @@ export function FormularioEvento({ tarifas, modo, contactoInicial, enviando, err
             />
           )}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Campo etiqueta="Total acordado (S/)" name="total" inputMode="decimal" placeholder={total === null ? "" : (total / 100).toFixed(2)} value={valores.total} onChange={(e) => cambiar({ total: e.currentTarget.value })} ayuda="Vacío: se usa el total calculado." error={errores.total} />
-            {valores.total.trim() !== "" && <Campo etiqueta="Motivo del cambio" name="motivoAjuste" value={valores.motivoAjuste} onChange={(e) => cambiar({ motivoAjuste: e.currentTarget.value })} error={errores.motivoAjuste} />}
+            <Campo etiqueta="Total acordado (S/)" name="total" inputMode="decimal" placeholder={total === null ? "" : (total / 100).toFixed(2)} value={valores.total} onChange={(e) => cambiar({ total: e.currentTarget.value })} ayuda={total === null && conEspacios ? "Sin tarifa por día: escribe el total que acordaron." : "Vacío: se usa el total calculado."} error={errores.total} />
+            {valores.total.trim() !== "" && total !== null && <Campo etiqueta="Motivo del cambio" name="motivoAjuste" value={valores.motivoAjuste} onChange={(e) => cambiar({ motivoAjuste: e.currentTarget.value })} error={errores.motivoAjuste} />}
           </div>
         </div>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-borde pt-4">
         <p className="text-texto-suave">
-          Total {modo === "panel" && valores.total.trim() ? "calculado" : "estimado"}: <span className="text-xl font-semibold text-texto tabular-nums">{total === null ? "—" : formatearSoles(total)}</span>
+          Total {modo === "panel" && valores.total.trim() ? "calculado" : "estimado"}:{" "}
+          <span className="text-xl font-semibold text-texto tabular-nums">{total !== null ? formatearSoles(total) : conEspacios && valores.primerDia ? "Por definir" : "—"}</span>
+          {total === null && conEspacios && modo === "cliente" && <span className="block text-sm">El complejo te dirá el total al aprobar tu pedido.</span>}
         </p>
-        <Boton type="submit" cargando={enviando} disabled={sinEspacios}>
+        <Boton type="submit" cargando={enviando} disabled={bloquean.length > 0}>
           {modo === "cliente" ? "Enviar solicitud" : "Registrar evento"}
         </Boton>
       </div>

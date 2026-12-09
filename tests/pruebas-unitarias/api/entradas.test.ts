@@ -21,7 +21,7 @@ describe("códigos de entrada", () => {
 
 describe("generar entradas (FR-015)", () => {
   it("200 General y 50 VIP en un concierto de aforo 300, anular una y ver 249 válidas (prueba independiente de la US4)", async () => {
-    const { confirmar, generar, adminCtx, gariteroCtx, deps, concierto, sala } = await conConcierto();
+    const { confirmar, generar, adminCtx, gariteroCtx, deps, concierto, sala, como, ana, beto } = await conConcierto();
     await confirmar();
     sala.avisos.length = 0;
 
@@ -34,6 +34,10 @@ describe("generar entradas (FR-015)", () => {
     expect(new Set(entradas.map(({ codigo }) => codigo)).size).toBe(250);
     expect(entradas.every(({ codigo, estado }) => CODIGO.test(codigo) && estado === "valida")).toBe(true);
     expect(entradas.filter(({ tipo }) => tipo === "VIP")).toHaveLength(50);
+    // Quien organiza el concierto también las ve para imprimirlas; otro cliente o el garitero no.
+    expect(await listarEntradas(concierto.id, como(ana), deps)).toHaveLength(250);
+    await expect(listarEntradas(concierto.id, como(beto), deps)).rejects.toMatchObject({ codigo: "sin_permiso" });
+    await expect(listarEntradas(concierto.id, gariteroCtx, deps)).rejects.toMatchObject({ codigo: "sin_permiso" });
 
     const anulada = await anularEntrada((entradas[0] as { id: string }).id, { motivo: "Se perdió" }, adminCtx, deps);
     expect(anulada).toMatchObject({ estado: "anulada", motivoAnulacion: "Se perdió" });

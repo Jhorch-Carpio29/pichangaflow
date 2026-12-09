@@ -42,17 +42,19 @@ export type EspacioConTarifa = { tarifaDia: number | null };
 
 /**
  * Total = días × tarifa por día de los espacios: la del complejo completo o la suma de las canchas.
- * Un espacio sin tarifa no se alquila por día.
+ * Si un espacio aún no tiene tarifa por día, el total queda por definir (`null`) y lo fija el admin.
  */
-export function calcularTotal(datos: { primerDia: string; ultimoDia: string; complejoCompleto: boolean; tarifaComplejo: number | null; canchas: readonly EspacioConTarifa[] }): number {
+export function calcularTotal(datos: { primerDia: string; ultimoDia: string; complejoCompleto: boolean; tarifaComplejo: number | null; canchas: readonly EspacioConTarifa[] }): number | null {
   const dias = diasDelEvento(datos.primerDia, datos.ultimoDia);
-  if (datos.complejoCompleto) {
-    if (datos.tarifaComplejo === null) throw new ErrorDeNegocio("datos_invalidos", "El complejo completo no se alquila por días.");
-    return dias * datos.tarifaComplejo;
-  }
+  if (datos.complejoCompleto) return datos.tarifaComplejo === null ? null : dias * datos.tarifaComplejo;
   if (datos.canchas.length === 0) throw new ErrorDeNegocio("datos_invalidos", "Elige al menos una cancha.");
-  if (datos.canchas.some((cancha) => cancha.tarifaDia === null)) throw new ErrorDeNegocio("datos_invalidos", "Una de las canchas no se alquila por días.");
+  if (datos.canchas.some((cancha) => cancha.tarifaDia === null)) return null;
   return dias * datos.canchas.reduce((suma, cancha) => suma + (cancha.tarifaDia ?? 0), 0);
+}
+
+/** Sin total no hay adelanto que cobrar: primero se acuerda el precio. */
+export function exigirTotal(total: number): void {
+  if (total <= 0) throw new ErrorDeNegocio("accion_no_permitida", "Fija el total del evento antes de aprobarlo: usa Ajustar total.");
 }
 
 /** Un total distinto del calculado necesita motivo (RF-EVE-04). */

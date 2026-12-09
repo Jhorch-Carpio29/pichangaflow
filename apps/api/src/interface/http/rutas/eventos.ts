@@ -2,6 +2,8 @@ import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import {
   esquemaAjusteTotal,
   esquemaCancelacionEvento,
+  esquemaChoque,
+  esquemaConsultaChoques,
   esquemaCobroEvento,
   esquemaDetalleEvento,
   esquemaEstadoEvento,
@@ -28,6 +30,7 @@ import {
   registrarEvento,
   solicitarEvento,
   tarifasEventos,
+  verChoques,
 } from "../../../application/casos-de-uso/eventos/solicitudes";
 import type { EntornoApp } from "../contexto";
 import { exigirSesion } from "../middleware/peticion";
@@ -69,6 +72,14 @@ const rutaSolicitar = createRoute({
   summary: "El cliente solicita el alquiler de canchas o del complejo por días",
   request: cuerpo(esquemaSolicitudEvento),
   responses: { 201: json("Evento solicitado", esquemaEvento) },
+});
+
+const rutaChoques = createRoute({
+  method: "post",
+  path: "/api/eventos/choques",
+  summary: "Lo que ya ocupa esos días y espacios, para avisar antes de pedir o registrar",
+  request: cuerpo(esquemaConsultaChoques),
+  responses: { 200: json("Choques", z.array(esquemaChoque)) },
 });
 
 const rutaRegistrar = createRoute({
@@ -163,6 +174,8 @@ export function registrarRutasEventos<Env extends object>(app: OpenAPIHono<Entor
   });
 
   app.openapi(rutaSolicitar, async (c) => c.json(await solicitarEvento(c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 201));
+
+  app.openapi(rutaChoques, async (c) => c.json(await verChoques(c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 200));
 
   app.openapi(rutaRegistrar, async (c) => c.json(await registrarEvento(c.req.valid("json"), contextoDe(c.get("sesion")), c.get("deps")), 201));
 

@@ -30,10 +30,11 @@ describe("reglas de eventos", () => {
     expect(calcularTotal({ ...base, complejoCompleto: true, canchas: [] })).toBe(200_000);
   });
 
-  it("un espacio sin tarifa por día no se alquila", () => {
+  it("un espacio sin tarifa por día deja el total por definir", () => {
     const base = { primerDia: "2030-01-12", ultimoDia: "2030-01-12" };
-    expect(() => calcularTotal({ ...base, complejoCompleto: false, tarifaComplejo: null, canchas: [{ tarifaDia: null }] })).toThrow("no se alquila por días");
-    expect(() => calcularTotal({ ...base, complejoCompleto: true, tarifaComplejo: null, canchas: [] })).toThrow("El complejo completo no se alquila");
+    expect(calcularTotal({ ...base, complejoCompleto: false, tarifaComplejo: null, canchas: [{ tarifaDia: 40_000 }, { tarifaDia: null }] })).toBeNull();
+    expect(calcularTotal({ ...base, complejoCompleto: true, tarifaComplejo: null, canchas: [] })).toBeNull();
+    expect(() => calcularTotal({ ...base, complejoCompleto: false, tarifaComplejo: null, canchas: [] })).toThrow("Elige al menos una cancha");
   });
 
   it("cambiar el total pide motivo", () => {

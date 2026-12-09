@@ -9,7 +9,7 @@ import { HashPbkdf2 } from "../../apps/api/src/infrastructure/seguridad/hash-pbk
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
 const sufijo = Date.now().toString(36);
-const baseControl = `pf_prueba_control_${sufijo}`;
+const baseControl = `pfprueba_control_${sufijo}`;
 
 describe("empresas con PostgreSQL real", () => {
   let servidor: ConexionSql;

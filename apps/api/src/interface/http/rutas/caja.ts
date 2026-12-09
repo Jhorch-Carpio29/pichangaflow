@@ -22,6 +22,8 @@ import { contextoDe } from "./reservas";
 
 /** La caja es del cajero y del admin; el garitero y el cliente no entran (FR-023). */
 export const CAJA = ["admin_empresa", "cajero"] as const;
+/** Su propio turno: también el garitero, que solo cobra la cochera (FR-028). */
+const TURNO_PROPIO = ["admin_empresa", "cajero", "garitero"] as const;
 
 const json = <Esquema extends z.ZodType>(descripcion: string, schema: Esquema) => ({ description: descripcion, content: { "application/json": { schema } } });
 
@@ -108,16 +110,20 @@ export function registrarRutasCaja<Env extends object>(app: OpenAPIHono<EntornoA
     exigirRol(sesion, CAJA);
     return contextoDe(sesion);
   };
+  const turnoPropio = (sesion: Parameters<typeof contextoDe>[0]) => {
+    exigirRol(sesion, TURNO_PROPIO);
+    return contextoDe(sesion);
+  };
 
-  app.openapi(rutaTurnoActual, async (c) => c.json(await turnoActual(contexto(c.get("sesion")), c.get("deps")), 200));
+  app.openapi(rutaTurnoActual, async (c) => c.json(await turnoActual(turnoPropio(c.get("sesion")), c.get("deps")), 200));
 
-  app.openapi(rutaAbrir, async (c) => c.json(await abrirTurno(c.req.valid("json").inicial, contexto(c.get("sesion")), c.get("deps")), 201));
+  app.openapi(rutaAbrir, async (c) => c.json(await abrirTurno(c.req.valid("json").inicial, turnoPropio(c.get("sesion")), c.get("deps")), 201));
 
-  app.openapi(rutaNuevoMovimiento, async (c) => c.json(await registrarMovimiento(c.req.valid("json"), contexto(c.get("sesion")), c.get("deps")), 201));
+  app.openapi(rutaNuevoMovimiento, async (c) => c.json(await registrarMovimiento(c.req.valid("json"), turnoPropio(c.get("sesion")), c.get("deps")), 201));
 
-  app.openapi(rutaMovimientos, async (c) => c.json(await movimientosDelTurno(contexto(c.get("sesion")), c.get("deps")), 200));
+  app.openapi(rutaMovimientos, async (c) => c.json(await movimientosDelTurno(turnoPropio(c.get("sesion")), c.get("deps")), 200));
 
-  app.openapi(rutaCerrar, async (c) => c.json(await cerrarTurno(c.req.valid("json"), contexto(c.get("sesion")), c.get("deps")), 200));
+  app.openapi(rutaCerrar, async (c) => c.json(await cerrarTurno(c.req.valid("json"), turnoPropio(c.get("sesion")), c.get("deps")), 200));
 
   app.openapi(rutaTurnos, async (c) => {
     const { desde, hasta } = c.req.valid("query");

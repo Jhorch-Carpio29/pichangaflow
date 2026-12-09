@@ -13,8 +13,8 @@ import { TiendaPostgres } from "../../apps/api/src/infrastructure/base-de-datos/
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
 const sufijo = Date.now().toString(36);
-const baseControl = `pf_prueba_ctl_caja_${sufijo}`;
-const baseEmpresa = `pf_prueba_caja_${sufijo}`;
+const baseControl = `pfprueba_ctl_caja_${sufijo}`;
+const baseEmpresa = `pfprueba_caja_${sufijo}`;
 
 const EMPRESA = crypto.randomUUID();
 const OTRA = crypto.randomUUID();

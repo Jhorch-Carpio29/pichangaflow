@@ -64,16 +64,16 @@
 
 **Prueba independiente**: 20 espacios, S/ 3 por hora, 2 horas gratis; ingresar ABC-123, ver 19 libres; salida a las 2 h 10 min sin reserva, cobrar S/ 9.
 
-- [ ] T028 [P] [US6] Pruebas de configuración (no menos que ocupados), ingreso (llena, placa adentro, idempotente), salida (monto, horas gratis con reserva, sin turno, monto 0) y permisos del turno del garitero en `tests/pruebas-unitarias/api/cochera.test.ts`
-- [ ] T029 [US6] Crear configurar, ingresar, calcular y registrar la salida con auditoría y aviso `cochera` en `apps/api/src/application/casos-de-uso/cochera/` y sus rutas en `apps/api/src/interface/http/rutas/cochera.ts`; abrir las rutas del turno de caja al garitero
-- [ ] T030 [US6] Pruebas de integración de ingresos simultáneos con la cochera casi llena en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
-- [ ] T031 [US6] Crear "Cochera" (configuración para el admin; libres, ingreso, vehículos adentro y salida con cobro para el garitero, con `ExigeTurno`) en `apps/web/src/modulos/cochera/` y su página `panel/cochera`; sumar "Turno de caja" al menú del garitero
+- [X] T028 [P] [US6] Pruebas de configuración (no menos que ocupados), ingreso (llena, placa adentro, idempotente), salida (monto, horas gratis con reserva, sin turno, monto 0) y permisos del turno del garitero en `tests/pruebas-unitarias/api/cochera.test.ts`
+- [X] T029 [US6] Crear configurar, ingresar, calcular y registrar la salida con auditoría y aviso `cochera` en `apps/api/src/application/casos-de-uso/cochera/` y sus rutas en `apps/api/src/interface/http/rutas/cochera.ts`; abrir las rutas del turno de caja al garitero
+- [X] T030 [US6] Pruebas de integración de ingresos simultáneos con la cochera casi llena en `tests/pruebas-de-integracion/eventos-y-cochera.test.ts`
+- [X] T031 [US6] Crear "Cochera" (configuración para el admin; libres, ingreso, vehículos adentro y salida con cobro para el garitero, con `ExigeTurno`) en `apps/web/src/modulos/cochera/` y su página `panel/cochera`; sumar "Turno de caja" al menú del garitero
 
 ## Phase 9: Polish y despliegue
 
-- [ ] T032 Pruebas de cada rol contra cada ruta nueva (SC-006) en `tests/pruebas-unitarias/api/rutas-eventos-y-cochera.test.ts`; actualizar la matriz de `rutas-caja-y-tienda.test.ts` con el turno del garitero
-- [ ] T033 Pruebas end-to-end con axe (solicitud, aprobación con choques, pago y "Mis eventos", entradas, puerta en dos celulares, cochera) en `tests/pruebas-end-to-end/eventos.spec.ts` y `cochera.spec.ts`
-- [ ] T034 Revisar cada escenario de `specs/008-eventos-y-cochera/quickstart.md` y anotar su prueba automática
+- [X] T032 Pruebas de cada rol contra cada ruta nueva (SC-006) en `tests/pruebas-unitarias/api/rutas-eventos-y-cochera.test.ts`; actualizar la matriz de `rutas-caja-y-tienda.test.ts` con el turno del garitero
+- [X] T033 Pruebas end-to-end con axe (solicitud, aprobación con choques, pago y "Mis eventos", entradas, puerta en dos celulares, cochera) en `tests/pruebas-end-to-end/eventos.spec.ts` y `cochera.spec.ts`
+- [X] T034 Revisar cada escenario de `specs/008-eventos-y-cochera/quickstart.md` y anotar su prueba automática
 - [ ] T035 Publicar y probar en `pichangaflow.online`
 
 ## Dependencies

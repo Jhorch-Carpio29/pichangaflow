@@ -11,8 +11,8 @@ import { ComplejoPostgres } from "../../apps/api/src/infrastructure/base-de-dato
 
 const cadenaServidor = process.env.TEST_DATABASE_URL ?? "";
 const sufijo = Date.now().toString(36);
-const baseControl = `pf_prueba_ctl_cfg_${sufijo}`;
-const baseEmpresa = `pf_prueba_cfg_${sufijo}`;
+const baseControl = `pfprueba_ctl_cfg_${sufijo}`;
+const baseEmpresa = `pfprueba_cfg_${sufijo}`;
 
 const EMPRESA = crypto.randomUUID();
 const OTRA = crypto.randomUUID();

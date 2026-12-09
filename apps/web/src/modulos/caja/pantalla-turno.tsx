@@ -25,6 +25,7 @@ import { Segmentado } from "@/components/ui/segmentado";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { cn } from "@/lib/cn";
 import { useAbrirTurno, useCerrarTurno, useMovimientosDelTurno, useRegistrarMovimiento, useTurnoActual } from "./api";
+import { useSesion } from "@/modulos/acceso/api";
 import { DevolucionesPendientes } from "./devoluciones";
 import { fechaYHora, MontoConSigno, textoDiferencia, total } from "./montos";
 
@@ -273,6 +274,7 @@ function ResultadoCierre({ turno, alSeguir }: { turno: TurnoCaja; alSeguir: () =
 /** Turno de caja: abrir, ver lo esperado por medio, anotar movimientos y cerrar. */
 export function PantallaTurno() {
   const { data: turno, error, isPending } = useTurnoActual();
+  const { data: sesion } = useSesion();
   const [cerrado, setCerrado] = useState<TurnoCaja | null>(null);
 
   if (cerrado) return <ResultadoCierre turno={cerrado} alSeguir={() => setCerrado(null)} />;
@@ -312,7 +314,8 @@ export function PantallaTurno() {
           </div>
         </CuerpoTarjeta>
       </Tarjeta>
-      <DevolucionesPendientes efectivo={turno.esperado.efectivo} />
+      {/* El garitero solo cobra la cochera: las devoluciones son de caja. */}
+      {sesion && sesion.rol !== "garitero" && <DevolucionesPendientes efectivo={turno.esperado.efectivo} />}
       <UltimosMovimientos />
     </div>
   );

@@ -23,7 +23,10 @@ describe("menús por rol", () => {
     expect(nombresDe("cajero")).not.toContain("Productos");
     expect(nombresDe("admin-empresa")).toContain("Productos");
     expect(nombresDe("admin-empresa")).toContain("Cierres de caja");
-    expect(nombresDe("garitero")).not.toContain("Turno de caja");
+    // El garitero abre su propio turno solo para cobrar la cochera (008 FR-028), sin tienda ni productos.
+    expect(nombresDe("garitero")).toContain("Turno de caja");
+    expect(nombresDe("garitero")).not.toContain("Tienda");
+    expect(nombresDe("garitero")).not.toContain("Productos");
   });
 });
 

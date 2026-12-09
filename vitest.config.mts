@@ -25,6 +25,8 @@ export default defineConfig({
           name: "integracion",
           environment: "node",
           include: ["tests/pruebas-de-integracion/**/*.test.ts"],
+          // Borra las bases temporales que una corrida cortada haya dejado.
+          globalSetup: ["tests/pruebas-de-integracion/limpiar-bases.ts"],
           // Con una base remota (Neon) cada consulta tarda más que en local.
           testTimeout: 30_000,
           hookTimeout: 60_000,

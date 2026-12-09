@@ -125,13 +125,17 @@ describe("rutas de caja (cada rol)", () => {
     expect((await pedir(`/api/caja/turnos/${turnos[0]?.id}`, cookie)).status).toBe(200);
   });
 
-  it("el garitero, el cliente y el visitante no entran a la caja (FR-023)", async () => {
+  it("el cliente y el visitante no entran a la caja; el garitero solo a su propio turno, para la cochera (FR-023, 008 FR-028)", async () => {
     const { garitero, cliente, ingresar, pedir } = await crearEntorno();
-    for (const cookie of [await ingresar(garitero.correo), await ingresar(cliente.correo)]) {
-      for (const [ruta, metodo] of [["/api/caja/turno", "GET"], ["/api/caja/turno", "POST"], ["/api/caja/turnos", "GET"], ["/api/caja/turno/cerrar", "POST"]] as const) {
-        expect([ruta, (await pedir(ruta, cookie, metodo, { inicial: 0, contado: { efectivo: 0, yape: 0, plin: 0 } })).status]).toEqual([ruta, 403]);
-      }
+    const cuerpo = { inicial: 0, contado: { efectivo: 0, yape: 0, plin: 0 } };
+    const cookieCliente = await ingresar(cliente.correo);
+    for (const [ruta, metodo] of [["/api/caja/turno", "GET"], ["/api/caja/turno", "POST"], ["/api/caja/turnos", "GET"], ["/api/caja/turno/cerrar", "POST"]] as const) {
+      expect([ruta, (await pedir(ruta, cookieCliente, metodo, cuerpo)).status]).toEqual([ruta, 403]);
     }
+    const cookieGaritero = await ingresar(garitero.correo);
+    expect((await pedir("/api/caja/turno", cookieGaritero, "POST", cuerpo)).status).toBe(201);
+    expect((await pedir("/api/caja/turno", cookieGaritero, "GET")).status).toBe(200);
+    expect((await pedir("/api/caja/turnos", cookieGaritero, "GET")).status).toBe(403);
     expect((await pedir("/api/caja/turno", "")).status).toBe(401);
   });
 });

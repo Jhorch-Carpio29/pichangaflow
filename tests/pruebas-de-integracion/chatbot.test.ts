@@ -31,8 +31,9 @@ describe("chatbot con PostgreSQL real", () => {
     await migrarBaseControl(control);
     for (const [id, nombre, ruc] of [[EMPRESA, "bot", "20999999981"], [OTRA, "otro", "20999999982"]] as const) {
       await control`
+        -- OTRA solo existe en la base de control (para el uso y la RLS); su nombre de base no se crea.
         insert into empresa (id, nombre, ruc, subdominio, estado, plan_id, nombre_base)
-        select ${id}, ${nombre}, ${ruc}, ${`${nombre}-${sufijo}`}, 'activa', id, ${baseEmpresa} from plan limit 1
+        select ${id}, ${nombre}, ${ruc}, ${`${nombre}-${sufijo}`}, 'activa', id, ${id === EMPRESA ? baseEmpresa : `${baseEmpresa}_otra`} from plan limit 1
       `;
     }
     await migrarBaseEmpresa(empresa, control, EMPRESA);

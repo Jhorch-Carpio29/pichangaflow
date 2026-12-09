@@ -33,6 +33,13 @@
 - [x] T015 [US4] Web: pantalla `modulos/chatbot/pantalla-conocimiento.tsx` y `panel/conocimiento/page.tsx`
 - [x] T016 [P] [US4] Matriz de roles `tests/pruebas-unitarias/api/rutas-chatbot.test.ts`
 
+## Phase 5b: User Story 5 - Asistente según el rol (P2)
+
+- [ ] T021 [US5] Dominio: guía del menú y resumen del día por rol en `apps/api/src/domain/chatbot/chatbot.ts`
+- [ ] T022 [US5] `preguntar.ts` lee el rol de la sesión y agrega su resumen (reutiliza el resumen del dashboard sin exigir admin)
+- [ ] T023 [US5] Web: robot en todos los paneles; saludo y ejemplos según el rol
+- [ ] T024 [P] [US5] Pruebas: unitarias por rol (sin ingresos para cajero y garitero, sin datos de clientes) y e2e del robot en el panel del cajero
+
 ## Phase 6: Polish
 
 - [x] T017 E2E `tests/pruebas-end-to-end/chatbot.spec.ts` con axe (robot, chat por partes, límite, conocimiento, sin robot en el personal)

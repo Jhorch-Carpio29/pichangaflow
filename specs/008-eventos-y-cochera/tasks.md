@@ -74,7 +74,7 @@
 - [X] T032 Pruebas de cada rol contra cada ruta nueva (SC-006) en `tests/pruebas-unitarias/api/rutas-eventos-y-cochera.test.ts`; actualizar la matriz de `rutas-caja-y-tienda.test.ts` con el turno del garitero
 - [X] T033 Pruebas end-to-end con axe (solicitud, aprobación con choques, pago y "Mis eventos", entradas, puerta en dos celulares, cochera) en `tests/pruebas-end-to-end/eventos.spec.ts` y `cochera.spec.ts`
 - [X] T034 Revisar cada escenario de `specs/008-eventos-y-cochera/quickstart.md` y anotar su prueba automática
-- [ ] T035 Publicar y probar en `pichangaflow.online`
+- [X] T035 Publicar y probar en `pichangaflow.online`
 
 ## Dependencies
 

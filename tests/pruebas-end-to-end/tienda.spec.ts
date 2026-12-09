@@ -71,6 +71,8 @@ test.describe("Tienda", () => {
     await expect(lector).toBeFocused();
     await lector.fill("7751234000011");
     await lector.press("Enter");
+    // Cada lectura se registra antes de la siguiente, como con un lector real.
+    await expect(page.getByLabel("Cantidad de Agua 625 ml")).toHaveValue("1");
     await lector.fill("7751234000011");
     await lector.press("Enter");
     await expect(page.getByLabel("Cantidad de Agua 625 ml")).toHaveValue("2");

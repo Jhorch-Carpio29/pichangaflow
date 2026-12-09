@@ -65,6 +65,33 @@ describe("chatbot del complejo", () => {
     for (const dato of [base.ana.correo, base.ana.nombre, base.cajero.correo]) expect(sistema).not.toContain(dato);
   });
 
+  it("responde según el rol: el cajero recibe su menú y los pagos por verificar, el visitante no", async () => {
+    const base = await crearEntorno();
+    await base.pedir(preguntar("¿cuántos pagos hay?"), base.cookies.cajero);
+    const cajero = base.ia.estado.recibidos.at(-1)?.[0]?.contenido ?? "";
+    expect(cajero).toContain("Hablas con un cajero");
+    expect(cajero).toContain("Pagos por verificar: ");
+    expect(cajero).not.toContain("Ingresos de hoy");
+
+    await base.pedir(preguntar("¿cuánto se vendió hoy?"), base.cookies.admin);
+    expect(base.ia.estado.recibidos.at(-1)?.[0]?.contenido).toContain("Ingresos de hoy");
+
+    await base.pedir(preguntar("hola"), base.cookies.visitante);
+    expect(base.ia.estado.recibidos.at(-1)?.[0]?.contenido).not.toContain("<datos_del_panel>");
+  });
+
+  it.each([
+    ["visitante", "publico", "¿Cuánto cuesta una hora de cancha?"],
+    ["cliente", "cliente", "¿Dónde veo mis reservas?"],
+    ["cajero", "cajero", "¿Cuántos pagos hay por verificar?"],
+    ["garitero", "garitero", "¿Cómo registro un auto en la cochera?"],
+    ["admin", "admin_empresa", "¿Dónde cambio las tarifas?"],
+  ] as const)("el saludo de %s trae su rol y sus ejemplos", async (quien, rol, ejemplo) => {
+    const { pedir, cookies } = await crearEntorno();
+    const respuesta = await pedir({ metodo: "GET", ruta: "/api/chatbot/inicio", permitidos: [] }, cookies[quien]);
+    expect(await respuesta.json()).toMatchObject({ rol, ejemplos: expect.arrayContaining([ejemplo]) });
+  });
+
   it("solo usa datos de su complejo", async () => {
     const base = await crearEntorno();
     const otra = await base.empresaActiva("otra-cancha");

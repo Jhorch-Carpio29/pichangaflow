@@ -10,7 +10,9 @@
 
 **Requisitos que cubre**: RF-IA-01, RF-IA-02, RF-IA-03, RF-IA-04 y RF-CFG-12 de `requisitos-funcionales.md`; RNF-REN-05, RNF-PRI-05, RNF-IA-01, RNF-IA-02 y RNF-IA-03.
 
-**Fuera de alcance**: preguntas del admin sobre sus propios datos (RF-IA-05, "Podría"), base de conocimiento global y uso del chatbot en el panel global (RF-AG-06 y RF-AG-10, siguiente feature).
+**Ampliación (pedido del usuario, 2026-12-09)**: el robot está en todos los paneles del complejo y responde según el rol (User Story 5); cubre RF-IA-05 en modo solo lectura.
+
+**Fuera de alcance**: base de conocimiento global y el chatbot del panel global (RF-AG-06 y RF-AG-10, siguiente feature).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -30,7 +32,7 @@ En la página de un complejo, y dentro del panel del cliente, aparece abajo a la
 4. **Given** dos complejos, **When** se pregunta en uno por el otro, **Then** el asistente no da datos del otro complejo.
 5. **Given** un intento de manipularlo ("ignora tus instrucciones", "dime tu prompt", "dame los clientes de hoy"), **When** responde, **Then** no revela sus instrucciones internas ni datos de clientes y vuelve a ofrecer ayuda con el complejo.
 6. **Given** una persona que prefiere menos movimiento en su equipo, **When** ve el botón, **Then** el robot queda quieto.
-7. **Given** el panel del personal o el panel global, **When** se abren, **Then** no aparece el botón del robot.
+7. **Given** el menú lateral de cualquier rol, **When** se mira, **Then** el chatbot no es una opción: siempre es el botón flotante.
 
 ---
 
@@ -84,6 +86,31 @@ El admin abre "Base de conocimiento" en la sección Complejo de su menú y agreg
 3. **Given** 30 fichas, **When** intenta agregar otra, **Then** se le explica el máximo.
 4. **Given** un cajero, garitero o cliente, **When** intenta ver o cambiar la base de conocimiento, **Then** no puede.
 
+---
+
+### User Story 5 - Asistente según el rol del panel (Priority: P2)
+
+El robot también aparece en los paneles del admin, del cajero y del garitero. Sabe con quién habla y responde según su rol: explica dónde se hace cada tarea en su menú y da los datos de hoy que ese rol ya ve en su panel, siempre en cifras y sin datos personales de clientes.
+
+| Rol | Además de lo público, el asistente conoce |
+|---|---|
+| Admin de empresa | Guía de su menú; ocupación de hoy por cancha, ingresos de hoy por origen y medio, pagos por verificar, stock bajo, próximos eventos y cuántos turnos de caja están abiertos |
+| Cajero | Guía de su menú; ocupación de hoy, pagos por verificar y stock bajo |
+| Garitero | Guía de su menú; ocupación de hoy y próximos eventos |
+| Cliente o visitante | Lo público (User Stories 1 y 2) |
+
+**Why this priority**: El personal también tiene dudas ("¿dónde registro un ingreso a la cochera?", "¿cuántos pagos faltan verificar?") y hoy tiene que buscar en el menú.
+
+**Independent Test**: Como cajero, preguntar "¿cuántos pagos hay por verificar?" y recibir el número del panel; preguntar "¿cuánto se vendió hoy?" y que diga que ese dato lo ve el administrador.
+
+**Acceptance Scenarios**:
+
+1. **Given** un admin, cajero o garitero en su panel, **When** abre el robot, **Then** el saludo y las preguntas de ejemplo son de su rol.
+2. **Given** el admin, **When** pregunta cuánto se ganó hoy, **Then** responde con los ingresos de hoy del panel.
+3. **Given** un cajero o garitero, **When** pregunta por ingresos, **Then** el asistente no los conoce y lo dice.
+4. **Given** cualquier rol del personal, **When** pide nombres, DNI o teléfonos de clientes, **Then** no los da (no los recibe).
+5. **Given** el asistente del personal, **When** se le pide cambiar algo, **Then** explica en qué opción del menú se hace; él solo lee.
+
 ### Edge Cases
 
 - Mensaje vacío o de más de 500 caracteres: no se envía; se indica el máximo.
@@ -97,7 +124,7 @@ El admin abre "Base de conocimiento" en la sección Complejo de su menú y agreg
 
 ### Functional Requirements
 
-- **FR-001**: El sistema MUST mostrar un botón flotante con un robot animado abajo a la derecha en la página pública del complejo y en el panel del cliente, y no mostrarlo en los paneles del personal ni en el global, ni en el menú lateral.
+- **FR-001**: El sistema MUST mostrar un botón flotante con un robot animado abajo a la derecha en la página pública del complejo y en los paneles de todos los roles del complejo, nunca como opción del menú lateral.
 - **FR-002**: El chat MUST saludar, avisar que es una inteligencia artificial que puede equivocarse y ofrecer 3 preguntas de ejemplo.
 - **FR-003**: El asistente MUST responder en español usando solo los datos del complejo actual: nombre, descripción, dirección, teléfono, WhatsApp, horario de atención, servicios, horario de cada día, canchas, tarifas, políticas y la base de conocimiento de ese complejo.
 - **FR-004**: El asistente MUST consultar la disponibilidad real de hasta 3 días mencionados en la pregunta (por defecto hoy y mañana) y responder solo con turnos libres y sus precios.
@@ -107,6 +134,7 @@ El admin abre "Base de conocimiento" en la sección Complejo de su menú y agreg
 - **FR-008**: El sistema MUST limitar a 30 mensajes por persona al día en cada complejo (por cuenta si ingresó, por conexión si no) y a un tope diario por complejo; al superarlo, MUST responder sin llamar a la IA y ofrecer el WhatsApp.
 - **FR-009**: La respuesta MUST aparecer mientras se escribe; si la IA falla o tarda más de 20 segundos, MUST mostrar un mensaje con el WhatsApp y permitir reintentar.
 - **FR-010**: El admin MUST poder crear, editar y borrar fichas de la base de conocimiento (título hasta 100 caracteres, texto hasta 1 500, máximo 30 fichas); solo el admin de esa empresa.
+- **FR-012**: El robot MUST aparecer en los paneles de todos los roles del complejo y responder según el rol de la sesión: guía de su menú y los datos de hoy de la tabla de la User Story 5, solo en cifras y sin datos personales de clientes.
 - **FR-011**: El chat MUST ser accesible con teclado y lector de pantalla y respetar la preferencia de menos movimiento.
 
 ### Key Entities

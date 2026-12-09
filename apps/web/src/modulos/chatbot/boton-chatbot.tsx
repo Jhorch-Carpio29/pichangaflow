@@ -1,6 +1,6 @@
 "use client";
 
-import { LIMITES_CHATBOT, type MensajeChat } from "@pichangaflow/shared";
+import { LIMITES_CHATBOT, type MensajeChat, type RolChat } from "@pichangaflow/shared";
 import { CalendarCheck, MessageCircle, RotateCcw, Send, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Boton } from "@/components/ui/boton";
@@ -68,6 +68,14 @@ function TextoAsistente({ texto }: { texto: string }) {
   }
   partes.push(texto.slice(desde));
   return <p className="whitespace-pre-line">{partes}</p>;
+}
+
+/** Qué ofrece el asistente según el rol del panel. */
+function saludoDe(rol: RolChat | undefined): string {
+  if (rol === "admin_empresa" || rol === "cajero" || rol === "garitero") {
+    return "te ayudo a usar tu panel y con los datos de hoy. Solo leo, no cambio nada.";
+  }
+  return "te ayudo con horarios, precios, disponibilidad y políticas. Confirma lo importante con el complejo.";
 }
 
 function Burbuja({ rol, children }: { rol: MensajeChat["rol"]; children: ReactNode }) {
@@ -182,8 +190,7 @@ export function BotonChatbot({ className }: { className?: string }) {
           <ol className="space-y-3">
             <Burbuja rol="asistente">
               <p>
-                ¡Hola! Soy el asistente virtual{datos ? ` de ${datos.nombre}` : ""}. Soy una inteligencia artificial: te ayudo con horarios, precios,
-                disponibilidad y políticas. Confirma lo importante con el complejo.
+                ¡Hola! Soy el asistente virtual{datos ? ` de ${datos.nombre}` : ""}. Soy una inteligencia artificial: {saludoDe(datos?.rol)}
               </p>
             </Burbuja>
 

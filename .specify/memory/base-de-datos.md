@@ -94,7 +94,7 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 | Estadía en cochera | Un vehículo dentro del complejo (una abierta por placa) | Placa, tipo, ingreso, salida, quién, minutos, monto, medio, turno de caja, reserva asociada |
 | Notificación | Avisos de la campana | Usuario o rol destino, tipo, texto, leída |
 | Conocimiento | Información del complejo para el chatbot | Título, texto (sus fragmentos van a Vectorize) |
-| Auditoría | Cambios de dinero, precios y permisos | Usuario, acción, entidad, antes y después, IP, fecha |
+| Auditoría | Cambios de dinero, precios y permisos (confirmar o rechazar pagos, cancelar o reprogramar reservas, cobros, anulaciones, tarifas, políticas, caja, eventos, cochera) | Usuario, acción, antes y después, fecha |
 
 ## Reglas que cumplen todas las tablas
 
@@ -108,6 +108,7 @@ Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El pers
 8. **Datos personales mínimos.** El DNI se guarda una vez por persona y se muestra enmascarado a quien no lo necesita (RNF-PRI-02).
 9. **Stock nunca negativo.** La venta descuenta el stock en una sola operación que falla si no alcanza (RF-POS-05).
 10. **Entrada de un solo uso.** Pasar una entrada a "usada" es una sola operación: si dos equipos la escanean a la vez, solo uno la acepta (RF-GAR-02).
+11. **Reportes por fecha.** Los reportes (009) solo leen y suman en la base con índices por fecha (migración 7: movimientos de caja, pagos confirmados, ventas, auditoría y reservas por inicio). Un ingreso es un movimiento de caja (sin los ajustes manuales del turno) o un pago en línea confirmado; las devoluciones restan el día que se hacen.
 
 ## Lecturas, escrituras y réplica
 

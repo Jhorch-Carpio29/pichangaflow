@@ -353,6 +353,7 @@ export class ReservasPostgres implements RepositorioReservas {
         .set({ estado: estado === "pagada" ? "confirmado" : "rechazado", verificadoPor: usuarioId, verificadoEn: sql`now()` as unknown as Date })
         .where(and(eq(pago.reservaId, id), eq(pago.estado, "por_verificar")));
       await this.historial(tx, id, "por_verificar", estado, usuarioId, motivo);
+      await tx.insert(auditoria).values({ usuarioId, accion: estado === "pagada" ? "pago.confirmar" : "pago.rechazar", despues: { reservaId: id, motivo } });
       return (await this.leer(tx, eq(reserva.id, id)))[0] ?? null;
     });
   }
@@ -370,6 +371,7 @@ export class ReservasPostgres implements RepositorioReservas {
 
       if (monto) await tx.insert(devolucion).values({ reservaId: id, monto, estado: "pendiente", motivo });
       await this.historial(tx, id, antes.estado, "cancelada", usuarioId, motivo);
+      await tx.insert(auditoria).values({ usuarioId, accion: "reserva.cancelar", antes: { estado: antes.estado }, despues: { reservaId: id, motivo, devolucion: monto } });
       return (await this.leer(tx, eq(reserva.id, id)))[0] ?? null;
     });
   }
@@ -397,6 +399,11 @@ export class ReservasPostgres implements RepositorioReservas {
         if (!cambiada) return null;
 
         await this.historial(tx, id, "pagada", "pagada", datos.usuarioId, "Reprogramada");
+        await tx.insert(auditoria).values({
+          usuarioId: datos.usuarioId,
+          accion: "reserva.reprogramar",
+          despues: { reservaId: id, canchaId: datos.canchaId, inicio: datos.inicio.toISOString(), fin: datos.fin.toISOString(), diferencia: datos.diferencia },
+        });
         if (turnoId && cobro) {
           await tx.insert(movimientoCaja).values({
             turnoId,

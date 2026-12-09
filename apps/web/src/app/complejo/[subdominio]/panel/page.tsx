@@ -1,5 +1,8 @@
-import { Proximamente } from "@/components/panel/proximamente";
+import type { Metadata } from "next";
+import { PantallaDashboard } from "@/modulos/reportes/pantalla-dashboard";
+
+export const metadata: Metadata = { title: "Dashboard" };
 
 export default function PaginaDashboard() {
-  return <Proximamente descripcion="El dashboard con ingresos y ocupación llega junto con las reservas." />;
+  return <PantallaDashboard />;
 }

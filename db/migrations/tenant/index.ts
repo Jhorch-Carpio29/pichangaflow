@@ -674,4 +674,18 @@ export const MIGRACIONES_EMPRESA: readonly Migracion[] = [
       alter table evento_cancha add constraint evento_cancha_tarifa_dia_check check (tarifa_dia is null or tarifa_dia > 0);
     `,
   },
+  {
+    version: 7,
+    nombre: "indices_de_reportes",
+    sql: `
+      -- Los reportes leen por fecha: sin estos índices, un año de datos recorre tablas enteras.
+      create index if not exists movimiento_caja_fecha on movimiento_caja (creado_en);
+      create index if not exists pago_confirmado_fecha on pago (verificado_en) where estado = 'confirmado';
+      create index if not exists venta_fecha on venta (creada_en);
+      create index if not exists auditoria_fecha on auditoria (creado_en desc, id desc);
+      create index if not exists auditoria_usuario_fecha on auditoria (usuario_id, creado_en desc, id desc);
+      create index if not exists reserva_cliente_mostrador on reserva (cliente_mostrador_id);
+      create index if not exists reserva_inicio on reserva (lower(rango));
+    `,
+  },
 ];

@@ -71,19 +71,28 @@ export async function copiarTarifas(origen: string, destinos: readonly string[],
  * feriados, cierres y bloqueos) y deja el cálculo a la función pura del dominio.
  */
 export async function consultarTurnos(fecha: string, canchaId: string | undefined, empresa: Empresa, deps: Deps): Promise<DiaTurnos> {
-  const manana = sumarDias(fecha, 1);
+  const [dia] = await consultarDias(fecha, fecha, canchaId, empresa, deps);
+  return dia as DiaTurnos;
+}
+
+/**
+ * Los turnos de varios días seguidos con una sola lectura. Sin `conReservas` todos los
+ * turnos con precio salen libres: sirve para saber las horas abiertas (reportes, 009).
+ */
+export async function consultarDias(desdeFecha: string, hastaFecha: string, canchaId: string | undefined, empresa: Empresa, deps: Deps, conReservas = true): Promise<DiaTurnos[]> {
+  const manana = sumarDias(hastaFecha, 1);
   // Hasta el final del día siguiente, por los horarios que cruzan la medianoche.
-  const desde = new Date(`${fecha}T00:00:00${DESFASE_LIMA}`);
-  const hasta = new Date(`${sumarDias(fecha, 2)}T00:00:00${DESFASE_LIMA}`);
+  const desde = new Date(`${desdeFecha}T00:00:00${DESFASE_LIMA}`);
+  const hasta = new Date(`${sumarDias(hastaFecha, 2)}T00:00:00${DESFASE_LIMA}`);
   const [horario, canchas, tarifas, feriados, especiales, bloqueos, reservas] = await Promise.all([
     deps.horarioDe(empresa).obtenerHorario(),
     deps.canchasDe(empresa).listar(),
     deps.horarioDe(empresa).todasLasTarifas(),
-    deps.feriados.entre(fecha, manana),
-    deps.calendarioDe(empresa).diasEspecialesEntre(fecha, manana),
+    deps.feriados.entre(desdeFecha, manana),
+    deps.calendarioDe(empresa).diasEspecialesEntre(desdeFecha, manana),
     deps.calendarioDe(empresa).bloqueosEntre(desde, hasta),
     // Las reservas se leen siempre de la base principal (principio V).
-    deps.reservasDe(empresa).activasEntre(desde, hasta),
+    conReservas ? deps.reservasDe(empresa).activasEntre(desde, hasta) : Promise.resolve([]),
   ]);
 
   const elegidas = canchaId ? canchas.filter((cancha) => cancha.id === canchaId) : canchas;
@@ -102,13 +111,10 @@ export async function consultarTurnos(fecha: string, canchaId: string | undefine
     }
   }
 
-  return calcularTurnos({
-    fecha,
-    horario,
-    canchas: elegidas.map(({ id, estado }) => ({ id, estado, precioFeriado: tarifas.get(id)?.precioFeriado ?? null, tarifas: tarifas.get(id)?.tarifas ?? [] })),
-    feriados: abiertos,
-    cierres,
-    bloqueos,
-    reservas,
-  });
+  const paraTurnos = elegidas.map(({ id, estado }) => ({ id, estado, precioFeriado: tarifas.get(id)?.precioFeriado ?? null, tarifas: tarifas.get(id)?.tarifas ?? [] }));
+  const dias: DiaTurnos[] = [];
+  for (let fecha = desdeFecha; fecha <= hastaFecha; fecha = sumarDias(fecha, 1)) {
+    dias.push(calcularTurnos({ fecha, horario, canchas: paraTurnos, feriados: abiertos, cierres, bloqueos, reservas }));
+  }
+  return dias;
 }

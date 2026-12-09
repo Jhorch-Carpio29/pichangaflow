@@ -10,3 +10,4 @@ export * from "./subdominio";
 export * from "./tienda";
 export * from "./cochera";
 export * from "./eventos";
+export * from "./reportes";

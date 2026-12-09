@@ -12,6 +12,7 @@ import type {
 import type { Empresa } from "../domain/empresa/empresa";
 import type { RepositorioCaja, RepositorioMostrador } from "./puertos/caja";
 import type { RepositorioCochera } from "./puertos/cochera";
+import type { RepositorioReportes } from "./puertos/reportes";
 import type {
   AlmacenArchivos,
   CachePublica,
@@ -57,6 +58,7 @@ export type Dependencias = {
   eventosDe(empresa: Empresa): RepositorioEventos;
   entradasDe(empresa: Empresa): RepositorioEntradas;
   cocheraDe(empresa: Empresa): RepositorioCochera;
+  reportesDe(empresa: Empresa): RepositorioReportes;
   /** Junta varias lecturas de la base de la empresa en una sola transacción (más rápido). Solo para leer. */
   leerJunto<Resultado>(empresa: Empresa, trabajo: () => Promise<Resultado>): Promise<Resultado>;
   candado: CandadoHorarios;

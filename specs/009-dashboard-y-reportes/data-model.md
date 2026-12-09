@@ -31,4 +31,4 @@ No hay tablas nuevas. Todo se lee de la base de cada empresa (`pf_<subdominio>`)
 
 ## Acciones de auditoría nuevas
 
-`pago.confirmar`, `pago.rechazar`, `reserva.cancelar`, `reserva.reprogramar`, `tarifa.editar`, `politica.editar`, `bloqueo.crear`, `bloqueo.eliminar`, `caja.cerrar`.
+`pago.confirmar`, `pago.rechazar`, `reserva.cancelar`, `reserva.reprogramar`. Tarifas, políticas, bloqueos y `caja.cerrar` ya se auditaban desde la 005 y la 007.

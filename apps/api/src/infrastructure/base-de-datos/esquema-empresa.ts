@@ -130,6 +130,7 @@ export const auditoria = pgTable("auditoria", {
   accion: text("accion").notNull(),
   antes: jsonb("antes"),
   despues: jsonb("despues"),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const reserva = pgTable("reserva", {

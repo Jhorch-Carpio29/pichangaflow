@@ -13,11 +13,18 @@ type NavegacionMenuProps = {
 
 export function NavegacionMenu({ menu, rutaActual, contraido = false, alElegir }: NavegacionMenuProps) {
   return (
-    <nav aria-label={`Menú de ${menu.nombreRol}`} className="barra-fina flex-1 space-y-6 overflow-y-auto px-3 py-4">
+    <nav aria-label={`Menú de ${menu.nombreRol}`} className="barra-fina flex-1 space-y-5 overflow-y-auto px-3.5 py-4">
       {menu.grupos.map((grupo) => (
         <div key={grupo.titulo}>
-          <p className={cn("mb-1.5 px-3 text-xs font-medium text-lateral-suave", contraido && "sr-only")}>{grupo.titulo}</p>
-          <ul className="space-y-0.5">
+          {contraido ? (
+            <p className="sr-only">{grupo.titulo}</p>
+          ) : (
+            <p className="mb-1.5 flex items-center gap-2.5 px-3 text-[0.6875rem] font-semibold tracking-wider text-texto-suave uppercase">
+              {grupo.titulo}
+              <span className="h-px flex-1 bg-borde" aria-hidden="true" />
+            </p>
+          )}
+          <ul className="space-y-1">
             {grupo.opciones.map((opcion) => {
               const activa = opcion.destino === rutaActual;
               const Icono = opcion.icono;
@@ -30,12 +37,12 @@ export function NavegacionMenu({ menu, rutaActual, contraido = false, alElegir }
                     title={contraido ? opcion.nombre : undefined}
                     onClick={(evento) => alElegir?.(opcion, evento)}
                     className={cn(
-                      "relative flex h-10 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors",
+                      "group flex h-10 items-center gap-3 rounded-control px-3 text-sm font-medium transition-all",
                       contraido && "justify-center px-0",
-                      activa ? "bg-white text-marca-fuerte shadow-tarjeta" : "text-lateral-texto hover:bg-lateral-hover hover:text-white",
+                      activa ? "degradado-marca text-white shadow-marca" : "text-texto hover:bg-fondo hover:text-marca-fuerte",
                     )}
                   >
-                    <Icono className={cn("size-4.5 shrink-0", activa && "text-marca")} aria-hidden="true" />
+                    <Icono className={cn("size-[1.15rem] shrink-0", !activa && "text-texto-suave transition-colors group-hover:text-marca")} aria-hidden="true" />
                     <span className={cn("truncate", contraido && "sr-only")}>{opcion.nombre}</span>
                   </Link>
                 </li>

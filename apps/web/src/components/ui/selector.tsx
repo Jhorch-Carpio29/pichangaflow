@@ -28,7 +28,7 @@ export function Selector({ etiqueta, opciones, valor, alCambiar, etiquetaOculta 
       <Select.Root value={valor} onValueChange={alCambiar}>
         <Select.Trigger
           aria-labelledby={idEtiqueta}
-          className="inline-flex h-10 w-full items-center justify-between gap-2 rounded-control border border-borde-fuerte bg-superficie px-3 text-sm whitespace-nowrap text-texto transition-colors hover:bg-superficie-suave [&>span:first-child]:truncate"
+          className="inline-flex h-10 w-full items-center justify-between gap-2 rounded-control border border-borde-fuerte bg-superficie px-3.5 text-sm whitespace-nowrap text-texto transition-[border-color,box-shadow] hover:border-texto-suave/60 focus-visible:border-marca focus-visible:ring-4 focus-visible:ring-marca/15 focus-visible:outline-none data-[state=open]:border-marca data-[state=open]:ring-4 data-[state=open]:ring-marca/15 [&>span:first-child]:truncate"
         >
           <Select.Value />
           <Select.Icon>
@@ -39,14 +39,14 @@ export function Selector({ etiqueta, opciones, valor, alCambiar, etiquetaOculta 
           <Select.Content
             position="popper"
             sideOffset={6}
-            className="z-50 max-h-72 w-(--radix-select-trigger-width) overflow-hidden rounded-control border border-borde bg-superficie shadow-elevada"
+            className="z-50 max-h-72 w-(--radix-select-trigger-width) overflow-hidden rounded-control border border-borde bg-superficie shadow-flotante"
           >
             <Select.Viewport className="p-1">
               {opciones.map((opcion) => (
                 <Select.Item
                   key={opcion.valor}
                   value={opcion.valor}
-                  className="flex h-9 cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-sm text-texto outline-none select-none data-highlighted:bg-marca-suave data-highlighted:text-marca-fuerte"
+                  className="flex h-9 cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 text-sm text-texto outline-none select-none data-highlighted:bg-marca-suave data-highlighted:text-marca-fuerte data-[state=checked]:font-semibold data-[state=checked]:text-marca-fuerte"
                 >
                   <Select.ItemText>{opcion.nombre}</Select.ItemText>
                   <Select.ItemIndicator>

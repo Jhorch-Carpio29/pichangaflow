@@ -24,8 +24,8 @@ export function AreaTexto({ etiqueta, ayuda, error, className, id, ...props }: A
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={detalle ? idDetalle : undefined}
         className={cn(
-          "min-h-24 w-full rounded-control border border-borde-fuerte bg-superficie px-3 py-2 text-sm text-texto transition-colors placeholder:text-texto-suave",
-          error && "border-error",
+          "min-h-24 w-full rounded-control border border-borde-fuerte bg-superficie px-3.5 py-2.5 text-sm text-texto transition-[border-color,box-shadow] placeholder:text-texto-suave/80 hover:border-texto-suave/60 focus:border-marca focus:ring-4 focus:ring-marca/15 focus-visible:outline-none",
+          error && "border-error focus:border-error focus:ring-error/15",
           className,
         )}
         {...props}

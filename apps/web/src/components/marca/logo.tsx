@@ -23,7 +23,7 @@ export function Logo({ soloSimbolo = false, claro = false, className }: LogoProp
         <span className="sr-only">PichangaFlow</span>
       ) : (
         <span className={cn("font-titulo text-lg font-semibold tracking-tight", claro ? "text-white" : "text-texto")}>
-          Pichanga<span className={claro ? "text-lateral-acento" : "text-marca-fuerte"}>Flow</span>
+          Pichanga<span className={claro ? "text-white/70" : "text-marca-fuerte"}>Flow</span>
         </span>
       )}
     </span>

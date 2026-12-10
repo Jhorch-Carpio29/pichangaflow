@@ -7,6 +7,7 @@ import { esquemaDocumentoComprobante } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { CampoDni, CampoRuc } from "@/modulos/externos/campos-documento";
 import { Segmentado } from "@/components/ui/segmentado";
 import { useEmitirComprobante } from "../mostrador/api";
 
@@ -51,8 +52,8 @@ export function EmitirComprobante({ cobro, dni = "", nombre = "", textoSeguir, a
       />
       {tipo !== "ninguno" && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Campo key={tipo} etiqueta={tipo === "dni" ? "DNI" : "RUC"} name="numero" inputMode="numeric" maxLength={tipo === "dni" ? 8 : 11} defaultValue={tipo === "dni" ? dni : ""} />
-          <Campo etiqueta={tipo === "dni" ? "Nombre" : "Razón social"} name="nombre" defaultValue={tipo === "dni" ? nombre : ""} />
+          {tipo === "dni" ? <CampoDni key="dni" name="numero" defaultValue={dni} rellenar="nombre" /> : <CampoRuc key="ruc" name="numero" rellenar="nombre" />}
+          <Campo key={tipo} etiqueta={tipo === "dni" ? "Nombre" : "Razón social"} name="nombre" defaultValue={tipo === "dni" ? nombre : ""} />
         </div>
       )}
       {(error ?? emitir.error?.message) && <Aviso tono="error" titulo={error ?? emitir.error?.message ?? ""} />}

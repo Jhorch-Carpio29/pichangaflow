@@ -5,6 +5,7 @@ import { esquemaInvitarPersonal } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { CampoDni } from "@/modulos/externos/campos-documento";
 import { Selector } from "@/components/ui/selector";
 import { useInvitarPersonal } from "./api";
 
@@ -39,7 +40,7 @@ export function FormularioPersonal({ alTerminar }: { alTerminar: () => void }) {
       {invitar.error && <Aviso tono="error" titulo={invitar.error.message} />}
       <Campo etiqueta="Nombre completo" name="nombre" error={errores.nombre} required />
       <Campo etiqueta="Correo" name="correo" type="email" error={errores.correo} required />
-      <Campo etiqueta="DNI (opcional)" name="dni" inputMode="numeric" maxLength={8} error={errores.dni} />
+      <CampoDni etiqueta="DNI (opcional)" name="dni" rellenar="nombre" error={errores.dni} />
       <Selector etiqueta="Rol" valor={rol} alCambiar={setRol} opciones={ROLES} />
       <div className="flex justify-end">
         <Boton type="submit" cargando={invitar.isPending}>

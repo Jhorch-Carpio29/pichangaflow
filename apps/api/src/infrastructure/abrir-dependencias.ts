@@ -32,6 +32,9 @@ import { CorreoConsola } from "./correo/correo-consola";
 import { CorreoResend } from "./correo/correo-resend";
 import { SalaDurable, SalaEnMemoria } from "./en-vivo/sala-empresa";
 import { FeriadosNagerDate } from "./feriados/nager-date";
+import { CacheExternaEnMemoria, CacheExternaKV, LimiteConsultasEnMemoria, LimiteConsultasRedis } from "./externos/cache-externa";
+import { DocumentosEnCadena, proveedoresConClave } from "./externos/documentos-en-cadena";
+import { ClimaOpenMeteo } from "./externos/open-meteo";
 import { HashPbkdf2 } from "./seguridad/hash-pbkdf2";
 import { TokensSeguros } from "./seguridad/tokens";
 import { TurnstileCloudflare, VerificacionDesactivada } from "./seguridad/turnstile";
@@ -87,6 +90,10 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     fuenteFeriados: new FeriadosNagerDate(),
     archivos: cubeta ? new AlmacenR2(cubeta) : new AlmacenEnMemoria(),
     cachePublica: espacioKV ? new CacheKV(espacioKV) : new CacheEnMemoria(),
+    documentos: new DocumentosEnCadena(proveedoresConClave(configuracion.documentos)),
+    clima: new ClimaOpenMeteo(),
+    cacheExterna: espacioKV ? new CacheExternaKV(espacioKV) : new CacheExternaEnMemoria(),
+    limiteConsultas: redis ? new LimiteConsultasRedis(redis) : new LimiteConsultasEnMemoria(),
     cerrar: async () => {
       await Promise.all([sql.end({ timeout: 5 }), basesDeEmpresa.cerrar()]);
     },

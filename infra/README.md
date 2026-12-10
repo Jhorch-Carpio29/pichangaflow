@@ -167,6 +167,23 @@ El binding `AI` ya está en `wrangler.jsonc` (solo en producción) y no tiene se
 - Para revisar el gasto: **Cloudflare › AI › Workers AI** muestra las neuronas usadas por día (la cuota gratis es de 10 000).
 - En local no hay binding `AI` (siempre usaría la IA remota): el chat responde que el asistente no está disponible.
 
+## 15 · APIs de DNI y RUC (feature 013)
+
+Son opcionales: sin claves, el DNI y el RUC se escriben a mano y todo funciona. Con ellas, el nombre y la razón social se llenan solos. El back las prueba en este orden y salta las que no tengan clave.
+
+1. Crea una cuenta gratis en **Decolecta** (decolecta.com), **apiperu.dev** y **Factiliza** (factiliza.com), y copia el token de cada una. Revisa la cuota gratis de cada plan.
+2. Guárdalas como secretos del Worker (no van en el repositorio):
+
+```bash
+npx wrangler secret put DECOLECTA_TOKEN --env production -c apps/api/wrangler.jsonc
+npx wrangler secret put APIPERU_TOKEN --env production -c apps/api/wrangler.jsonc
+npx wrangler secret put FACTILIZA_TOKEN --env production -c apps/api/wrangler.jsonc
+```
+
+3. En local, ponlas en `apps/api/.dev.vars` (ese archivo no se sube).
+
+Las respuestas se guardan en el KV `pichangaflow-config` (DNI 1 día, RUC 30 días) y cada persona tiene un límite diario en Redis (cliente 5, personal 100). El clima usa Open-Meteo, que no pide clave.
+
 ## Publicar
 
 Con los pasos 1 a 8 y 11 listos, unir un pull request a `main` publica todo: GitHub Actions corre las pruebas, aplica las migraciones, publica el back y el front, y hace una prueba de humo.

@@ -5,6 +5,7 @@ import { esquemaCrearEmpresa, esquemaEditarEmpresa, type CrearEmpresa, type Empr
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
+import { CampoRuc } from "@/modulos/externos/campos-documento";
 import { Selector } from "@/components/ui/selector";
 import type { z } from "zod";
 import { useEditarEmpresa, usePlanes } from "./api";
@@ -31,7 +32,7 @@ function CamposEmpresa({ valores, conSubdominio, planId, alCambiarPlan, errores 
   return (
     <div className="space-y-4">
       <Campo etiqueta="Nombre del complejo" name="nombre" defaultValue={valores?.nombre} error={errores.nombre} required />
-      <Campo etiqueta="RUC" name="ruc" inputMode="numeric" maxLength={11} defaultValue={valores?.ruc} error={errores.ruc} ayuda="11 dígitos." required />
+      <CampoRuc name="ruc" defaultValue={valores?.ruc} rellenar="nombre" error={errores.ruc} ayuda="11 dígitos. Si el nombre está vacío, se llena con la razón social." required />
       {conSubdominio && (
         <Campo
           etiqueta="Subdominio"

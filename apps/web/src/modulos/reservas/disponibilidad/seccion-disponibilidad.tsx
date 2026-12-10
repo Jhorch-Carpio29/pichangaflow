@@ -12,6 +12,7 @@ import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarje
 import { cn } from "@/lib/cn";
 import { Plano } from "@/modulos/complejo/canchas/plano";
 import { hoyEnLima, sumarDias } from "@/modulos/complejo/calendario/fechas";
+import { ClimaDelTurno } from "@/modulos/externos/clima-del-turno";
 import { useDisponibilidad } from "./api";
 import { ESTILO_TURNO, estadoVisible, LEYENDA, type EstadoVisible } from "./estados";
 
@@ -218,10 +219,13 @@ function BarraSeparar({ elegidos, cancha }: { elegidos: Turno[]; cancha?: Cancha
 
   return (
     <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-between gap-3 rounded-tarjeta border border-borde bg-superficie p-3 shadow-lg" role="status">
-      <p className="text-sm text-texto">
-        <span className="font-semibold">{cancha?.nombre}</span> · {horaDe(primero)} – {ultimo.fin.slice(11, 16)} ·{" "}
-        <span className="font-semibold tabular-nums">{formatearSoles(total)}</span>
-      </p>
+      <div className="space-y-0.5">
+        <p className="text-sm text-texto">
+          <span className="font-semibold">{cancha?.nombre}</span> · {horaDe(primero)} – {ultimo.fin.slice(11, 16)} ·{" "}
+          <span className="font-semibold tabular-nums">{formatearSoles(total)}</span>
+        </p>
+        {cancha && !cancha.techada && <ClimaDelTurno fecha={primero.inicio.slice(0, 10)} hora={horaDe(primero)} />}
+      </div>
       <Boton comoHijo>
         <Link href={destino}>Separar</Link>
       </Boton>

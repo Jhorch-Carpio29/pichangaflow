@@ -1,3 +1,4 @@
+import { EmpresasConMemoria } from "./cache/empresas-con-memoria";
 import { drizzle } from "drizzle-orm/postgres-js";
 import type { Dependencias } from "../application/dependencias";
 import { AlmacenEnMemoria, AlmacenR2 } from "./archivos/almacen-r2";
@@ -57,7 +58,7 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     tokens: new TokensSeguros(),
     correo: resend ? new CorreoResend(resend.clave, resend.remitente) : new CorreoConsola(),
     humano: secretoTurnstile ? new TurnstileCloudflare(secretoTurnstile) : new VerificacionDesactivada(),
-    empresas: new EmpresasPostgres(db),
+    empresas: new EmpresasConMemoria(new EmpresasPostgres(db)),
     planes: new PlanesPostgres(db),
     aprovisionador: new AprovisionadorPostgres(configuracion.cadenaDirecta),
     auditoria: new AuditoriaPostgres(db),

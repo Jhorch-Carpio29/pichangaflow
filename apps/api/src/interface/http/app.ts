@@ -3,9 +3,10 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { secureHeaders } from "hono/secure-headers";
 import { ErrorDeNegocio, type CodigoError } from "../../domain/errores";
 import type { EntornoApp, OpcionesApp } from "./contexto";
+import { cacheDelBorde } from "./cache-borde";
 import { prepararPeticion } from "./middleware/peticion";
 import { registrarRutasAcceso } from "./rutas/acceso";
-import { registrarRutaArchivos } from "./rutas/archivos";
+import { registrarRutaArchivos, SEGUNDOS_ARCHIVO } from "./rutas/archivos";
 import { registrarRutasCalendario } from "./rutas/calendario";
 import { registrarRutasCanchas } from "./rutas/canchas";
 import { registrarRutasComplejo } from "./rutas/complejo";
@@ -24,7 +25,7 @@ import { registrarRutasPersonal } from "./rutas/personal";
 import { registrarRutasPlataforma } from "./rutas/plataforma";
 import { registrarRutasExternos } from "./rutas/externos";
 import { registrarRutasPoliticas } from "./rutas/politicas";
-import { registrarRutaPublico } from "./rutas/publico";
+import { registrarRutaPublico, SEGUNDOS_VISTA_PUBLICA } from "./rutas/publico";
 import { registrarRutasCaja } from "./rutas/caja";
 import { registrarRutasMostrador } from "./rutas/mostrador";
 import { registrarRutasPagos } from "./rutas/pagos";
@@ -82,13 +83,18 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
     },
   });
 
-  app.use(secureHeaders());
+  // HSTS de un año con subdominios: el navegador ya no intenta entrar por http.
+  app.use(secureHeaders({ strictTransportSecurity: "max-age=31536000; includeSubDomains" }));
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
   for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/planes/*", "/api/plataforma/*", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/clientes-mostrador", "/api/comprobantes", "/api/comprobantes/*", "/api/productos", "/api/productos/*", "/api/inventario", "/api/ventas", "/api/ventas/*", "/api/devoluciones", "/api/devoluciones/*", "/api/eventos", "/api/eventos/*", "/api/mis-eventos", "/api/entradas/*", "/api/puerta", "/api/puerta/*", "/api/cochera", "/api/cochera/*", "/api/reportes/*", "/api/auditoria", "/api/avisos", "/api/avisos/*", "/api/cuenta/*", "/api/chatbot", "/api/chatbot/*", "/api/conocimiento", "/api/conocimiento/*", "/api/archivos/*", "/api/consultas/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
+
+  // Caché del borde: imágenes (nunca cambian de nombre) y la vista pública de cada complejo.
+  app.use("/api/archivos/*", cacheDelBorde((c) => `archivos/${new URL(c.req.url).pathname.slice("/api/archivos/".length)}`, SEGUNDOS_ARCHIVO));
+  app.use("/api/publico/complejo", cacheDelBorde((c) => (c.get("subdominio") ? `publico/${c.get("subdominio")}` : null), SEGUNDOS_VISTA_PUBLICA));
 
   registrarRutasAcceso(app);
   registrarRutasEmpresas(app);

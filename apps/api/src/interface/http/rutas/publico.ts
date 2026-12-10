@@ -5,8 +5,9 @@ import { obtenerVistaPublica } from "../../../application/casos-de-uso/complejo/
 import { consultarDisponibilidad } from "../../../application/casos-de-uso/reservas/disponibilidad";
 import type { EntornoApp } from "../contexto";
 
-/** Un minuto en el navegador: lo mismo que tarda KV en propagar un cambio del admin. */
-const CACHE_PUBLICA = "public, max-age=60";
+/** Medio minuto en el navegador y en el borde: un cambio del admin se ve en 30 s como máximo. */
+export const SEGUNDOS_VISTA_PUBLICA = 30;
+const CACHE_PUBLICA = `public, max-age=${SEGUNDOS_VISTA_PUBLICA}`;
 
 const rutaComplejoPublico = createRoute({
   method: "get",

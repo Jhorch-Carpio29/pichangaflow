@@ -5,7 +5,8 @@ import type { EntornoApp } from "../contexto";
 const PREFIJO = "/api/archivos/";
 
 /** Cada archivo tiene un nombre nuevo al subirse, así que se puede guardar en caché un año. */
-const CACHE_LARGA = "public, max-age=31536000, immutable";
+export const SEGUNDOS_ARCHIVO = 31_536_000;
+const CACHE_LARGA = `public, max-age=${SEGUNDOS_ARCHIVO}, immutable`;
 
 /** Sirve logos, fotos y QR. Solo responde claves con la forma que crea el sistema. */
 export function registrarRutaArchivos<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {

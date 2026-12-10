@@ -46,8 +46,8 @@ Son 3 orígenes en total. Fuera de la demo, el balanceador se apaga y las rutas 
 | Caché | Dónde | Qué guarda | Dura |
 |---|---|---|---|
 | 1 | Navegador | JS, CSS, fotos y logo | Días (el nombre del archivo cambia en cada despliegue) |
-| 2 | CDN de Cloudflare | Páginas públicas y estáticos | Horas; se purga al desplegar |
-| 3 | Memoria del Worker y Cache API | Empresa del subdominio, respuestas repetidas | Segundos |
+| 2 | CDN de Cloudflare | Estáticos del front en Workers Assets, con Tiered Cache. Las páginas no se guardan: llevan la sesión | Un año; el nombre cambia en cada despliegue |
+| 3 | Memoria del Worker y Cache API | Memoria: empresa de cada subdominio (también si no existe). Cache API: logos, fotos y QR, y la vista pública del complejo; cada respuesta dice `x-cache: HIT` o `MISS` | Memoria 15 s · fotos un año · vista pública 30 s |
 | 4 | Workers KV | Configuración, tarifas, horarios y feriados | Hasta que el admin los cambie (≈ 60 s en propagarse) |
 | 5 | Upstash Redis | Disponibilidad del día por cancha | 1–2 s; se borra al reservar |
 

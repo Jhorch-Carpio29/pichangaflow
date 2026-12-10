@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const urlDelBack = process.env.API_URL ?? "http://127.0.0.1:8787";
 
 const cabecerasDeSeguridad = [
+  // HSTS de un año con subdominios: el navegador ya no intenta entrar por http (en local lo ignora).
+  { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },

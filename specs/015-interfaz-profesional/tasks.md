@@ -26,6 +26,6 @@
 ## Parte 3: Pantallas por rol
 
 - [x] T012 Pantallas del cajero (agenda con filtros y color por cancha, pagos, turno, movimientos y eventos)
-- [ ] T013 Pantallas del garitero
+- [x] T013 Pantallas del garitero (cochera con anillo y color por vehículo, escáner con aforo por tipo)
 - [ ] T014 Pantallas del Admin de empresa
 - [ ] T015 Pantallas del Admin global y del cliente

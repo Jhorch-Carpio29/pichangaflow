@@ -3,6 +3,7 @@
 import { useDeferredValue, useState } from "react";
 import { ChevronLeft, ChevronRight, Download, Search, Users } from "lucide-react";
 import { esquemaPaginaClientes, formatearSoles, ORDENES_CLIENTES, TAMANO_PAGINA, type ClienteFrecuente, type OrdenClientes } from "@pichangaflow/shared";
+import { Avatar } from "@/components/ui/avatar";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -115,8 +116,13 @@ export function PantallaClientes() {
                 {data.filas.map((cliente) => (
                   <Fila key={cliente.clave}>
                     <Celda>
-                      <span className="font-medium">{cliente.nombre}</span>
-                      {cliente.dni && <span className="block text-xs text-texto-suave">DNI {cliente.dni}</span>}
+                      <div className="flex items-center gap-3">
+                        <Avatar nombre={cliente.nombre} />
+                        <div className="min-w-0">
+                          <span className="font-medium">{cliente.nombre}</span>
+                          {cliente.dni && <span className="block text-xs text-texto-suave">DNI {cliente.dni}</span>}
+                        </div>
+                      </div>
                     </Celda>
                     <Celda className="text-texto-suave">
                       {cliente.celular ?? "—"}

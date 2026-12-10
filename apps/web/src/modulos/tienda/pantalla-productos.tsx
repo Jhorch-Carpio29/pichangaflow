@@ -14,7 +14,8 @@ import { Selector } from "@/components/ui/selector";
 import { Celda, Fila, FilaTitulos, Tabla, Titulo } from "@/components/ui/tabla";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { useCambiarEstadoProducto, useProductos } from "./api";
-import { FormularioProducto, FotoProducto, OPCIONES_CATEGORIA } from "./formulario-producto";
+import { PASTILLA } from "@/components/graficos/paleta";
+import { COLOR_CATEGORIA, FormularioProducto, FotoProducto, OPCIONES_CATEGORIA } from "./formulario-producto";
 
 const TODAS = "todas";
 export const FILTRO_CATEGORIA = [{ valor: TODAS, nombre: "Todas las categorías" }, ...OPCIONES_CATEGORIA];
@@ -127,7 +128,9 @@ export function PantallaProductos() {
                     </div>
                   </div>
                 </Celda>
-                <Celda>{CATEGORIAS_PRODUCTO[producto.categoria]}</Celda>
+                <Celda>
+                  <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${PASTILLA[COLOR_CATEGORIA[producto.categoria]]}`}>{CATEGORIAS_PRODUCTO[producto.categoria]}</span>
+                </Celda>
                 <Celda className="text-right tabular-nums">{formatearSoles(producto.precio)}</Celda>
                 <Celda className="text-right">
                   <div className="flex items-center justify-end gap-2">

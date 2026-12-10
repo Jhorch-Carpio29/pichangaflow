@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Landmark } from "lucide-react";
 import { formatearHora, formatearSoles, MEDIOS_CAJA, TIPOS_MOVIMIENTO, type MedioCaja, type TurnoCaja } from "@pichangaflow/shared";
+import { PASTILLA, type Color } from "@/components/graficos/paleta";
+import { Avatar } from "@/components/ui/avatar";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -18,6 +20,28 @@ import { useDetalleTurno, useTurnos } from "./api";
 import { fechaYHora, MontoConSigno, textoDiferencia, total } from "./montos";
 import { VentasDelTurno } from "./ventas-del-turno";
 
+
+/** Cuántos turnos cuadran y cuántos dejaron diferencia, en el rango elegido. */
+function ResumenCierres({ turnos }: { turnos: TurnoCaja[] }) {
+  const cerrados = turnos.filter((turno) => turno.diferencia);
+  const conDiferencia = cerrados.filter((turno) => turno.diferencia && total(turno.diferencia) !== 0).length;
+  const cifras: { titulo: string; valor: number; color: Color }[] = [
+    { titulo: "Turnos", valor: turnos.length, color: "azul" },
+    { titulo: "Cuadran", valor: cerrados.length - conDiferencia, color: "verde" },
+    { titulo: "Con diferencia", valor: conDiferencia, color: "coral" },
+    { titulo: "Abiertos", valor: turnos.length - cerrados.length, color: "ambar" },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-3 px-5 py-4 sm:grid-cols-4 sm:px-6">
+      {cifras.map(({ titulo, valor, color }) => (
+        <div key={titulo} className="flex items-center gap-3 rounded-xl border border-borde/70 p-3">
+          <span className={cn("grid size-9 place-items-center rounded-lg font-titulo text-sm font-bold tabular-nums", PASTILLA[color])}>{valor}</span>
+          <span className="text-sm text-texto-suave">{titulo}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 const MEDIOS = Object.keys(MEDIOS_CAJA) as MedioCaja[];
 
 function EstadoTurno({ turno }: { turno: TurnoCaja }) {
@@ -118,6 +142,7 @@ export function PantallaCierres() {
         </CuerpoTarjeta>
       )}
       {data?.length === 0 && <EstadoVacio icono={Landmark} titulo="No hay turnos en estas fechas" descripcion="Cuando el personal abra y cierre su caja, sus turnos aparecerán aquí." />}
+      {data && data.length > 0 && <ResumenCierres turnos={data} />}
       {data && data.length > 0 && (
         <Tabla etiqueta="Turnos de caja">
           <thead>
@@ -137,7 +162,12 @@ export function PantallaCierres() {
           <tbody>
             {data.map((turno) => (
               <Fila key={turno.id} className={cn(turno.largo && "bg-error-suave/40")}>
-                <Celda className="font-medium">{turno.usuarioNombre}</Celda>
+                <Celda className="font-medium">
+                  <div className="flex items-center gap-3">
+                    <Avatar nombre={turno.usuarioNombre} />
+                    {turno.usuarioNombre}
+                  </div>
+                </Celda>
                 <Celda className="tabular-nums">{fechaYHora(turno.abiertoEn)}</Celda>
                 <Celda className="tabular-nums">{turno.cerradoEn ? fechaYHora(turno.cerradoEn) : "—"}</Celda>
                 <Celda className="text-right tabular-nums">{formatearSoles(total(turno.esperado))}</Celda>

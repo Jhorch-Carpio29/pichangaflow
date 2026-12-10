@@ -3,6 +3,9 @@
 import { useState, type ComponentProps } from "react";
 import { IdCard, Send, UserPlus, Users } from "lucide-react";
 import type { Persona, RolPersonal } from "@pichangaflow/shared";
+import { PASTILLA, type Color } from "@/components/graficos/paleta";
+import { Avatar } from "@/components/ui/avatar";
+import { cn } from "@/lib/cn";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { CerrarDialogo, Dialogo } from "@/components/ui/dialogo";
@@ -15,6 +18,8 @@ import { useAccionPersonal, usePersonal } from "./api";
 import { FormularioPersonal } from "./formulario-personal";
 
 const NOMBRE_ROL: Record<RolPersonal, string> = { admin_empresa: "Admin de empresa", cajero: "Cajero", garitero: "Garitero" };
+/** Cada rol con su color, como en el menú. */
+const COLOR_ROL: Record<RolPersonal, Color> = { admin_empresa: "violeta", cajero: "verde", garitero: "azul" };
 
 function estadoDe(persona: Persona): { nombre: string; tono: ComponentProps<typeof Etiqueta>["tono"] } {
   if (!persona.activa) return { nombre: "Desactivada", tono: "neutro" };
@@ -167,11 +172,18 @@ export function ListaPersonal() {
                 return (
                   <Fila key={persona.id}>
                     <Celda>
-                      <p className="font-medium">{persona.nombre}</p>
-                      <p className="text-xs text-texto-suave">{persona.correo}</p>
+                      <div className="flex items-center gap-3">
+                        <Avatar nombre={persona.nombre} color={COLOR_ROL[persona.rol]} />
+                        <div className="min-w-0">
+                          <p className="font-medium">{persona.nombre}</p>
+                          <p className="text-xs text-texto-suave">{persona.correo}</p>
+                        </div>
+                      </div>
                     </Celda>
                     <Celda>{persona.dni ?? "—"}</Celda>
-                    <Celda>{NOMBRE_ROL[persona.rol]}</Celda>
+                    <Celda>
+                      <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", PASTILLA[COLOR_ROL[persona.rol]])}>{NOMBRE_ROL[persona.rol]}</span>
+                    </Celda>
                     <Celda>
                       <Etiqueta tono={estado.tono}>{estado.nombre}</Etiqueta>
                     </Celda>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { BarChart3, Download, Printer } from "lucide-react";
+import { BarChart3, CalendarCheck, Car, Download, PartyPopper, Printer, ShoppingBag } from "lucide-react";
 import {
   AGRUPACIONES,
   esquemaFiltrosReporte,
@@ -16,7 +16,11 @@ import {
   type ReporteIngresos,
 } from "@pichangaflow/shared";
 import { Barras } from "@/components/graficos/barras";
+import { Dona } from "@/components/graficos/dona";
 import { MapaCalor } from "@/components/graficos/mapa-calor";
+import { colorNumero, FONDO, type Color } from "@/components/graficos/paleta";
+import { Indicador } from "@/components/ui/indicador";
+import { cn } from "@/lib/cn";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -116,6 +120,39 @@ function csvIngresos(reporte: ReporteIngresos, filtros: FiltrosReporte) {
   );
 }
 
+/** Cada origen y cada medio con su color, igual en tarjetas, dona y dashboard. */
+const ESTILO_ORIGEN: Record<OrigenIngreso, { color: Color; icono: typeof Car }> = {
+  reservas: { color: "violeta", icono: CalendarCheck },
+  tienda: { color: "cian", icono: ShoppingBag },
+  eventos: { color: "ambar", icono: PartyPopper },
+  cochera: { color: "azul", icono: Car },
+};
+const COLOR_MEDIO_REPORTE: Record<MedioReporte, Color> = { efectivo: "verde", yape: "violeta", plin: "cian", culqi: "azul" };
+
+/** Un ranking con barras de color: se compara de un vistazo. */
+function Ranking({ filas }: { filas: { id: string; nombre: string; detalle: string; monto: number }[] }) {
+  const mayor = Math.max(1, ...filas.map(({ monto }) => monto));
+  return (
+    <ol className="space-y-3">
+      {filas.map((fila, i) => (
+        <li key={fila.id} className="space-y-1.5 text-sm">
+          <div className="flex items-center justify-between gap-3">
+            <span className="font-medium">
+              {i + 1}. {fila.nombre}
+            </span>
+            <span className="tabular-nums text-texto-suave">
+              {fila.detalle} · <strong className="text-texto">{formatearSoles(fila.monto)}</strong>
+            </span>
+          </div>
+          <div className="h-2 overflow-hidden rounded-full bg-fondo" aria-hidden="true">
+            <div className={cn("h-full rounded-full", FONDO[colorNumero(i)])} style={{ width: `${(fila.monto / mayor) * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Ingresos({ filtros }: { filtros: FiltrosReporte }) {
   const { data: reporte, isPending, isError } = useIngresos(filtros);
   if (isError) return <Aviso tono="error" titulo="No pudimos cargar los ingresos.">Vuelve a intentarlo.</Aviso>;
@@ -123,6 +160,16 @@ function Ingresos({ filtros }: { filtros: FiltrosReporte }) {
   const vacio = reporte.periodos.every(({ total }) => total === 0);
 
   return (
+    <div className="space-y-5">
+    <section aria-label="Ingresos por origen" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {ORIGENES.map((origen) => {
+        const { color, icono: Icono } = ESTILO_ORIGEN[origen];
+        const parte = reporte.total.total > 0 ? Math.round((reporte.total[origen] / reporte.total.total) * 100) : 0;
+        return (
+          <Indicador key={origen} variante="destacado" color={color} icono={<Icono />} titulo={ORIGENES_INGRESO[origen]} valor={formatearSoles(reporte.total[origen])} detalle={`${parte} % del total`} />
+        );
+      })}
+    </section>
     <Tarjeta>
       <EncabezadoTarjeta
         titulo="Ingresos"
@@ -139,17 +186,18 @@ function Ingresos({ filtros }: { filtros: FiltrosReporte }) {
           <EstadoVacio icono={BarChart3} titulo="Sin ingresos en este rango" descripcion="Prueba con otras fechas o quita algún filtro." />
         ) : (
           <>
-            <Barras
-              titulo={`Ingresos por ${AGRUPACIONES[filtros.agrupar].toLowerCase()}`}
-              barras={reporte.periodos.map((periodo) => ({ etiqueta: etiquetaPeriodo(periodo.inicio, filtros.agrupar), valor: Math.max(0, periodo.total), detalle: formatearSoles(periodo.total) }))}
-              formatear={solesRedondos}
-            />
-            <div className="flex flex-wrap gap-2">
-              {(Object.keys(MEDIOS_REPORTE) as MedioReporte[]).map((medio) => (
-                <Etiqueta key={medio}>
-                  {MEDIOS_REPORTE[medio]}: {formatearSoles(reporte.porMedio[medio])}
-                </Etiqueta>
-              ))}
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
+              <Barras
+                titulo={`Ingresos por ${AGRUPACIONES[filtros.agrupar].toLowerCase()}`}
+                barras={reporte.periodos.map((periodo) => ({ etiqueta: etiquetaPeriodo(periodo.inicio, filtros.agrupar), valor: Math.max(0, periodo.total), detalle: formatearSoles(periodo.total) }))}
+                formatear={solesRedondos}
+              />
+              <Dona
+                titulo="Ingresos por medio de pago"
+                porciones={(Object.keys(MEDIOS_REPORTE) as MedioReporte[]).map((medio) => ({ nombre: MEDIOS_REPORTE[medio], valor: reporte.porMedio[medio], color: COLOR_MEDIO_REPORTE[medio] }))}
+                formatear={formatearSoles}
+                className="sm:flex-col"
+              />
             </div>
             <Tabla etiqueta="Ingresos por periodo">
               <thead>
@@ -193,6 +241,7 @@ function Ingresos({ filtros }: { filtros: FiltrosReporte }) {
         )}
       </CuerpoTarjeta>
     </Tarjeta>
+    </div>
   );
 }
 
@@ -273,18 +322,7 @@ function Rankings({ filtros }: { filtros: FiltrosReporte }) {
           {rankings.canchas.length === 0 ? (
             <p className="py-2 text-sm text-texto-suave">Sin reservas en este rango.</p>
           ) : (
-            <ol className="divide-y divide-borde">
-              {rankings.canchas.map((cancha, i) => (
-                <li key={cancha.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span>
-                    {i + 1}. {cancha.nombre}
-                  </span>
-                  <span className="tabular-nums text-texto-suave">
-                    {cancha.horas.toLocaleString("es-PE")} h · <strong className="text-texto">{formatearSoles(cancha.monto)}</strong>
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <Ranking filas={rankings.canchas.map((cancha) => ({ id: cancha.id, nombre: cancha.nombre, detalle: `${cancha.horas.toLocaleString("es-PE")} h`, monto: cancha.monto }))} />
           )}
         </CuerpoTarjeta>
       </Tarjeta>
@@ -294,18 +332,7 @@ function Rankings({ filtros }: { filtros: FiltrosReporte }) {
           {rankings.productos.length === 0 ? (
             <p className="py-2 text-sm text-texto-suave">Sin ventas en este rango.</p>
           ) : (
-            <ol className="divide-y divide-borde">
-              {rankings.productos.map((producto, i) => (
-                <li key={producto.id} className="flex items-center justify-between gap-3 py-2 text-sm">
-                  <span>
-                    {i + 1}. {producto.nombre}
-                  </span>
-                  <span className="tabular-nums text-texto-suave">
-                    {producto.unidades} u. · <strong className="text-texto">{formatearSoles(producto.monto)}</strong>
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <Ranking filas={rankings.productos.map((producto) => ({ id: producto.id, nombre: producto.nombre, detalle: `${producto.unidades} u.`, monto: producto.monto }))} />
           )}
         </CuerpoTarjeta>
       </Tarjeta>

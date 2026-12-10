@@ -40,7 +40,7 @@ export function MapaCalor({ celdas }: { celdas: readonly Celda[] }) {
                     key={i}
                     title={`${DIAS_LARGOS[i]} ${String(hora).padStart(2, "0")}:00 · ${celda.porcentaje} % (${celda.horasReservadas} de ${celda.horasAbiertas} h)`}
                     className="rounded py-1.5 text-center font-medium text-texto tabular-nums"
-                    style={{ backgroundColor: `color-mix(in srgb, var(--marca) ${Math.max(4, Math.round(celda.porcentaje * 0.45))}%, var(--superficie))` }}
+                    style={{ backgroundColor: `color-mix(in srgb, ${celda.porcentaje >= 70 ? "var(--coral)" : celda.porcentaje >= 40 ? "var(--violeta)" : "var(--azul)"} ${Math.max(6, Math.round(celda.porcentaje * 0.5))}%, var(--superficie))` }}
                   >
                     {celda.porcentaje}
                   </td>

@@ -7,11 +7,11 @@ import { pedirApi } from "@/lib/api";
 /** Lo consultado no cambia: no se vuelve a pedir en la misma visita ni se reintenta si no lo encuentran. */
 const UNA_VEZ = { staleTime: Infinity, gcTime: 30 * 60 * 1000, retry: false } as const;
 
-/** Nombre desde el DNI (RF-EXT-01). Solo consulta con 8 dígitos y si `activo`. */
-export function useConsultaDni(numero: string, activo = true) {
+/** Nombre desde el DNI (RF-EXT-01). Solo consulta con 8 dígitos y si `activo`; `completo` pide la ficha del personal. */
+export function useConsultaDni(numero: string, activo = true, completo = false) {
   return useQuery({
-    queryKey: ["consulta-dni", numero],
-    queryFn: () => pedirApi(`/api/consultas/dni/${numero}`, { esquema: esquemaPersonaConsultada }),
+    queryKey: ["consulta-dni", numero, completo],
+    queryFn: () => pedirApi(`/api/consultas/dni/${numero}${completo ? "?completo=si" : ""}`, { esquema: esquemaPersonaConsultada }),
     enabled: activo && /^[0-9]{8}$/.test(numero),
     ...UNA_VEZ,
   });

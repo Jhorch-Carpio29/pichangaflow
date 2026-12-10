@@ -232,4 +232,12 @@ export const MIGRACIONES_CONTROL: readonly Migracion[] = [
       create index auditoria_global_accion on auditoria_global (accion, id desc);
     `,
   },
+  {
+    version: 7,
+    nombre: "ficha_del_personal",
+    sql: `
+      -- Datos opcionales del trabajador en cada complejo (013): celular, nacimiento, sexo y dirección.
+      alter table membresia add column ficha jsonb;
+    `,
+  },
 ];

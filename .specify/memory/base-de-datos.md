@@ -23,7 +23,7 @@ Redis y KV son solo caché: si se borran, todo se reconstruye desde Neon.
 |---|---|---|
 | Usuario | Toda persona con cuenta: Admin Global, personal y clientes | Correo único, hash de contraseña, nombre, DNI, celular, correo verificado, estado, si es Admin Global, fecha de eliminación |
 | Empresa | Un complejo deportivo cliente del SaaS | Nombre, RUC, subdominio único, estado (activa o suspendida), plan, nombre de su base, clave del logo en R2, color de marca y hasta cuándo está pagada (012) |
-| Membresía | Qué rol tiene un usuario en una empresa | Usuario, empresa, rol (Admin de empresa, Cajero o Garitero), estado |
+| Membresía | Qué rol tiene un usuario en una empresa | Usuario, empresa, rol (Admin de empresa, Cajero o Garitero), estado y ficha opcional del trabajador: celular, fecha de nacimiento, sexo, dirección y ubigeo (013) |
 | Plan | Lo que incluye cada suscripción | Nombre único, precio mensual, máximo de canchas y de personal activo (los módulos por plan quedan para después) |
 | Pago de suscripción | Pago hecho fuera del sistema y registrado a mano (012) | Empresa, monto, meses, medio, nota, desde, hasta, registrado por, fecha |
 | Aviso de suscripción | Vencimientos ya avisados por correo, para no repetir el aviso de 7 días (012) | Empresa, fecha de vencimiento |

@@ -1,6 +1,6 @@
-import type { Contribuyente, PersonaConsultada } from "@pichangaflow/shared";
+import type { Contribuyente, FuenteDocumentos, PersonaConsultada } from "@pichangaflow/shared";
 import type { ConsultaDocumentos } from "../../application/puertos/externos";
-import { conMayusculaInicial, dniOculto, nombreCompleto } from "../../domain/externos/documentos";
+import { conMayusculaInicial, dniOculto, fechaIso, nombreCompleto, sexoDe } from "../../domain/externos/documentos";
 import { pedirPorRed } from "../red/pedir-por-red";
 
 /** Tiempo total para toda la cadena (RNF-REN-06). */
@@ -12,7 +12,7 @@ type Pedido = { url: string; metodo?: "GET" | "POST"; cuerpo?: object };
 
 /** Una API de DNI y RUC: arma el pedido y traduce su respuesta al formato común. */
 export type Proveedor = {
-  nombre: string;
+  nombre: FuenteDocumentos;
   dni: (numero: string) => Pedido;
   ruc: (numero: string) => Pedido;
   leerDni: (json: unknown, numero: string) => PersonaConsultada | null;
@@ -28,17 +28,40 @@ const datosDe = (json: unknown): Campos | null => {
   return datos && typeof datos === "object" ? (datos as Campos) : null;
 };
 
-function persona(numero: string, nombres: unknown, paterno: unknown, materno: unknown): PersonaConsultada | null {
+const lugar = (valor: unknown) => {
+  const limpio = texto(valor);
+  return limpio && limpio !== "-" ? limpio : null;
+};
+
+type Extras = { direccion?: unknown; distrito?: unknown; provincia?: unknown; departamento?: unknown; fechaNacimiento?: unknown; sexo?: unknown };
+
+function persona(fuente: FuenteDocumentos, numero: string, nombres: unknown, paterno: unknown, materno: unknown, extras: Extras = {}): PersonaConsultada | null {
   const [n, p, m] = [texto(nombres), texto(paterno) ?? "", texto(materno) ?? ""];
   if (!n) return null;
-  return { numero, nombres: conMayusculaInicial(n), apellidoPaterno: conMayusculaInicial(p), apellidoMaterno: conMayusculaInicial(m), nombreCompleto: nombreCompleto(n, p, m) };
+  const conNombre = (valor: unknown) => {
+    const limpio = lugar(valor);
+    return limpio && conMayusculaInicial(limpio);
+  };
+  return {
+    numero,
+    nombres: conMayusculaInicial(n),
+    apellidoPaterno: conMayusculaInicial(p),
+    apellidoMaterno: conMayusculaInicial(m),
+    nombreCompleto: nombreCompleto(n, p, m),
+    direccion: lugar(extras.direccion),
+    distrito: conNombre(extras.distrito),
+    provincia: conNombre(extras.provincia),
+    departamento: conNombre(extras.departamento),
+    fechaNacimiento: fechaIso(texto(extras.fechaNacimiento)),
+    sexo: sexoDe(texto(extras.sexo)),
+    fuente,
+  };
 }
 
-function contribuyente(numero: string, razonSocial: unknown, direccion: unknown, estado: unknown, condicion: unknown): Contribuyente | null {
+function contribuyente(fuente: FuenteDocumentos, numero: string, razonSocial: unknown, direccion: unknown, estado: unknown, condicion: unknown): Contribuyente | null {
   const razon = texto(razonSocial);
   if (!razon) return null;
-  const lugar = texto(direccion);
-  return { numero, razonSocial: razon, direccion: lugar && lugar !== "-" ? lugar : null, estado: texto(estado), condicion: texto(condicion) };
+  return { numero, razonSocial: razon, direccion: lugar(direccion), estado: texto(estado), condicion: texto(condicion), fuente };
 }
 
 /** Decolecta (antes apis.net.pe). */
@@ -48,11 +71,11 @@ export const DECOLECTA: Proveedor = {
   ruc: (numero) => ({ url: `https://api.decolecta.com/v1/sunat/ruc?numero=${numero}` }),
   leerDni: (json, numero) => {
     const d = datosDe(json);
-    return d && persona(numero, d.first_name, d.first_last_name, d.second_last_name);
+    return d && persona("Decolecta", numero, d.first_name, d.first_last_name, d.second_last_name);
   },
   leerRuc: (json, numero) => {
     const d = datosDe(json);
-    return d && contribuyente(numero, d.razon_social, d.direccion, d.estado, d.condicion);
+    return d && contribuyente("Decolecta", numero, d.razon_social, d.direccion, d.estado, d.condicion);
   },
 };
 
@@ -63,26 +86,36 @@ export const APIPERU: Proveedor = {
   ruc: (numero) => ({ url: "https://api.apiperu.dev/ruc", metodo: "POST", cuerpo: { ruc: numero } }),
   leerDni: (json, numero) => {
     const d = datosDe(json);
-    return d && persona(numero, d.nombres, d.apellido_paterno, d.apellido_materno);
+    return d && persona("apiperu.dev", numero, d.nombres, d.apellido_paterno, d.apellido_materno);
   },
   leerRuc: (json, numero) => {
     const d = datosDe(json);
-    return d && contribuyente(numero, d.nombre_o_razon_social, d.direccion_completa ?? d.direccion, d.estado, d.condicion);
+    return d && contribuyente("apiperu.dev", numero, d.nombre_o_razon_social, d.direccion_completa ?? d.direccion, d.estado, d.condicion);
   },
 };
 
-/** Factiliza. */
+/** Factiliza: la única que da dirección, ubigeo, fecha de nacimiento y sexo. */
 export const FACTILIZA: Proveedor = {
   nombre: "Factiliza",
   dni: (numero) => ({ url: `https://api.factiliza.com/v1/dni/info/${numero}` }),
   ruc: (numero) => ({ url: `https://api.factiliza.com/v1/ruc/info/${numero}` }),
   leerDni: (json, numero) => {
     const d = datosDe(json);
-    return d && persona(numero, d.nombres, d.apellido_paterno, d.apellido_materno);
+    return (
+      d &&
+      persona("Factiliza", numero, d.nombres, d.apellido_paterno, d.apellido_materno, {
+        direccion: d.direccion,
+        distrito: d.distrito,
+        provincia: d.provincia,
+        departamento: d.departamento,
+        fechaNacimiento: d.fecha_nacimiento,
+        sexo: d.sexo,
+      })
+    );
   },
   leerRuc: (json, numero) => {
     const d = datosDe(json);
-    return d && contribuyente(numero, d.nombre_o_razon_social, d.direccion_completa ?? d.direccion, d.estado, d.condicion);
+    return d && contribuyente("Factiliza", numero, d.nombre_o_razon_social, d.direccion_completa ?? d.direccion, d.estado, d.condicion);
   },
 };
 
@@ -106,18 +139,20 @@ export class DocumentosEnCadena implements ConsultaDocumentos {
     private readonly plazoMs = PLAZO_MS,
   ) {}
 
-  dni(numero: string): Promise<PersonaConsultada | null> {
-    return this.consultar((proveedor) => proveedor.dni(numero), (proveedor, json) => proveedor.leerDni(json, numero), dniOculto(numero));
+  /** Con `completo`, Factiliza va primero: es la única que da la ficha completa (para el personal). */
+  dni(numero: string, completo = false): Promise<PersonaConsultada | null> {
+    const orden = completo ? [...this.cadena].sort((a, b) => Number(b.proveedor === FACTILIZA) - Number(a.proveedor === FACTILIZA)) : this.cadena;
+    return this.consultar(orden, (proveedor) => proveedor.dni(numero), (proveedor, json) => proveedor.leerDni(json, numero), dniOculto(numero));
   }
 
   ruc(numero: string): Promise<Contribuyente | null> {
-    return this.consultar((proveedor) => proveedor.ruc(numero), (proveedor, json) => proveedor.leerRuc(json, numero), numero);
+    return this.consultar(this.cadena, (proveedor) => proveedor.ruc(numero), (proveedor, json) => proveedor.leerRuc(json, numero), numero);
   }
 
-  private async consultar<T>(armar: (proveedor: Proveedor) => Pedido, leer: (proveedor: Proveedor, json: unknown) => T | null, paraLog: string): Promise<T | null> {
+  private async consultar<T>(cadena: { proveedor: Proveedor; clave: string }[], armar: (proveedor: Proveedor) => Pedido, leer: (proveedor: Proveedor, json: unknown) => T | null, paraLog: string): Promise<T | null> {
     const fin = Date.now() + this.plazoMs;
 
-    for (const { proveedor, clave } of this.cadena) {
+    for (const { proveedor, clave } of cadena) {
       const restante = fin - Date.now();
       if (restante < MINIMO_MS) break;
 

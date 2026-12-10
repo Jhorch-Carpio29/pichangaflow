@@ -1,6 +1,6 @@
 # Data Model: Servicios externos
 
-Sin tablas nuevas. Lo consultado afuera vive solo en caché:
+Control, migración 7: `membresia.ficha` (jsonb, opcional) con celular, fecha de nacimiento, sexo, dirección, distrito, provincia y departamento del trabajador en ese complejo. Lo demás consultado afuera vive solo en caché (`externo:dni-completo:{numero}` para la ficha del personal):
 
 | Clave (KV) | Valor | Vence |
 |---|---|---|

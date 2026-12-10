@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { obtenerVistaPublica } from "../../../apps/api/src/application/casos-de-uso/complejo/publico";
 import { climaDelDia, consultarDni, consultarRuc } from "../../../apps/api/src/application/casos-de-uso/externos/consultas";
 import { hoyEnLima, sumarDias } from "../../../apps/api/src/domain/complejo/turnos";
-import { conMayusculaInicial, dniOculto, nombreCompleto } from "../../../apps/api/src/domain/externos/documentos";
+import { conMayusculaInicial, dniOculto, fechaIso, nombreCompleto, sexoDe } from "../../../apps/api/src/domain/externos/documentos";
 import { CacheExternaEnMemoria, CacheExternaKV, LimiteConsultasRedis } from "../../../apps/api/src/infrastructure/externos/cache-externa";
 import { APIPERU, DECOLECTA, DocumentosEnCadena, FACTILIZA, proveedoresConClave, type Proveedor } from "../../../apps/api/src/infrastructure/externos/documentos-en-cadena";
 import { ClimaOpenMeteo } from "../../../apps/api/src/infrastructure/externos/open-meteo";
@@ -28,6 +28,18 @@ describe("reglas", () => {
     expect(conMayusculaInicial("  PÉREZ DE LA CRUZ ")).toBe("Pérez de la Cruz");
     expect(nombreCompleto("JUAN CARLOS", "QUISPE", "")).toBe("Juan Carlos Quispe");
     expect(dniOculto("45678912")).toBe("******12");
+  });
+
+  it("normaliza la fecha de nacimiento y el sexo de Factiliza", () => {
+    expect(fechaIso("1990-05-20")).toBe("1990-05-20");
+    expect(fechaIso("20/05/1990")).toBe("1990-05-20");
+    expect(fechaIso("31/02/1990")).toBeNull();
+    expect(fechaIso("ayer")).toBeNull();
+    expect(fechaIso(null)).toBeNull();
+    expect(sexoDe("MASCULINO")).toBe("M");
+    expect(sexoDe("f")).toBe("F");
+    expect(sexoDe("X")).toBeNull();
+    expect(sexoDe(null)).toBeNull();
   });
 
   it("traduce los códigos del clima", () => {
@@ -64,10 +76,23 @@ describe("cada API traduce su respuesta al mismo formato", () => {
   ];
 
   it.each(casos)("%s", (proveedor, dni, ruc) => {
-    expect(proveedor.leerDni(dni, "45678912")).toEqual({ numero: "45678912", nombres: "Juan Carlos", apellidoPaterno: "Perez", apellidoMaterno: "De la Cruz", nombreCompleto: "Juan Carlos Perez de la Cruz" });
-    expect(proveedor.leerRuc(ruc, "20131312955")).toEqual({ numero: "20131312955", razonSocial: "EMPRESA SAC", direccion: "AV. LIMA 123", estado: "ACTIVO", condicion: "HABIDO" });
+    expect(proveedor.leerDni(dni, "45678912")).toMatchObject({ numero: "45678912", nombres: "Juan Carlos", apellidoPaterno: "Perez", apellidoMaterno: "De la Cruz", nombreCompleto: "Juan Carlos Perez de la Cruz", fuente: proveedor.nombre });
+    expect(proveedor.leerRuc(ruc, "20131312955")).toEqual({ numero: "20131312955", razonSocial: "EMPRESA SAC", direccion: "AV. LIMA 123", estado: "ACTIVO", condicion: "HABIDO", fuente: proveedor.nombre });
     expect(proveedor.leerDni({ data: {} }, "45678912")).toBeNull();
     expect(proveedor.leerRuc(null, "20131312955")).toBeNull();
+  });
+
+  it("solo Factiliza trae la ficha completa", () => {
+    expect(DECOLECTA.leerDni(casos[0]?.[1], "45678912")).toMatchObject({ direccion: null, fechaNacimiento: null, sexo: null });
+    expect(
+      FACTILIZA.leerDni(
+        { data: { nombres: "ANA", apellido_paterno: "RUIZ", apellido_materno: "", direccion: "JR. LIMA 123", distrito: "SAN JUAN BAUTISTA", provincia: "HUAMANGA", departamento: "AYACUCHO", fecha_nacimiento: "20/05/1990", sexo: "FEMENINO" } },
+        "45678912",
+      ),
+    ).toEqual({
+      numero: "45678912", nombres: "Ana", apellidoPaterno: "Ruiz", apellidoMaterno: "", nombreCompleto: "Ana Ruiz",
+      direccion: "JR. LIMA 123", distrito: "San Juan Bautista", provincia: "Huamanga", departamento: "Ayacucho", fechaNacimiento: "1990-05-20", sexo: "F", fuente: "Factiliza",
+    });
   });
 
   it("arma cada pedido con su método y su número", () => {
@@ -99,6 +124,19 @@ describe("cadena de APIs (RNF-REN-06, RNF-DIS-04)", () => {
     expect(pedidos.map(({ clave }) => clave)).toEqual(["Bearer d", "Bearer a", "Bearer f"]);
     expect(aviso.mock.calls.flat().join(" ")).not.toContain("45678912");
     aviso.mockRestore();
+  });
+
+  it("con la ficha completa (personal) prueba Factiliza primero", async () => {
+    const urls: string[] = [];
+    const pedir = (async (url: RequestInfo | URL) => {
+      urls.push(String(url));
+      return responder(String(url).includes("decolecta") ? { first_name: "ANA", first_last_name: "RUIZ", second_last_name: "SOTO" } : { data: { nombres: "ANA", apellido_paterno: "RUIZ", apellido_materno: "SOTO" } });
+    }) as typeof fetch;
+    const cadena = new DocumentosEnCadena(proveedoresConClave({ decolecta: "d", apiperu: "a", factiliza: "f" }), pedir);
+
+    expect((await cadena.dni("45678912", true))?.fuente).toBe("Factiliza");
+    expect((await cadena.dni("45678912"))?.fuente).toBe("Decolecta");
+    expect(urls.map((url) => new URL(url).hostname)).toEqual(["api.factiliza.com", "api.decolecta.com"]);
   });
 
   it("responde null si nadie contesta a tiempo, sin pasar del plazo", async () => {
@@ -200,6 +238,13 @@ describe("consultar DNI y RUC", () => {
     expect(externos.estado.pedidos).toHaveLength(2);
   });
 
+  it("solo el Admin de empresa pide la ficha completa; a los demás se les da nombres y apellidos", async () => {
+    const { deps, externos } = crearDobles();
+    expect(await consultarDni(PERSONA.numero, { usuarioId: "a1", rol: "admin_empresa" }, deps, true)).toMatchObject({ fuente: "Factiliza", sexo: "M", distrito: "Ayacucho" });
+    expect(await consultarDni(PERSONA.numero, cajero, deps, true)).toMatchObject({ fuente: "Decolecta", sexo: null });
+    expect(externos.estado.pedidos).toEqual([`dni-completo:${PERSONA.numero}`, `dni:${PERSONA.numero}`]);
+  });
+
   it("el cliente tiene 5 consultas al día; el personal 100", async () => {
     const { deps } = crearDobles();
     const cliente = { usuarioId: "c1", rol: "cliente" as const };
@@ -248,6 +293,8 @@ describe("rutas", () => {
     const { cookies, pedir } = await crearEntorno();
     const dni = await pedir({ metodo: "GET", ruta: `/api/consultas/dni/${PERSONA.numero}`, permitidos: [] }, cookies.cajero);
     expect(await dni.json()).toEqual(PERSONA);
+    const completo = await pedir({ metodo: "GET", ruta: `/api/consultas/dni/${PERSONA.numero}?completo=si`, permitidos: [] }, cookies.admin);
+    expect(await completo.json()).toMatchObject({ fuente: "Factiliza", fechaNacimiento: "1990-05-20" });
     expect(dni.headers.get("cache-control")).toBe("private, no-store");
     expect((await pedir({ metodo: "GET", ruta: `/api/consultas/ruc/${CONTRIBUYENTE.numero}`, permitidos: [] }, cookies.cajero)).status).toBe(200);
     expect((await pedir({ metodo: "GET", ruta: "/api/consultas/ruc/20131312956", permitidos: [] }, cookies.cajero)).status).toBe(422);

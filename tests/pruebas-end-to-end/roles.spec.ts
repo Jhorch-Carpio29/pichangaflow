@@ -16,8 +16,8 @@ async function conRol(page: Page, rol: Rol, correoConfirmado = true) {
 }
 
 const PERSONAL = [
-  { id: "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11", nombre: "Ana Cajera", correo: "ana@ejemplo.pe", dni: "12345678", rol: "cajero", activa: true, cuentaActivada: true },
-  { id: "5f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d12", nombre: "Beto Puerta", correo: "beto@ejemplo.pe", dni: null, rol: "garitero", activa: true, cuentaActivada: false },
+  { id: "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11", nombre: "Ana Cajera", correo: "ana@ejemplo.pe", dni: "12345678", rol: "cajero", activa: true, cuentaActivada: true, ficha: null },
+  { id: "5f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d12", nombre: "Beto Puerta", correo: "beto@ejemplo.pe", dni: null, rol: "garitero", activa: true, cuentaActivada: false, ficha: null },
 ];
 
 test.describe("cada rol ve su propio panel", () => {

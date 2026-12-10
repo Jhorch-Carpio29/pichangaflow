@@ -32,7 +32,7 @@ function CamposEmpresa({ valores, conSubdominio, planId, alCambiarPlan, errores 
   return (
     <div className="space-y-4">
       <Campo etiqueta="Nombre del complejo" name="nombre" defaultValue={valores?.nombre} error={errores.nombre} required />
-      <CampoRuc name="ruc" defaultValue={valores?.ruc} rellenar="nombre" error={errores.ruc} ayuda="11 dígitos. Si el nombre está vacío, se llena con la razón social." required />
+      <CampoRuc name="ruc" defaultValue={valores?.ruc} rellenar={(empresa) => ({ nombre: empresa.razonSocial })} error={errores.ruc} ayuda="11 dígitos. Si el nombre está vacío, se llena con la razón social." required />
       {conSubdominio && (
         <Campo
           etiqueta="Subdominio"

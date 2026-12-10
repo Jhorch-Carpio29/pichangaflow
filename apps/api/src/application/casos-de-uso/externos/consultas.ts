@@ -36,9 +36,13 @@ async function consultar<T>(clave: string, esquema: z.ZodType<T>, segundos: numb
   return encontrado;
 }
 
-/** Nombre completo desde el DNI (RF-EXT-01). */
-export function consultarDni(numero: string, quien: Consultante, deps: Deps, ahora = new Date()): Promise<PersonaConsultada> {
-  return consultar(`dni:${numero}`, esquemaPersonaConsultada, VIDA.dni, () => deps.documentos.dni(numero), quien, deps, ahora);
+/**
+ * Nombre completo desde el DNI (RF-EXT-01). `completo` (solo el Admin de empresa, al registrar personal)
+ * busca también dirección, ubigeo, fecha de nacimiento y sexo; a los clientes solo se les piden nombres y apellidos.
+ */
+export function consultarDni(numero: string, quien: Consultante, deps: Deps, completo = false, ahora = new Date()): Promise<PersonaConsultada> {
+  const conFicha = completo && quien.rol === "admin_empresa";
+  return consultar(`${conFicha ? "dni-completo" : "dni"}:${numero}`, esquemaPersonaConsultada, VIDA.dni, () => deps.documentos.dni(numero, conFicha), quien, deps, ahora);
 }
 
 /** Razón social, dirección, estado y condición desde el RUC (RF-EXT-02). */

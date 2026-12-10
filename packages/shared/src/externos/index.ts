@@ -14,13 +14,27 @@ export function esRucValido(ruc: string): boolean {
 export const esquemaNumeroDni = z.string().regex(/^[0-9]{8}$/, "El DNI tiene 8 dígitos.");
 export const esquemaNumeroRuc = z.string().refine(esRucValido, "El RUC no es válido: revisa sus 11 dígitos.");
 
-/** Persona consultada por DNI (RF-EXT-01). No se guarda en la base. */
+/** Las APIs de DNI y RUC, en el orden en que se prueban. */
+export const FUENTES_DOCUMENTOS = ["Decolecta", "apiperu.dev", "Factiliza"] as const;
+const esquemaFuente = z.enum(FUENTES_DOCUMENTOS);
+
+/**
+ * Persona consultada por DNI (RF-EXT-01). Decolecta y apiperu.dev dan solo nombres y apellidos;
+ * Factiliza además dirección, ubigeo, fecha de nacimiento y sexo (los que falten llegan en `null`).
+ */
 export const esquemaPersonaConsultada = z.object({
   numero: z.string(),
   nombres: z.string(),
   apellidoPaterno: z.string(),
   apellidoMaterno: z.string(),
   nombreCompleto: z.string(),
+  direccion: z.string().nullable(),
+  distrito: z.string().nullable(),
+  provincia: z.string().nullable(),
+  departamento: z.string().nullable(),
+  fechaNacimiento: z.iso.date().nullable(),
+  sexo: z.enum(["M", "F"]).nullable(),
+  fuente: esquemaFuente,
 });
 
 /** Contribuyente consultado por RUC (RF-EXT-02). */
@@ -30,6 +44,7 @@ export const esquemaContribuyente = z.object({
   direccion: z.string().nullable(),
   estado: z.string().nullable(),
   condicion: z.string().nullable(),
+  fuente: esquemaFuente,
 });
 
 /** Pronóstico de una hora del día (RF-EXT-04). */
@@ -42,6 +57,7 @@ export const esquemaHoraClima = z.object({
 
 export const esquemaClimaDelDia = z.object({ fecha: z.string(), horas: z.array(esquemaHoraClima) });
 
+export type FuenteDocumentos = z.infer<typeof esquemaFuente>;
 export type PersonaConsultada = z.infer<typeof esquemaPersonaConsultada>;
 export type Contribuyente = z.infer<typeof esquemaContribuyente>;
 export type HoraClima = z.infer<typeof esquemaHoraClima>;

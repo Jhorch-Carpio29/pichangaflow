@@ -15,7 +15,7 @@ const rutaDni = createRoute({
   method: "get",
   path: "/api/consultas/dni/{numero}",
   summary: "Nombre completo desde el DNI, con 3 APIs en cadena",
-  request: { params: z.object({ numero: esquemaNumeroDni }) },
+  request: { params: z.object({ numero: esquemaNumeroDni }), query: z.object({ completo: z.enum(["si"]).optional() }) },
   responses: { 200: json("Persona", esquemaPersonaConsultada), ...errores },
 });
 
@@ -43,7 +43,7 @@ export function registrarRutasExternos<Env extends object>(app: OpenAPIHono<Ento
   app.openapi(rutaDni, async (c) => {
     const { usuario, rol } = c.get("sesion");
     c.header("cache-control", "private, no-store");
-    return c.json(await consultarDni(c.req.valid("param").numero, { usuarioId: usuario.id, rol }, c.get("deps")), 200);
+    return c.json(await consultarDni(c.req.valid("param").numero, { usuarioId: usuario.id, rol }, c.get("deps"), c.req.valid("query").completo === "si"), 200);
   });
 
   app.openapi(rutaRuc, async (c) => {

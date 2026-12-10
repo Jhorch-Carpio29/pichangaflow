@@ -1,5 +1,6 @@
 import type { CubetaR2 } from "../archivos/almacen-r2";
 import type { EspacioKV } from "../cache/cache-kv";
+import type { ColaCorreos } from "../correo/cola-correos";
 import type { EspacioSalas } from "../en-vivo/sala-empresa";
 import type { EnlaceIA } from "../ia/asistente-workers-ai";
 
@@ -14,6 +15,8 @@ export type Entorno = {
   RESEND_API_KEY?: string;
   /** Remitente de los correos, por ejemplo `PichangaFlow <no-responder@pichangaflow.online>`. */
   CORREO_REMITENTE?: string;
+  /** Cola de correos (Cloudflare Queues), solo en producción. Sin ella, el correo se envía directo. */
+  CORREOS?: ColaCorreos;
   TURNSTILE_SECRET_KEY?: string;
   /** Bucket R2 de imágenes. `wrangler dev` lo simula en local. */
   ARCHIVOS?: CubetaR2;
@@ -44,6 +47,7 @@ export type Configuracion = {
   cadenaDirecta: string;
   esLocal: boolean;
   resend: { clave: string; remitente: string } | null;
+  colaCorreos: ColaCorreos | null;
   secretoTurnstile: string | null;
   /** `null` solo en pruebas y scripts: se usan versiones en memoria. */
   cubeta: CubetaR2 | null;
@@ -56,7 +60,7 @@ export type Configuracion = {
 
 /** Configuración de desarrollo: una sola conexión, correo en consola y sin Turnstile. */
 export function configuracionLocal(cadena: string): Configuracion {
-  return { cadenaControl: cadena, cadenaDirecta: cadena, esLocal: true, resend: null, secretoTurnstile: null, cubeta: null, espacioKV: null, salas: null, redis: null, ia: null, documentos: {} };
+  return { cadenaControl: cadena, cadenaDirecta: cadena, esLocal: true, resend: null, colaCorreos: null, secretoTurnstile: null, cubeta: null, espacioKV: null, salas: null, redis: null, ia: null, documentos: {} };
 }
 
 /** Dirección de cada complejo para los correos de las tareas programadas, que no tienen una petición de donde sacarla. */
@@ -97,6 +101,7 @@ export function leerConfiguracion(entorno: Entorno): Configuracion {
     cadenaDirecta,
     esLocal,
     resend: entorno.RESEND_API_KEY && entorno.CORREO_REMITENTE ? { clave: entorno.RESEND_API_KEY, remitente: entorno.CORREO_REMITENTE } : null,
+    colaCorreos: entorno.CORREOS ?? null,
     secretoTurnstile: entorno.TURNSTILE_SECRET_KEY ?? null,
     cubeta: entorno.ARCHIVOS ?? null,
     espacioKV: entorno.CONFIG ?? null,

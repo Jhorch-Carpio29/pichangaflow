@@ -1,0 +1,54 @@
+name: Respaldo
+
+# Arquitectura §7: copia diaria de las bases en R2, probada antes de guardarla (feature 017).
+on:
+  schedule:
+    - cron: "0 8 * * *" # 03:00 en Lima
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: respaldo
+  cancel-in-progress: false
+
+jobs:
+  respaldar:
+    name: Respaldar y probar la restauración
+    if: vars.PUBLICAR == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Postgres temporal donde se restaura cada copia (bases pfprueba_). Neon solo se lee.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: pruebas
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copiar y restaurar cada base
+        run: infra/respaldo.sh
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          PRUEBA_URL: postgres://postgres:pruebas@localhost:5432
+
+      # Bucket privado "pichangaflow-respaldos"; su regla borra las copias de más de 30 días (infra/README.md, paso 17).
+      - name: Subir a R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          fecha=$(TZ=America/Lima date +%F)
+          for archivo in respaldo/*.dump; do
+            npx --yes wrangler@4 r2 object put "pichangaflow-respaldos/$fecha/$(basename "$archivo")" --file "$archivo" --remote
+          done
+          echo "Copias del $fecha subidas: $(ls respaldo | wc -l) bases" >> "$GITHUB_STEP_SUMMARY"

@@ -3,6 +3,7 @@ import { Menu } from "lucide-react";
 import { Boton } from "@/components/ui/boton";
 import type { MenuRol, OpcionMenu } from "@/config/menus";
 import { inicialesDe } from "@/lib/iniciales";
+import { BotonTema } from "./boton-tema";
 import { Buscador } from "./buscador";
 
 export type UsuarioPanel = { nombre: string; detalle: string };
@@ -25,6 +26,7 @@ export function BarraSuperior({ menu, usuario, acciones, alAbrirMenu, alElegir }
         </Boton>
         <Buscador menu={menu} alElegir={alElegir} />
         <div className="flex-1" />
+        <BotonTema />
         {acciones}
         <div className="ml-1 flex items-center gap-2.5 border-l border-borde pl-3">
           <span className="relative grid size-9 shrink-0 place-items-center rounded-full degradado-marca text-sm font-semibold text-white shadow-marca" aria-hidden="true">

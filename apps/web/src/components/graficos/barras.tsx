@@ -1,3 +1,5 @@
+import { colorNumero, css, type Color } from "./paleta";
+
 type Barra = { etiqueta: string; valor: number; detalle?: string };
 
 type BarrasProps = {
@@ -5,6 +7,8 @@ type BarrasProps = {
   titulo: string;
   barras: readonly Barra[];
   formatear: (valor: number) => string;
+  /** Un color para todas las barras, o "varios" para repartir la paleta. */
+  color?: Color | "varios";
 };
 
 const ALTO = 220;
@@ -13,7 +17,7 @@ const MARGEN_ABAJO = 28;
 const LINEAS = 4;
 
 /** Barras verticales en SVG propio, sin librerías: cada barra dice su valor al pasar o tocar. */
-export function Barras({ titulo, barras, formatear }: BarrasProps) {
+export function Barras({ titulo, barras, formatear, color = "violeta" }: BarrasProps) {
   const maximo = Math.max(1, ...barras.map(({ valor }) => valor));
   const ancho = Math.max(320, barras.length * 28 + MARGEN_IZQ);
   const paso = (ancho - MARGEN_IZQ) / Math.max(1, barras.length);
@@ -41,7 +45,8 @@ export function Barras({ titulo, barras, formatear }: BarrasProps) {
           const x = MARGEN_IZQ + i * paso + paso * 0.15;
           return (
             <g key={barra.etiqueta}>
-              <rect x={x} y={8 + altoUtil - alto} width={paso * 0.7} height={alto} rx={3} className="fill-marca hover:fill-marca-fuerte">
+              <rect x={x} y={8} width={paso * 0.7} height={altoUtil} rx={Math.min(8, paso * 0.2)} className="fill-fondo" aria-hidden="true" />
+              <rect x={x} y={8 + altoUtil - alto} width={paso * 0.7} height={alto} rx={Math.min(8, paso * 0.2)} fill={css(color === "varios" ? colorNumero(i) : color)} className="transition-opacity hover:opacity-80">
                 <title>{`${barra.etiqueta}: ${formatear(barra.valor)}${barra.detalle ? ` · ${barra.detalle}` : ""}`}</title>
               </rect>
               {i % cadaCuanto === 0 && (

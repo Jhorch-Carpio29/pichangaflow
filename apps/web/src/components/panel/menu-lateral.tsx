@@ -73,7 +73,7 @@ export function MenuMovil({ abierto, alCambiarAbierto, alElegir, marca, ...props
   return (
     <Dialog.Root open={abierto} onOpenChange={alCambiarAbierto}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-texto/40 backdrop-blur-[2px] lg:hidden" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-velo/50 backdrop-blur-[2px] lg:hidden" />
         <Dialog.Content className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col bg-superficie shadow-elevada lg:hidden">
           <Dialog.Title className="sr-only">Menú principal</Dialog.Title>
           <Dialog.Description className="sr-only">Opciones de navegación</Dialog.Description>

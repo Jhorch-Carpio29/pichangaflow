@@ -24,7 +24,7 @@ export function Dialogo({ disparador, titulo, descripcion, abierto, alCambiarAbi
     <Dialog.Root open={abierto} onOpenChange={alCambiarAbierto}>
       {disparador && <Dialog.Trigger asChild>{disparador}</Dialog.Trigger>}
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-texto/40 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-velo/50 backdrop-blur-[2px]" />
         <Dialog.Content
           className={`fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-tarjeta bg-superficie p-6 shadow-elevada sm:p-7 ${ancho === "lg" ? "max-w-xl" : "max-w-md"}`}
         >

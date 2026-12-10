@@ -120,7 +120,7 @@ export function PantallaProductos() {
               <Fila key={producto.id} className={producto.activo ? undefined : "text-texto-suave"}>
                 <Celda>
                   <div className="flex items-center gap-3">
-                    <FotoProducto url={producto.fotoUrl} nombre={producto.nombre} />
+                    <FotoProducto url={producto.fotoUrl} nombre={producto.nombre} categoria={producto.categoria} />
                     <div>
                       <p className="font-medium">{producto.nombre}</p>
                       <p className="text-xs text-texto-suave tabular-nums">{producto.codigo}</p>

@@ -11,10 +11,14 @@
 - [x] T005 [US1] Componentes comunes con el nuevo estilo en apps/web/src/components/ui/
 - [x] T006 Prueba e2e del buscador y revisión de las pruebas existentes
 
+- [x] T006b Paleta de 6 acentos (violeta, azul, cian, verde, ámbar, coral), modo oscuro con botón y colores por grupo en el menú, en globals.css, lib/tema.ts y components/panel/
+- [x] T006c Gráficos propios en SVG: áreas, dona, anillo y mini línea en apps/web/src/components/graficos/
+- [x] T006d Tienda colorida: categorías con color e ícono, tarjetas de producto y carrito en apps/web/src/modulos/tienda/
+
 ## Parte 2: Dashboards
 
-- [ ] T007 Componente de indicador (ícono, valor y tendencia)
-- [ ] T008 Dashboard del Admin de empresa
+- [x] T007 Componente de indicador (ícono, valor, tendencia y gráfico) en apps/web/src/components/ui/indicador.tsx
+- [x] T008 Dashboard del Admin de empresa con bienvenida, indicadores, tendencia de 14 días y dona de medios
 - [ ] T009 Dashboard nuevo del cajero
 - [ ] T010 Dashboard nuevo del garitero
 - [ ] T011 Dashboards del Admin global y del cliente

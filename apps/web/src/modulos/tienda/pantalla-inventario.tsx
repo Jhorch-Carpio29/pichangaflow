@@ -218,7 +218,7 @@ export function PantallaInventario() {
                 <Fila key={producto.id}>
                   <Celda>
                     <div className="flex items-center gap-3">
-                      <FotoProducto url={producto.fotoUrl} nombre={producto.nombre} />
+                      <FotoProducto url={producto.fotoUrl} nombre={producto.nombre} categoria={producto.categoria} />
                       <div>
                         <p className="font-medium">{producto.nombre}</p>
                         {!producto.activo && <p className="text-xs text-texto-suave">Desactivado</p>}

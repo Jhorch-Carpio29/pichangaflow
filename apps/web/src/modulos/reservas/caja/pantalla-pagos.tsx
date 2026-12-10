@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { BadgeCheck, Check, Clock, X } from "lucide-react";
+import { AlarmClock, BadgeCheck, Check, Clock, Hourglass, Wallet, X } from "lucide-react";
 import { esquemaRechazoPago, formatearSoles, type PagoPorVerificar } from "@pichangaflow/shared";
+import { BORDE, PASTILLA, type Color } from "@/components/graficos/paleta";
 import { AreaTexto } from "@/components/ui/area-texto";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
@@ -10,12 +11,30 @@ import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Etiqueta } from "@/components/ui/etiqueta";
+import { BarraApilada } from "@/components/ui/filtro-chips";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { cn } from "@/lib/cn";
 import { rangoEnLima } from "@/modulos/complejo/calendario/fechas";
 import { useDecidirPago, usePagosPorVerificar } from "./api";
 
 const NOMBRE_MEDIO = { yape: "Yape", plin: "Plin", efectivo: "Efectivo", culqi: "Tarjeta" } as const;
+/** Cada medio con su color: se reconoce de un vistazo de dónde vino el pago. */
+const COLOR_MEDIO: Record<keyof typeof NOMBRE_MEDIO, Color> = { yape: "violeta", plin: "cian", efectivo: "verde", culqi: "azul" };
+
+/** Un número del resumen con su ícono de color. */
+function Cifra({ icono: Icono, color, titulo, valor }: { icono: typeof Wallet; color: Color; titulo: string; valor: string }) {
+  return (
+    <div className="flex items-center gap-3 rounded-xl border border-borde/70 bg-superficie p-3.5">
+      <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", PASTILLA[color])} aria-hidden="true">
+        <Icono className="size-5" />
+      </span>
+      <div className="min-w-0">
+        <p className="text-xs text-texto-suave">{titulo}</p>
+        <p className="font-titulo text-lg font-bold tabular-nums">{valor}</p>
+      </div>
+    </div>
+  );
+}
 
 function hace(minutos: number) {
   if (minutos < 1) return "Recién llegado";
@@ -85,9 +104,10 @@ function TarjetaPago({ pago }: { pago: PagoPorVerificar }) {
   const { reserva } = pago;
   const decidir = useDecidirPago();
   const cliente = reserva.cliente?.nombre ?? "Cliente";
+  const color = COLOR_MEDIO[reserva.pago?.medio ?? "efectivo"];
 
   return (
-    <li className={cn("flex flex-col gap-4 rounded-tarjeta border bg-superficie p-4 sm:flex-row", pago.atrasado ? "border-error/60 ring-1 ring-error/30" : "border-borde")}>
+    <li className={cn("flex flex-col gap-4 rounded-tarjeta border border-l-4 bg-superficie p-4 transition-shadow hover:shadow-tarjeta sm:flex-row", BORDE[color], pago.atrasado ? "border-error/60 ring-1 ring-error/30" : "border-borde")}>
       {reserva.pago?.tieneCaptura && <Captura id={reserva.id} cliente={cliente} />}
       <div className="min-w-0 flex-1 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -117,7 +137,7 @@ function TarjetaPago({ pago }: { pago: PagoPorVerificar }) {
           <div>
             <dt className="text-texto-suave">Medio y operación</dt>
             <dd className="font-medium text-texto">
-              {reserva.pago ? NOMBRE_MEDIO[reserva.pago.medio] : "—"}
+              {reserva.pago ? <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", PASTILLA[color])}>{NOMBRE_MEDIO[reserva.pago.medio]}</span> : "—"}
               {reserva.pago?.numeroOperacion && <span className="text-texto-suave tabular-nums"> · N.° {reserva.pago.numeroOperacion}</span>}
             </dd>
           </div>
@@ -156,6 +176,23 @@ export function PantallaPagos() {
           </Aviso>
         )}
         {data?.pagos.length === 0 && <EstadoVacio icono={BadgeCheck} titulo="Todo al día" descripcion="Cuando un cliente suba su captura, aparecerá aquí al instante." />}
+        {data && data.pagos.length > 0 && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Cifra icono={Hourglass} color="azul" titulo="Por revisar" valor={String(data.pagos.length)} />
+              <Cifra icono={Wallet} color="verde" titulo="Monto esperado" valor={formatearSoles(data.pagos.reduce((suma, pago) => suma + pago.reserva.monto, 0))} />
+              <Cifra icono={AlarmClock} color={atrasados > 0 ? "coral" : "ambar"} titulo={`Esperan más de ${data.avisoMin} min`} valor={String(atrasados)} />
+            </div>
+            <BarraApilada
+              etiqueta="Pagos por medio"
+              partes={(Object.keys(NOMBRE_MEDIO) as (keyof typeof NOMBRE_MEDIO)[]).map((medio) => ({
+                nombre: NOMBRE_MEDIO[medio],
+                valor: data.pagos.filter((pago) => pago.reserva.pago?.medio === medio).length,
+                color: COLOR_MEDIO[medio],
+              }))}
+            />
+          </>
+        )}
         {data && data.pagos.length > 0 && (
           <ul className="space-y-3">
             {data.pagos.map((pago) => (

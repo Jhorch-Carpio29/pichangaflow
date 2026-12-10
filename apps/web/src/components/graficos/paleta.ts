@@ -37,3 +37,13 @@ export const FONDO: Record<Color, string> = {
   ambar: "bg-ambar",
   coral: "bg-coral",
 };
+
+/** Borde izquierdo de color: marca a qué cancha o categoría pertenece una fila. */
+export const BORDE: Record<Color, string> = {
+  violeta: "border-l-violeta",
+  azul: "border-l-azul",
+  cian: "border-l-cian",
+  verde: "border-l-verde",
+  ambar: "border-l-ambar",
+  coral: "border-l-coral",
+};

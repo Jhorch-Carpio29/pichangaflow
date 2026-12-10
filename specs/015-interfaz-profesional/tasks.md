@@ -25,7 +25,7 @@
 
 ## Parte 3: Pantallas por rol
 
-- [ ] T012 Pantallas del cajero
+- [x] T012 Pantallas del cajero (agenda con filtros y color por cancha, pagos, turno, movimientos y eventos)
 - [ ] T013 Pantallas del garitero
 - [ ] T014 Pantallas del Admin de empresa
 - [ ] T015 Pantallas del Admin global y del cliente

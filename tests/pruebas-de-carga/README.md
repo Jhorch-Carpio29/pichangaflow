@@ -21,6 +21,10 @@ Perfiles de `mezcla.js` (`PERFIL=`):
 2. `npm run preparar-carga -- 100` crea el complejo de prueba `carga` (base `pfprueba_carga`, 2 canchas, 8:00 a 23:00, Yape activo) y las cuentas `carga-001@pfprueba.pe`… Repetirlo no cambia nada. Solo contra la base de desarrollo.
 3. Levanta el back: `npm run dev -w @pichangaflow/api`.
 
+## Limpiar (al terminar)
+
+`npm run preparar-carga -- --limpiar` borra el complejo `carga`, la base `pfprueba_carga`, las cuentas `carga-*` y sus sesiones. La imagen de k6 se quita con `docker rmi grafana/k6`.
+
 ## Correr (PowerShell, desde la raíz)
 
 ```powershell

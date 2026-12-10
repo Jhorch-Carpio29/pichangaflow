@@ -75,14 +75,60 @@ async function crearComplejo(cadena: string, sql: ConexionSql) {
   }
 }
 
+/** Borra las filas que apuntan a estos ids en las tablas hijas (sesiones, intentos, auditoría…), según sus llaves foráneas. */
+async function borrarDependientes(sql: ConexionSql, tabla: string, ids: string[]) {
+  const hijas = await sql<{ hija: string; columna: string }[]>`
+    select kcu.table_name as hija, kcu.column_name as columna
+    from information_schema.referential_constraints rc
+    join information_schema.key_column_usage kcu on kcu.constraint_name = rc.constraint_name
+    join information_schema.constraint_column_usage ccu on ccu.constraint_name = rc.unique_constraint_name
+    where ccu.table_name = ${tabla}
+  `;
+  for (const { hija, columna } of hijas) await sql`delete from ${sql(hija)} where ${sql(columna)} in ${sql(ids)}`;
+}
+
+/** Deja la base de desarrollo como estaba: sin el complejo `carga`, su base de prueba ni las cuentas `carga-*`. */
+async function limpiar(sql: ConexionSql) {
+  const clientes = await sql<{ id: string }[]>`select id from usuario where correo like 'carga-%@pfprueba.pe'`;
+  if (clientes.length > 0) {
+    const ids = clientes.map(({ id }) => id);
+    await sql.begin(async (tx) => {
+      await borrarDependientes(tx as unknown as ConexionSql, "usuario", ids);
+      await tx`delete from usuario where id in ${tx(ids)}`;
+    });
+  }
+
+  const empresas = await sql<{ id: string }[]>`select id from empresa where subdominio = ${SUBDOMINIO} and nombre_base = ${BASE}`;
+  if (empresas.length > 0) {
+    const ids = empresas.map(({ id }) => id);
+    await sql.begin(async (tx) => {
+      await borrarDependientes(tx as unknown as ConexionSql, "empresa", ids);
+      await tx`delete from empresa where id in ${tx(ids)}`;
+    });
+  }
+
+  await sql.unsafe(`drop database if exists "${BASE}" with (force)`);
+  console.log(`Limpio: ${clientes.length} cuentas, ${empresas.length} complejo y la base ${BASE} borrados.`);
+}
+
 /** Prepara las pruebas de carga (014). Úsalo solo con la base de desarrollo, nunca con producción. */
 async function prepararCarga() {
   cargarEntornoLocal();
   const cadena = process.env.DATABASE_URL;
   const clave = process.env.CLAVE_CARGA;
-  const cantidad = Number(process.argv[2] ?? 100);
+  const limpiando = process.argv[2] === "--limpiar";
+  const cantidad = Number(limpiando ? 0 : (process.argv[2] ?? 100));
 
   if (!cadena) throw new Error("Falta DATABASE_URL en apps/api/.dev.vars o en el entorno");
+  if (limpiando) {
+    const sql = abrirConexion(cadena);
+    try {
+      await limpiar(sql);
+    } finally {
+      await sql.end({ timeout: 5 });
+    }
+    return;
+  }
   if (!clave || clave.length < 12) throw new Error("Falta CLAVE_CARGA (mínimo 12 caracteres) en apps/api/.dev.vars");
   if (!Number.isInteger(cantidad) || cantidad < 1 || cantidad > MAXIMO) throw new Error(`Indica cuántas cuentas, de 1 a ${MAXIMO}.`);
 

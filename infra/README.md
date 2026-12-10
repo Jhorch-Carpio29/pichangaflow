@@ -14,6 +14,7 @@ Pasos manuales para publicar PichangaFlow en `pichangaflow.online`. Se hacen una
 | 8 | GitHub | Secretos y variables del despliegue |
 | 9 | Cloudflare Zero Trust | Segunda puerta del panel global |
 | 10 | UptimeRobot y Web Analytics | Monitoreo |
+| 16 | Cloudflare › zona | Borde: seguridad, velocidad y caché (feature 016) |
 
 ## 1 · Registros DNS
 
@@ -183,6 +184,50 @@ npx wrangler secret put FACTILIZA_TOKEN --env production -c apps/api/wrangler.js
 3. En local, ponlas en `apps/api/.dev.vars` (ese archivo no se sube).
 
 Las respuestas se guardan en el KV `pichangaflow-config` (DNI 1 día, RUC 30 días) y cada persona tiene un límite diario en Redis (cliente 5, personal 100). El clima usa Open-Meteo, que no pide clave.
+
+## 16 · Borde: seguridad, velocidad y caché (feature 016)
+
+Todo es gratis y se hace en la zona `pichangaflow.online`. No cambia el código: completa lo que el back y el front ya hacen.
+
+**Seguridad**
+
+- **SSL/TLS › Edge Certificates**:
+  - **HSTS**: sube `Max Age` a **12 meses** (el front y el back ya lo envían igual), con **Include subdomains**. Sin **Preload**.
+  - **TLS 1.3**: activado. **Minimum TLS Version** sigue en TLS 1.2.
+- **Security › WAF › Managed rules**: deja activo el **Cloudflare Free Managed Ruleset** (protege de ataques conocidos).
+- **Security › WAF › Custom rules › Create rule** (el plan gratis permite 5):
+
+| Campo | Valor |
+|---|---|
+| Rule name | `Rutas de ataque` |
+| Expression (Edit expression) | `(http.request.uri.path contains "/wp-") or (http.request.uri.path contains ".php") or (http.request.uri.path contains "/.env") or (http.request.uri.path contains "/.git")` |
+| Action | Block |
+
+- **Security › Bots**: **Block AI bots** activado. **Bot Fight Mode** sigue apagado (paso 3): bloquea la prueba de humo de GitHub Actions y la prueba de carga.
+
+**Velocidad**
+
+- **Speed › Optimization › Protocol optimization**: **HTTP/3 (with QUIC)**, **0-RTT** y **Early Hints** activados. Brotli ya viene activo.
+- **Caching › Tiered Cache**: **Smart Tiered Caching Topology** activado. Si un centro de datos no tiene la imagen, la pide a otro de Cloudflare antes que al Worker.
+- **Caching › Configuration**: **Browser Cache TTL** en **Respect Existing Headers**.
+- **No** crees reglas "Cache Everything" para las páginas: llevan la sesión de cada persona. Lo que se guarda lo decide el código:
+
+| Qué | Dónde se guarda | Cuánto |
+|---|---|---|
+| JS, CSS e íconos del front | Workers Assets (borde) y navegador | Un año; cambian de nombre en cada despliegue |
+| Logos, fotos y QR (`/api/archivos/*`) | Caché del borde (Cache API) y navegador | Un año; cambian de nombre al reemplazarse |
+| Vista pública del complejo (`/api/publico/complejo`) | Caché del borde y navegador, luego KV | 30 s |
+| Empresa de cada subdominio | Memoria del Worker | 15 s |
+
+**Para comprobarlo** (pide dos veces la misma foto o la vista pública; la segunda dice `x-cache: HIT`):
+
+```bash
+curl -sI https://canchas.pichangaflow.online/api/publico/complejo | grep -i -E "x-cache|strict-transport"
+curl -sI https://canchas.pichangaflow.online/api/publico/complejo | grep -i x-cache
+curl -sI https://canchas.pichangaflow.online/wp-login.php | head -1
+```
+
+La última debe responder `403`. En **Security › Events** aparece el bloqueo de la regla `Rutas de ataque`.
 
 ## Publicar
 

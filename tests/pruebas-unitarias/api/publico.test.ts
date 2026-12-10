@@ -104,12 +104,12 @@ describe("ruta pública", () => {
     return { ...dobles, app };
   }
 
-  it("responde sin sesión, con caché de un minuto", async () => {
+  it("responde sin sesión, con caché de medio minuto", async () => {
     const { app } = await crearEntorno();
     const respuesta = await app.request("/api/publico/complejo", { headers: { host: "canchas.localhost" } });
 
     expect(respuesta.status).toBe(200);
-    expect(respuesta.headers.get("cache-control")).toBe("public, max-age=60");
+    expect(respuesta.headers.get("cache-control")).toBe("public, max-age=30");
     expect(await respuesta.json()).toMatchObject({ nombre: "Canchas Lima" });
   });
 

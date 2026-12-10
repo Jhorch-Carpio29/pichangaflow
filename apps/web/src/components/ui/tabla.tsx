@@ -20,13 +20,13 @@ export function FilaTitulos({ className, ...props }: ComponentProps<"tr">) {
 }
 
 export function Titulo({ className, ...props }: ComponentProps<"th">) {
-  return <th scope="col" className={cn("px-5 py-3 text-xs font-semibold whitespace-nowrap text-texto-suave", className)} {...props} />;
+  return <th scope="col" className={cn("px-6 py-3 text-[0.6875rem] font-semibold tracking-wider whitespace-nowrap text-texto-suave uppercase", className)} {...props} />;
 }
 
 export function Fila({ className, ...props }: ComponentProps<"tr">) {
-  return <tr className={cn("border-b border-borde transition-colors last:border-0 hover:bg-superficie-suave", className)} {...props} />;
+  return <tr className={cn("border-b border-borde/70 transition-colors last:border-0 hover:bg-marca-suave/40", className)} {...props} />;
 }
 
 export function Celda({ className, ...props }: ComponentProps<"td">) {
-  return <td className={cn("px-5 py-3.5 whitespace-nowrap text-texto", className)} {...props} />;
+  return <td className={cn("px-6 py-3.5 whitespace-nowrap text-texto", className)} {...props} />;
 }

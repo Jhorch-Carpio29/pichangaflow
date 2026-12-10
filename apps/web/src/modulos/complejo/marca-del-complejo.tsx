@@ -18,17 +18,15 @@ export function useEmpresaActual() {
 }
 
 /**
- * Tonos de la marca a partir de un solo color: el fuerte, el suave y los del menú lateral.
+ * Tonos de la marca a partir de un solo color: el fuerte, el suave y el del degradado.
  * El color ya llega con contraste suficiente para texto blanco.
  */
 function tonosDeMarca(color: string): Record<string, string> {
   return {
     "--marca": color,
     "--marca-fuerte": `color-mix(in oklab, ${color} 82%, black)`,
-    "--marca-suave": `color-mix(in oklab, ${color} 14%, white)`,
-    "--lateral": color,
-    "--lateral-fondo": `color-mix(in oklab, ${color} 68%, black)`,
-    "--lateral-acento": `color-mix(in oklab, ${color} 22%, white)`,
+    "--marca-suave": `color-mix(in oklab, ${color} 12%, white)`,
+    "--marca-degradado": `color-mix(in oklab, ${color} 78%, white)`,
   };
 }
 

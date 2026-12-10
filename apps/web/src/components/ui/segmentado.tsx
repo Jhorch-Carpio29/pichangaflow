@@ -23,7 +23,7 @@ export function Segmentado<Valor extends string>({ etiqueta, nombre, opciones, v
             key={opcion.valor}
             className={cn(
               "flex cursor-pointer items-center justify-center gap-2 rounded-control border px-3 py-2 text-sm font-medium transition-colors has-focus-visible:ring-2 has-focus-visible:ring-marca [&_svg]:size-4",
-              valor === opcion.valor ? "border-marca bg-marca-suave text-marca-fuerte" : "border-borde-fuerte text-texto hover:bg-superficie-suave",
+              valor === opcion.valor ? "border-marca bg-marca-suave text-marca-fuerte shadow-[0_0_0_3px_color-mix(in_srgb,var(--marca)_15%,transparent)]" : "border-borde-fuerte bg-superficie text-texto hover:border-marca/50",
             )}
           >
             <input type="radio" name={nombre} value={opcion.valor} checked={valor === opcion.valor} onChange={() => alCambiar(opcion.valor)} className="sr-only" />

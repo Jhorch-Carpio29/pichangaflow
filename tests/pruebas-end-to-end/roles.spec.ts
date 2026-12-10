@@ -40,6 +40,26 @@ test.describe("cada rol ve su propio panel", () => {
     });
   }
 
+  test("el buscador (Ctrl + K) lleva a cualquier pantalla del rol escribiendo su nombre", async ({ page }) => {
+    await conRol(page, "cajero");
+    await page.goto(`${COMPLEJO}/panel/agenda`);
+    await expect(page.getByRole("heading", { level: 1, name: "Agenda del día" })).toBeVisible();
+
+    await page.keyboard.press("ControlOrMeta+k");
+    const buscador = page.getByRole("dialog", { name: "Buscar pantalla" });
+    await buscador.getByLabel("Nombre de la pantalla").fill("zzz");
+    await expect(buscador.getByText("Sin resultados para “zzz”.")).toBeVisible();
+
+    await buscador.getByLabel("Nombre de la pantalla").fill("tien");
+    await expect(buscador.getByRole("link").first()).toHaveText(/Tienda/);
+    await expect(buscador.getByRole("link", { name: /Personal/ })).toHaveCount(0);
+    await sinErroresDeAccesibilidad(page);
+    await page.keyboard.press("Enter");
+
+    await expect(page).toHaveURL(`${COMPLEJO}/panel/tienda`);
+    await expect(page.getByRole("heading", { level: 1, name: "Tienda" })).toBeVisible();
+  });
+
   test("un cajero que abre una pantalla del admin vuelve a su inicio", async ({ page }) => {
     await conRol(page, "cajero");
     await page.goto(`${COMPLEJO}/panel/personal`);

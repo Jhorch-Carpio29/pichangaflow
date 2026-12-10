@@ -24,18 +24,18 @@ export function Dialogo({ disparador, titulo, descripcion, abierto, alCambiarAbi
     <Dialog.Root open={abierto} onOpenChange={alCambiarAbierto}>
       {disparador && <Dialog.Trigger asChild>{disparador}</Dialog.Trigger>}
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-menu/60" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-texto/40 backdrop-blur-[2px]" />
         <Dialog.Content
-          className={`fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-tarjeta bg-superficie p-6 shadow-elevada ${ancho === "lg" ? "max-w-xl" : "max-w-md"}`}
+          className={`fixed top-1/2 left-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-tarjeta bg-superficie p-6 shadow-elevada sm:p-7 ${ancho === "lg" ? "max-w-xl" : "max-w-md"}`}
         >
-          <Dialog.Title className="pr-8 font-titulo text-lg font-semibold text-texto">{titulo}</Dialog.Title>
+          <Dialog.Title className="pr-8 font-titulo text-xl font-semibold text-texto">{titulo}</Dialog.Title>
           <Dialog.Description className={descripcion ? "mt-1 text-sm text-texto-suave" : "sr-only"}>
             {descripcion ?? titulo}
           </Dialog.Description>
-          <div className="mt-4">{children}</div>
+          <div className="mt-5">{children}</div>
           <Dialog.Close
             aria-label="Cerrar"
-            className="absolute top-4 right-4 grid size-8 place-items-center rounded-control text-texto-suave transition-colors hover:bg-fondo"
+            className="absolute top-5 right-5 grid size-8 place-items-center rounded-lg text-texto-suave transition-colors hover:bg-fondo hover:text-texto"
           >
             <X className="size-4" aria-hidden="true" />
           </Dialog.Close>

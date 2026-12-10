@@ -4,12 +4,12 @@
 
 ## Parte 1: Base visual
 
-- [ ] T001 Tokens nuevos de color, sombras, radios y degradado de marca en apps/web/src/app/globals.css y marca-del-complejo.tsx
-- [ ] T002 [US1] Menú lateral claro con grupos y opción activa en apps/web/src/components/panel/menu-lateral.tsx y navegacion-menu.tsx
-- [ ] T003 [US1] Barra superior y encabezado de página con la ruta en apps/web/src/components/panel/barra-superior.tsx y plantilla-panel.tsx
-- [ ] T004 [US2] Buscador rápido con Ctrl + K en apps/web/src/components/panel/buscador.tsx
-- [ ] T005 [US1] Componentes comunes con el nuevo estilo en apps/web/src/components/ui/
-- [ ] T006 Prueba e2e del buscador y revisión de las pruebas existentes
+- [x] T001 Tokens nuevos de color, sombras, radios y degradado de marca en apps/web/src/app/globals.css y marca-del-complejo.tsx
+- [x] T002 [US1] Menú lateral claro con grupos y opción activa en apps/web/src/components/panel/menu-lateral.tsx y navegacion-menu.tsx
+- [x] T003 [US1] Barra superior y encabezado de página con la ruta en apps/web/src/components/panel/barra-superior.tsx y plantilla-panel.tsx
+- [x] T004 [US2] Buscador rápido con Ctrl + K en apps/web/src/components/panel/buscador.tsx
+- [x] T005 [US1] Componentes comunes con el nuevo estilo en apps/web/src/components/ui/
+- [x] T006 Prueba e2e del buscador y revisión de las pruebas existentes
 
 ## Parte 2: Dashboards
 

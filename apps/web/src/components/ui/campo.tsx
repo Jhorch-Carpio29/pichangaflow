@@ -23,8 +23,8 @@ export function Campo({ etiqueta, ayuda, error, className, id, ...props }: Campo
         aria-invalid={Boolean(error) || undefined}
         aria-describedby={detalle ? idDetalle : undefined}
         className={cn(
-          "h-10 w-full rounded-control border border-borde-fuerte bg-superficie px-3 text-sm text-texto transition-colors placeholder:text-texto-suave disabled:cursor-not-allowed disabled:bg-superficie-suave disabled:opacity-70",
-          error && "border-error",
+          "h-10 w-full rounded-control border border-borde-fuerte bg-superficie px-3.5 text-sm text-texto transition-[border-color,box-shadow] placeholder:text-texto-suave/80 hover:border-texto-suave/60 focus:border-marca focus:ring-4 focus:ring-marca/15 focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-superficie-suave disabled:opacity-70",
+          error && "border-error focus:border-error focus:ring-error/15",
           className,
         )}
         {...props}

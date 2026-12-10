@@ -8,7 +8,8 @@
     "desplegar": "wrangler deploy --env production",
     "tipos": "tsc --noEmit",
     "migrar": "tsx scripts/migrar.ts",
-    "crear-admin": "tsx scripts/crear-admin.ts"
+    "crear-admin": "tsx scripts/crear-admin.ts",
+    "preparar-carga": "tsx scripts/preparar-carga.ts"
   },
   "dependencies": {
     "@hono/zod-openapi": "^1.6.3",

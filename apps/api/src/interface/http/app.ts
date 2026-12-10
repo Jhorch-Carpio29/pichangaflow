@@ -22,6 +22,7 @@ import { registrarRutasHorario } from "./rutas/horario";
 import { registrarRutasEmpresas } from "./rutas/empresas";
 import { registrarRutasPersonal } from "./rutas/personal";
 import { registrarRutasPlataforma } from "./rutas/plataforma";
+import { registrarRutasExternos } from "./rutas/externos";
 import { registrarRutasPoliticas } from "./rutas/politicas";
 import { registrarRutaPublico } from "./rutas/publico";
 import { registrarRutasCaja } from "./rutas/caja";
@@ -45,12 +46,14 @@ const ESTADO_HTTP: Record<CodigoError, ContentfulStatusCode> = {
   correo_no_enviado: 502,
   credenciales_invalidas: 401,
   datos_invalidos: 422,
+  documento_no_encontrado: 404,
   empresa_no_encontrada: 404,
   empresa_suspendida: 403,
   enlace_invalido: 410,
   es_personal: 409,
   limite_alcanzado: 409,
   limite_chatbot: 429,
+  limite_consultas: 429,
   no_autenticado: 401,
   personal_duplicado: 409,
   persona_no_encontrada: 404,
@@ -83,13 +86,14 @@ export function crearApp<Env extends object>(opciones: OpcionesApp<Env>) {
 
   registrarRutaSalud(app, opciones.verificadorPara);
 
-  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/planes/*", "/api/plataforma/*", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/clientes-mostrador", "/api/comprobantes", "/api/comprobantes/*", "/api/productos", "/api/productos/*", "/api/inventario", "/api/ventas", "/api/ventas/*", "/api/devoluciones", "/api/devoluciones/*", "/api/eventos", "/api/eventos/*", "/api/mis-eventos", "/api/entradas/*", "/api/puerta", "/api/puerta/*", "/api/cochera", "/api/cochera/*", "/api/reportes/*", "/api/auditoria", "/api/avisos", "/api/avisos/*", "/api/cuenta/*", "/api/chatbot", "/api/chatbot/*", "/api/conocimiento", "/api/conocimiento/*", "/api/archivos/*"]) {
+  for (const ruta of ["/api/acceso/*", "/api/cuentas", "/api/empresas", "/api/empresas/*", "/api/planes", "/api/planes/*", "/api/plataforma/*", "/api/empresa-actual", "/api/personal", "/api/personal/*", "/api/complejo/*", "/api/canchas", "/api/canchas/*", "/api/horario", "/api/turnos", "/api/calendario", "/api/feriados/*", "/api/cierres", "/api/cierres/*", "/api/bloqueos", "/api/bloqueos/*", "/api/medios-pago", "/api/medios-pago/*", "/api/publico/*", "/api/en-vivo", "/api/reservas", "/api/reservas/*", "/api/pagos/*", "/api/agenda", "/api/caja/*", "/api/clientes-mostrador", "/api/comprobantes", "/api/comprobantes/*", "/api/productos", "/api/productos/*", "/api/inventario", "/api/ventas", "/api/ventas/*", "/api/devoluciones", "/api/devoluciones/*", "/api/eventos", "/api/eventos/*", "/api/mis-eventos", "/api/entradas/*", "/api/puerta", "/api/puerta/*", "/api/cochera", "/api/cochera/*", "/api/reportes/*", "/api/auditoria", "/api/avisos", "/api/avisos/*", "/api/cuenta/*", "/api/chatbot", "/api/chatbot/*", "/api/conocimiento", "/api/conocimiento/*", "/api/archivos/*", "/api/consultas/*"]) {
     app.use(ruta, prepararPeticion(opciones));
   }
 
   registrarRutasAcceso(app);
   registrarRutasEmpresas(app);
   registrarRutasPlataforma(app);
+  registrarRutasExternos(app);
   registrarRutaEmpresaActual(app);
   registrarRutasPersonal(app);
   registrarRutasComplejo(app);

@@ -81,7 +81,7 @@ Qué se usa, para qué y cuánto cuesta. Los precios y cuotas son referencias de
 
 | Servicio | Uso | Costo |
 |---|---|---|
-| APIs de DNI y RUC (3 en cadena) | Autocompletar datos personales y de empresa (RF-EXT-01/02). Candidatas: Decolecta (antes apis.net.pe), apiperu.dev y Factiliza; se confirma la cuota y los términos de cada una | Planes gratis con cuota diaria o mensual |
+| APIs de DNI y RUC (3 en cadena) | Autocompletar datos personales y de empresa (RF-EXT-01/02). En cadena: Decolecta (antes apis.net.pe), apiperu.dev y Factiliza, con plazo total de 2 s, caché en KV y límite diario por persona (013) | Planes gratis con cuota diaria o mensual |
 | Resend (respaldo: Brevo) | Correos transaccionales | Gratis: ≈ 3,000/mes (Resend) · ≈ 300/día (Brevo) |
 | Yape / Plin | Cobro por QR con captura | Gratis |
 | Culqi | Cobro con tarjeta, **solo en la demo** | Comisión por cobro, aprox. 3–4 % + IGV |

@@ -16,12 +16,14 @@ import { horaDe, MapaEnVivo, SelectorFecha, siguienteSeleccion, TurnosDeCancha }
 import { CamposCobro, useCobro } from "../cobro";
 import { EmitirComprobante } from "../comprobante/emitir-comprobante";
 import { ExigeTurno } from "../exige-turno";
+import { useConsultaDni } from "@/modulos/externos/api";
 import { useCanchasDelComplejo, useClientePorDni, useRegistrarCliente, useReservarEnMostrador } from "./api";
 
 // ── 1 · Cliente ─────────────────────────────────────────────────
 
 function RegistrarCliente({ dni, alRegistrar }: { dni: string; alRegistrar: (cliente: ClienteMostrador) => void }) {
   const registrar = useRegistrarCliente();
+  const persona = useConsultaDni(dni);
   const [errores, setErrores] = useState<Record<string, string>>({});
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
@@ -40,7 +42,15 @@ function RegistrarCliente({ dni, alRegistrar }: { dni: string; alRegistrar: (cli
       </p>
       {registrar.error && <Aviso tono="error" titulo={registrar.error.message} />}
       <div className="grid gap-3 sm:grid-cols-2">
-        <Campo etiqueta="Nombre y apellido" name="nombre" autoComplete="off" error={errores.nombre} />
+        <Campo
+          key={persona.data?.nombreCompleto ?? "a-mano"}
+          etiqueta="Nombre y apellido"
+          name="nombre"
+          autoComplete="off"
+          defaultValue={persona.data?.nombreCompleto}
+          ayuda={persona.isFetching ? "Buscando el nombre…" : persona.error ? persona.error.message : undefined}
+          error={errores.nombre}
+        />
         <Campo etiqueta="Celular" name="celular" inputMode="numeric" maxLength={9} autoComplete="off" placeholder="9XXXXXXXX" error={errores.celular} />
       </div>
       <Campo etiqueta="Correo (opcional)" name="correo" type="email" autoComplete="off" ayuda="Para enviarle su comprobante." error={errores.correo} />

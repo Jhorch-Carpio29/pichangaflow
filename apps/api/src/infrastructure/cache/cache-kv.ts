@@ -3,7 +3,7 @@ import type { CachePublica } from "../../application/puertos/complejo";
 /** Lo que usamos del espacio Workers KV que Cloudflare entrega al Worker. */
 export type EspacioKV = {
   get(clave: string, tipo: "json"): Promise<unknown>;
-  put(clave: string, valor: string): Promise<void>;
+  put(clave: string, valor: string, opciones?: { expirationTtl?: number }): Promise<void>;
   delete(clave: string): Promise<void>;
 };
 

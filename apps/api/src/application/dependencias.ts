@@ -32,6 +32,7 @@ import type { RepositorioEventos } from "./puertos/eventos";
 import type { AprovisionadorBases, Auditoria, RepositorioEmpresas, RepositorioPlanes } from "./puertos/empresas";
 import type { CacheDisponibilidad, CandadoHorarios, RepositorioReservas, SalaEnVivo } from "./puertos/reservas";
 import type { RepositorioPlataforma } from "./puertos/plataforma";
+import type { CacheExterna, ConsultaDocumentos, FuenteClima, LimiteConsultas } from "./puertos/externos";
 import type { RepositorioTienda } from "./puertos/tienda";
 
 /** Todo lo que los casos de uso necesitan del exterior. */
@@ -87,6 +88,12 @@ export type Dependencias = {
   fuenteFeriados: FuenteFeriados;
   archivos: AlmacenArchivos;
   cachePublica: CachePublica;
+  /** DNI y RUC en APIs externas, con respaldo en cadena. */
+  documentos: ConsultaDocumentos;
+  clima: FuenteClima;
+  /** Respuestas de servicios externos guardadas un tiempo (KV). */
+  cacheExterna: CacheExterna;
+  limiteConsultas: LimiteConsultas;
   /** Libera las conexiones abiertas para la petición. */
   cerrar(): Promise<void>;
 };

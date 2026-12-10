@@ -30,6 +30,10 @@ export type Entorno = {
   AI?: EnlaceIA;
   /** Nombre del AI Gateway (caché, límites y registro de la IA). Opcional. */
   AI_GATEWAY?: string;
+  /** Claves de las APIs de DNI y RUC (RF-EXT-01/02). Opcionales: sin ellas se escribe a mano. */
+  DECOLECTA_TOKEN?: string;
+  APIPERU_TOKEN?: string;
+  FACTILIZA_TOKEN?: string;
 };
 
 /** Configuración ya validada que usan los adaptadores. */
@@ -47,11 +51,12 @@ export type Configuracion = {
   salas: EspacioSalas | null;
   redis: { url: string; token: string } | null;
   ia: { enlace: EnlaceIA; gateway: string | null } | null;
+  documentos: { decolecta?: string; apiperu?: string; factiliza?: string };
 };
 
 /** Configuración de desarrollo: una sola conexión, correo en consola y sin Turnstile. */
 export function configuracionLocal(cadena: string): Configuracion {
-  return { cadenaControl: cadena, cadenaDirecta: cadena, esLocal: true, resend: null, secretoTurnstile: null, cubeta: null, espacioKV: null, salas: null, redis: null, ia: null };
+  return { cadenaControl: cadena, cadenaDirecta: cadena, esLocal: true, resend: null, secretoTurnstile: null, cubeta: null, espacioKV: null, salas: null, redis: null, ia: null, documentos: {} };
 }
 
 /** Dirección de cada complejo para los correos de las tareas programadas, que no tienen una petición de donde sacarla. */
@@ -98,5 +103,6 @@ export function leerConfiguracion(entorno: Entorno): Configuracion {
     salas: entorno.SALA_EMPRESA ?? null,
     redis: entorno.UPSTASH_REDIS_REST_URL && entorno.UPSTASH_REDIS_REST_TOKEN ? { url: entorno.UPSTASH_REDIS_REST_URL, token: entorno.UPSTASH_REDIS_REST_TOKEN } : null,
     ia: entorno.AI ? { enlace: entorno.AI, gateway: entorno.AI_GATEWAY ?? null } : null,
+    documentos: { decolecta: entorno.DECOLECTA_TOKEN, apiperu: entorno.APIPERU_TOKEN, factiliza: entorno.FACTILIZA_TOKEN },
   };
 }

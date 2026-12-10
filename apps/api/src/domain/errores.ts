@@ -23,6 +23,7 @@ export type CodigoError =
   | "plan_no_encontrado"
   | "recurso_no_encontrado"
   | "ruc_duplicado"
+  | "plan_duplicado"
   | "sin_permiso"
   | "sin_stock"
   | "sin_turno_caja"

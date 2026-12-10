@@ -5,7 +5,7 @@ import { CalendarCheck, MessageCircle, RotateCcw, Send, X } from "lucide-react";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Boton } from "@/components/ui/boton";
 import { cn } from "@/lib/cn";
-import { ErrorChat, preguntar, useInicioChat } from "./api";
+import { ErrorChat, preguntar, useInicioChat, type RutaChat } from "./api";
 
 const CLAVE_CONVERSACION = "pf-chatbot";
 /** Evento que escucha la disponibilidad de la página para cambiar de día sin recargar. */
@@ -72,6 +72,7 @@ function TextoAsistente({ texto }: { texto: string }) {
 
 /** Qué ofrece el asistente según el rol del panel. */
 function saludoDe(rol: RolChat | undefined): string {
+  if (rol === "admin_global") return "te ayudo a usar tu panel y con las cifras de la plataforma. Solo leo, no cambio nada.";
   if (rol === "admin_empresa" || rol === "cajero" || rol === "garitero") {
     return "te ayudo a usar tu panel y con los datos de hoy. Solo leo, no cambio nada.";
   }
@@ -108,13 +109,13 @@ function leerConversacion(): MensajeChat[] {
  * Asistente virtual del complejo (RF-IA-01 a 04): botón flotante con un robot abajo a la derecha.
  * La conversación vive solo en esta pestaña; al servidor van los últimos 10 mensajes.
  */
-export function BotonChatbot({ className }: { className?: string }) {
+export function BotonChatbot({ className, ruta = "/api/chatbot" }: { className?: string; ruta?: RutaChat }) {
   const [abierto, setAbierto] = useState(false);
   const [mensajes, setMensajes] = useState<MensajeChat[]>(leerConversacion);
   const [escribiendo, setEscribiendo] = useState<string | null>(null);
   const [error, setError] = useState<ErrorChat | null>(null);
   const [pregunta, setPregunta] = useState("");
-  const inicio = useInicioChat(abierto);
+  const inicio = useInicioChat(abierto, ruta);
   const idPanel = useId();
   const boton = useRef<HTMLButtonElement>(null);
   const entrada = useRef<HTMLTextAreaElement>(null);
@@ -140,7 +141,7 @@ export function BotonChatbot({ className }: { className?: string }) {
     setError(null);
     setEscribiendo("");
     try {
-      const respuesta = await preguntar(conversacion.slice(-LIMITES_CHATBOT.historia), setEscribiendo);
+      const respuesta = await preguntar(conversacion.slice(-LIMITES_CHATBOT.historia), setEscribiendo, ruta);
       setMensajes([...conversacion, { rol: "asistente", texto: respuesta }]);
     } catch (falla) {
       setError(falla instanceof ErrorChat ? falla : new ErrorChat("El asistente no pudo responder.", false));

@@ -26,6 +26,7 @@ export const EJEMPLOS_CHAT: Record<RolChat, string[]> = {
   admin_empresa: ["¿Cuánto llevamos vendido hoy?", "¿Qué productos están con poco stock?", "¿Dónde cambio las tarifas?"],
   cajero: ["¿Cuántos pagos hay por verificar?", "¿Cómo registro una reserva en mostrador?", "¿Dónde cierro mi turno de caja?"],
   garitero: ["¿Qué canchas están ocupadas hoy?", "¿Cómo registro un auto en la cochera?", "¿Dónde escaneo las entradas?"],
+  admin_global: ["¿Cuántas empresas están activas?", "¿Qué empresa vendió más este mes?", "¿Qué suscripciones están por vencer?"],
 };
 
 /** Rol del chat a partir del rol de la sesión en este complejo; sin sesión, el público. */
@@ -33,7 +34,10 @@ export function rolDelChat(rol: string | null | undefined): RolChat {
   return rol === "cliente" || rol === "admin_empresa" || rol === "cajero" || rol === "garitero" ? rol : "publico";
 }
 
-const NOMBRE_ROL: Record<Exclude<RolChat, "publico">, string> = {
+/** Roles de un complejo con guía de su menú. */
+type RolDelComplejo = Exclude<RolChat, "publico" | "admin_global">;
+
+const NOMBRE_ROL: Record<RolDelComplejo, string> = {
   cliente: "un cliente con cuenta",
   admin_empresa: "el administrador del complejo",
   cajero: "un cajero del complejo",
@@ -41,7 +45,7 @@ const NOMBRE_ROL: Record<Exclude<RolChat, "publico">, string> = {
 };
 
 /** Dónde se hace cada tarea en el menú de cada rol (debe seguir a `apps/web/src/config/menus.ts`). */
-const GUIA_DEL_MENU: Record<Exclude<RolChat, "publico">, string[]> = {
+const GUIA_DEL_MENU: Record<RolDelComplejo, string[]> = {
   cliente: [
     "Inicio del complejo: ver la disponibilidad, elegir turnos y pulsar Separar; luego pagar con Yape o Plin y subir la captura.",
     "Mis reservas: ver, pagar, reprogramar o cancelar sus reservas.",
@@ -102,7 +106,7 @@ export function resumenParaRol(rol: RolChat, resumen: ResumenDia): string[] {
 
 /** Lo que el asistente sabe del rol: con quién habla, su menú y sus datos de hoy. */
 export function contextoDelRol(rol: RolChat, resumen: ResumenDia | null): string {
-  if (rol === "publico") return "";
+  if (rol === "publico" || rol === "admin_global") return "";
   const lineas = [`Hablas con ${NOMBRE_ROL[rol]}, en su panel. Su menú:`, ...GUIA_DEL_MENU[rol].map((linea) => `- ${linea}`)];
   if (resumen) lineas.push(...resumenParaRol(rol, resumen));
   return lineas.join("\n");
@@ -187,6 +191,8 @@ export type DatosDelComplejo = {
   tarifas: Map<string, TarifasCancha>;
   politicas: Politicas;
   fichas: Ficha[];
+  /** Preguntas frecuentes de la plataforma (RF-AG-10): valen menos que las del complejo. */
+  generales?: Ficha[];
   dias: Disponibilidad[];
 };
 
@@ -230,7 +236,7 @@ function lineaDisponibilidad(dia: Disponibilidad, canchas: Map<string, string>):
 }
 
 /** Los datos del complejo en texto para la IA. */
-export function contextoEnTexto({ complejo, tarifas, politicas, fichas, dias }: DatosDelComplejo): string {
+export function contextoEnTexto({ complejo, tarifas, politicas, fichas, generales = [], dias }: DatosDelComplejo): string {
   const canchas = new Map(complejo.canchas.map(({ id, nombre }) => [id, nombre]));
   const lineas = [`Complejo: ${complejo.nombre}`];
   const agregar = (etiqueta: string, valor: string | null) => valor && lineas.push(`${etiqueta}: ${valor}`);
@@ -263,6 +269,11 @@ export function contextoEnTexto({ complejo, tarifas, politicas, fichas, dias }: 
   if (fichas.length > 0) {
     lineas.push("Información que publicó el complejo:");
     for (const { titulo, texto } of fichas) lineas.push(`- ${titulo}: ${texto.replace(/\s+/g, " ")}`);
+  }
+
+  if (generales.length > 0) {
+    lineas.push("Preguntas frecuentes de PichangaFlow, la plataforma de reservas (si contradicen al complejo, manda el complejo):");
+    for (const { titulo, texto } of generales) lineas.push(`- ${titulo}: ${texto.replace(/\s+/g, " ")}`);
   }
 
   lineas.push("Disponibilidad en hora de Lima (solo estos días; el resto está ocupado o no se consultó):", ...dias.map((dia) => lineaDisponibilidad(dia, canchas)));

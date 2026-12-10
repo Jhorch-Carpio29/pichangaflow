@@ -77,7 +77,17 @@ export const esquemaEmpresa = z.object({
   creadoEn: z.iso.datetime(),
 });
 
-export const esquemaPlan = z.object({ id: z.uuid(), nombre: z.string() });
+const limitePlan = (que: string) => z.number().int(`Escribe un número entero de ${que}.`).min(1, `Mínimo 1 ${que.replace(/s$/, "")}.`).max(100, `Máximo 100 ${que}.`);
+
+/** Lo que el Admin Global define de un plan (RF-AG-08). El precio va en céntimos. */
+export const esquemaDatosPlan = z.object({
+  nombre: z.string().trim().min(3, "Escribe al menos 3 caracteres.").max(40, "Usa como máximo 40 caracteres."),
+  precioMensual: z.number().int().min(0, "El precio no puede ser negativo.").max(10_000_000),
+  maxCanchas: limitePlan("canchas"),
+  maxPersonal: limitePlan("personas"),
+});
+
+export const esquemaPlan = esquemaDatosPlan.extend({ id: z.uuid(), nombre: z.string() });
 
 export const esquemaEmpresaPublica = z.object({
   /** Para marcarla como favorita. */
@@ -94,4 +104,5 @@ export type EditarEmpresa = z.infer<typeof esquemaEditarEmpresa>;
 export type EstadoEmpresa = z.infer<typeof esquemaEstadoEmpresa>;
 export type EmpresaResumen = z.infer<typeof esquemaEmpresa>;
 export type PlanResumen = z.infer<typeof esquemaPlan>;
+export type DatosPlan = z.infer<typeof esquemaDatosPlan>;
 export type EmpresaPublica = z.infer<typeof esquemaEmpresaPublica>;

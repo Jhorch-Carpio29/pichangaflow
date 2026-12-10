@@ -66,7 +66,7 @@ describe("venta en la tienda (FR-017, FR-018)", () => {
   });
 
   it("repetir el cobro con el mismo id no vende dos veces", async () => {
-    const { deps, caja, carrito, adminCtx } = await enTienda();
+    const { deps, caja, carrito, adminCtx, plataforma } = await enTienda();
     const mismo = carrito();
 
     const primera = await vender(mismo, caja, deps);
@@ -75,6 +75,8 @@ describe("venta en la tienda (FR-017, FR-018)", () => {
     expect(segunda.id).toBe(primera.id);
     expect(await stockDe("Agua", adminCtx, deps)).toBe(8);
     expect(await movimientosDelTurno(caja, deps)).toHaveLength(1);
+    // El panel global cuenta la venta una sola vez (RF-AG-06).
+    expect([...plataforma.actividad.values()]).toEqual([{ reservas: 0, ventas: 550 }]);
   });
 
   it("sin turno abierto no se vende", async () => {

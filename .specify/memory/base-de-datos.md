@@ -22,10 +22,12 @@ Redis y KV son solo caché: si se borran, todo se reconstruye desde Neon.
 | Entidad | Qué representa | Datos principales |
 |---|---|---|
 | Usuario | Toda persona con cuenta: Admin Global, personal y clientes | Correo único, hash de contraseña, nombre, DNI, celular, correo verificado, estado, si es Admin Global, fecha de eliminación |
-| Empresa | Un complejo deportivo cliente del SaaS | Nombre, RUC, subdominio único, estado (activa o suspendida), plan, nombre de su base, clave del logo en R2 y color de marca |
+| Empresa | Un complejo deportivo cliente del SaaS | Nombre, RUC, subdominio único, estado (activa o suspendida), plan, nombre de su base, clave del logo en R2, color de marca y hasta cuándo está pagada (012) |
 | Membresía | Qué rol tiene un usuario en una empresa | Usuario, empresa, rol (Admin de empresa, Cajero o Garitero), estado |
-| Plan | Lo que incluye cada suscripción | Nombre, precio mensual, máximo de canchas y de personal, módulos |
-| Pago de suscripción | Cobro mensual a la empresa | Empresa, periodo, monto, fecha, registrado por |
+| Plan | Lo que incluye cada suscripción | Nombre único, precio mensual, máximo de canchas y de personal activo (los módulos por plan quedan para después) |
+| Pago de suscripción | Pago hecho fuera del sistema y registrado a mano (012) | Empresa, monto, meses, medio, nota, desde, hasta, registrado por, fecha |
+| Aviso de suscripción | Vencimientos ya avisados por correo, para no repetir el aviso de 7 días (012) | Empresa, fecha de vencimiento |
+| Actividad diaria | Reservas creadas y ventas de tienda por empresa y día, para el panel global sin abrir la base de cada empresa (012) | Empresa, fecha, reservas, ventas |
 | Sesión | Ingreso activo de un usuario | Hash del token, usuario, vencimiento |
 | Intento de ingreso | Intentos fallidos, para bloquear ataques | Correo, IP, fecha |
 | Token de acceso | Enlaces de un solo uso: confirmar correo, invitación, recuperar contraseña, cambiar el correo | Usuario, tipo, hash del token, dato (el correo nuevo), vence, usado |
@@ -33,7 +35,8 @@ Redis y KV son solo caché: si se borran, todo se reconstruye desde Neon.
 | Versión de migración | Qué migración tiene aplicada cada base de empresa | Empresa, versión, fecha |
 | Auditoría global | Acciones del Admin Global y accesos | Usuario, acción, antes y después, IP, fecha |
 | Uso del chatbot | Mensajes al chatbot por día: una fila por persona (cuenta o huella de la conexión) y una `*` por complejo, para el límite de 30 y el tope de 300 (011) | Empresa, quién, fecha, mensajes |
-| Conocimiento global | Preguntas frecuentes de la plataforma para el chatbot | Pregunta, respuesta |
+| Conocimiento global | Preguntas frecuentes de la plataforma para el chatbot de todos los complejos, máximo 30 (012) | Título, texto |
+| Uso del chatbot global | Mensajes del robot del panel global por persona y día, límite de 30 (012) | Quién, fecha, mensajes |
 | Feriado nacional | Feriados del Perú, comunes a todas las empresas (se cargan solos desde Nager.Date) | Fecha, nombre |
 
 Un cliente tiene **una sola cuenta** (Usuario) para todos los complejos. El personal es Usuario con Membresía en su empresa.

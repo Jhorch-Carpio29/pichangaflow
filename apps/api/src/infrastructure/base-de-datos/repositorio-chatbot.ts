@@ -3,7 +3,7 @@ import { and, asc, count, eq, sql } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { RepositorioConocimiento, ResultadoUso, UsoChatbot } from "../../application/puertos/chatbot";
 import { enEmpresa, type BaseEmpresa, type TransaccionEmpresa } from "./conexion-empresa";
-import { usoChatbot } from "./esquema-control";
+import { usoChatbot, usoChatbotGlobal } from "./esquema-control";
 import { conocimiento } from "./esquema-empresa";
 
 const TOTAL_EMPRESA = "*";
@@ -41,6 +41,25 @@ export class UsoChatbotPostgres implements UsoChatbot {
       .select({ mensajes: usoChatbot.mensajes })
       .from(usoChatbot)
       .where(and(eq(usoChatbot.empresaId, empresaId), eq(usoChatbot.quien, quien), eq(usoChatbot.fecha, fecha)))
+      .limit(1);
+    return fila?.mensajes ?? 0;
+  }
+
+  async contarGlobal(quien: string, fecha: string, limite: number): Promise<boolean> {
+    const filas = (await this.db.execute(sql`
+      insert into uso_chatbot_global (quien, fecha, mensajes) values (${quien}, ${fecha}, 1)
+      on conflict (quien, fecha) do update set mensajes = uso_chatbot_global.mensajes + 1
+      where uso_chatbot_global.mensajes < ${limite}
+      returning mensajes
+    `)) as unknown as unknown[];
+    return filas.length > 0;
+  }
+
+  async usadosGlobal(quien: string, fecha: string): Promise<number> {
+    const [fila] = await this.db
+      .select({ mensajes: usoChatbotGlobal.mensajes })
+      .from(usoChatbotGlobal)
+      .where(and(eq(usoChatbotGlobal.quien, quien), eq(usoChatbotGlobal.fecha, fecha)))
       .limit(1);
     return fila?.mensajes ?? 0;
   }

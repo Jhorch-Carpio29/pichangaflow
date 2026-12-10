@@ -171,4 +171,65 @@ export const MIGRACIONES_CONTROL: readonly Migracion[] = [
       create index uso_chatbot_fecha on uso_chatbot (fecha);
     `,
   },
+  {
+    version: 6,
+    nombre: "panel_global",
+    sql: `
+      -- Planes con precio y suscripciones pagadas a mano (RF-AG-08, RF-AG-09).
+      alter table plan add column precio_mensual integer not null default 0 check (precio_mensual >= 0);
+      update plan set precio_mensual = 9900 where nombre = 'Básico';
+      update plan set precio_mensual = 19900 where nombre = 'Profesional';
+      alter table empresa add column pagada_hasta date;
+
+      create table pago_suscripcion (
+        id uuid primary key default gen_random_uuid(),
+        empresa_id uuid not null references empresa (id) on delete cascade,
+        monto integer not null check (monto >= 0),
+        meses integer not null check (meses between 1 and 12),
+        medio text not null,
+        nota text,
+        desde date not null,
+        hasta date not null,
+        registrado_por uuid references usuario (id),
+        creado_en timestamptz not null default now()
+      );
+      create index pago_suscripcion_empresa on pago_suscripcion (empresa_id, creado_en desc);
+
+      -- Un solo aviso por vencimiento (RF-AG-09).
+      create table aviso_suscripcion (
+        empresa_id uuid not null references empresa (id) on delete cascade,
+        vence date not null,
+        primary key (empresa_id, vence)
+      );
+
+      -- Reservas y ventas por empresa y día para el panel global, sin abrir la base de cada empresa (RF-AG-06).
+      create table actividad_diaria (
+        empresa_id uuid not null references empresa (id) on delete cascade,
+        fecha date not null,
+        reservas integer not null default 0,
+        ventas integer not null default 0,
+        primary key (empresa_id, fecha)
+      );
+      create index actividad_diaria_fecha on actividad_diaria (fecha);
+
+      -- Preguntas frecuentes de la plataforma para el chatbot de todos los complejos (RF-AG-10).
+      create table conocimiento_global (
+        id uuid primary key default gen_random_uuid(),
+        titulo text not null,
+        texto text not null,
+        creado_en timestamptz not null default now(),
+        actualizado_en timestamptz not null default now()
+      );
+
+      -- Mensajes del robot del panel global por persona y día.
+      create table uso_chatbot_global (
+        quien text not null,
+        fecha date not null,
+        mensajes integer not null default 0 check (mensajes >= 0),
+        primary key (quien, fecha)
+      );
+
+      create index auditoria_global_accion on auditoria_global (accion, id desc);
+    `,
+  },
 ];

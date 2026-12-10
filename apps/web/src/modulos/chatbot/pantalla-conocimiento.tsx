@@ -11,11 +11,11 @@ import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
-import { useBorrarFicha, useFichas, useGuardarFicha } from "./api";
+import { useBorrarFicha, useFichas, useGuardarFicha, type RutaFichas } from "./api";
 
 /** Crear o editar una ficha. */
-function FormularioFicha({ ficha, alTerminar }: { ficha?: FichaGuardada; alTerminar: () => void }) {
-  const guardar = useGuardarFicha();
+function FormularioFicha({ ruta, ficha, alTerminar }: { ruta: RutaFichas; ficha?: FichaGuardada; alTerminar: () => void }) {
+  const guardar = useGuardarFicha(ruta);
   const [errores, setErrores] = useState<{ titulo?: string; texto?: string }>({});
 
   function alEnviar(evento: FormEvent<HTMLFormElement>) {
@@ -54,7 +54,7 @@ function FormularioFicha({ ficha, alTerminar }: { ficha?: FichaGuardada; alTermi
   );
 }
 
-function EditarFicha({ ficha }: { ficha: FichaGuardada }) {
+function EditarFicha({ ruta, ficha }: { ruta: RutaFichas; ficha: FichaGuardada }) {
   const [abierto, setAbierto] = useState(false);
   return (
     <Dialogo
@@ -68,13 +68,13 @@ function EditarFicha({ ficha }: { ficha: FichaGuardada }) {
         </Boton>
       }
     >
-      <FormularioFicha ficha={ficha} alTerminar={() => setAbierto(false)} />
+      <FormularioFicha ruta={ruta} ficha={ficha} alTerminar={() => setAbierto(false)} />
     </Dialogo>
   );
 }
 
-function BorrarFicha({ ficha }: { ficha: FichaGuardada }) {
-  const borrar = useBorrarFicha();
+function BorrarFicha({ ruta, ficha }: { ruta: RutaFichas; ficha: FichaGuardada }) {
+  const borrar = useBorrarFicha(ruta);
   const [abierto, setAbierto] = useState(false);
   return (
     <Dialogo
@@ -101,9 +101,23 @@ function BorrarFicha({ ficha }: { ficha: FichaGuardada }) {
   );
 }
 
-/** Base de conocimiento del chatbot (RF-CFG-12): preguntas frecuentes e información del complejo. */
-export function PantallaConocimiento() {
-  const fichas = useFichas();
+const TEXTOS = {
+  "/api/conocimiento": {
+    aviso: "El asistente ya conoce tu perfil, horarios, tarifas, políticas y disponibilidad.",
+    detalle: "Agrega aquí lo demás: preguntas frecuentes, promociones o reglas del complejo. Los cambios se usan desde el siguiente mensaje.",
+    ejemplos: "Por ejemplo: ¿Tienen duchas? ¿Se puede llevar parrilla? ¿Hay promoción los martes?",
+  },
+  "/api/plataforma/conocimiento": {
+    aviso: "Estas fichas las usa el asistente de todos los complejos.",
+    detalle: "Escribe preguntas frecuentes de la plataforma: cómo crear la cuenta, recuperar la contraseña o pagar. Si un complejo dice otra cosa, manda lo del complejo.",
+    ejemplos: "Por ejemplo: ¿Cómo creo mi cuenta? ¿Cómo recupero mi contraseña? ¿Cómo subo la captura del pago?",
+  },
+} as const;
+
+/** Base de conocimiento del chatbot: la de un complejo (RF-CFG-12) o la general de la plataforma (RF-AG-10). */
+export function PantallaConocimiento({ ruta = "/api/conocimiento" }: { ruta?: RutaFichas }) {
+  const fichas = useFichas(ruta);
+  const textos = TEXTOS[ruta];
   const [creando, setCreando] = useState(false);
   const total = fichas.data?.length ?? 0;
   const lleno = total >= LIMITES_CHATBOT.fichas;
@@ -122,15 +136,13 @@ export function PantallaConocimiento() {
         </Boton>
       }
     >
-      <FormularioFicha alTerminar={() => setCreando(false)} />
+      <FormularioFicha ruta={ruta} alTerminar={() => setCreando(false)} />
     </Dialogo>
   );
 
   return (
     <div className="space-y-5">
-      <Aviso titulo="El asistente ya conoce tu perfil, horarios, tarifas, políticas y disponibilidad.">
-        Agrega aquí lo demás: preguntas frecuentes, promociones o reglas del complejo. Los cambios se usan desde el siguiente mensaje.
-      </Aviso>
+      <Aviso titulo={textos.aviso}>{textos.detalle}</Aviso>
 
       <Tarjeta>
         <EncabezadoTarjeta titulo="Fichas del asistente" descripcion={`${total} de ${LIMITES_CHATBOT.fichas} fichas`} acciones={total > 0 ? nueva : undefined} />
@@ -143,7 +155,7 @@ export function PantallaConocimiento() {
             </div>
           )}
           {fichas.data?.length === 0 && (
-            <EstadoVacio icono={BookOpen} titulo="Aún no hay fichas" descripcion="Por ejemplo: ¿Tienen duchas? ¿Se puede llevar parrilla? ¿Hay promoción los martes?" accion={nueva} />
+            <EstadoVacio icono={BookOpen} titulo="Aún no hay fichas" descripcion={textos.ejemplos} accion={nueva} />
           )}
           {fichas.data && fichas.data.length > 0 && (
             <ul className="divide-y divide-borde" aria-label="Fichas">
@@ -153,8 +165,8 @@ export function PantallaConocimiento() {
                     <h3 className="font-semibold text-texto">{ficha.titulo}</h3>
                     <p className="mt-0.5 line-clamp-3 text-sm whitespace-pre-line text-texto-suave">{ficha.texto}</p>
                   </div>
-                  <EditarFicha ficha={ficha} />
-                  <BorrarFicha ficha={ficha} />
+                  <EditarFicha ruta={ruta} ficha={ficha} />
+                  <BorrarFicha ruta={ruta} ficha={ficha} />
                 </li>
               ))}
             </ul>

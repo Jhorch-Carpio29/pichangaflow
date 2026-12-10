@@ -20,6 +20,7 @@ type Deps = Pick<
   Dependencias,
   | "asistente"
   | "conocimientoDe"
+  | "conocimientoGlobal"
   | "usoChatbot"
   | "horarioDe"
   | "canchasDe"
@@ -74,16 +75,18 @@ export async function responderPregunta(pedido: PedidoChat, empresa: Empresa, { 
 
   const pregunta = pedido.mensajes.at(-1)?.texto ?? "";
   const esPersonal = rol === "admin_empresa" || rol === "cajero" || rol === "garitero";
-  const [tarifas, politicas, fichas, dias, resumen] = await Promise.all([
+  const [tarifas, politicas, fichas, generales, dias, resumen] = await Promise.all([
     deps.horarioDe(empresa).todasLasTarifas(),
     deps.politicasDe(empresa).obtener(),
     deps.conocimientoDe(empresa).listar(),
+    // Preguntas frecuentes de la plataforma (RF-AG-10); si fallan, se responde sin ellas.
+    deps.conocimientoGlobal.listar().catch(() => []),
     Promise.all(fechasMencionadas(pregunta, hoy).map((fecha) => consultarDisponibilidad(fecha, empresa, deps, ahora).catch(() => null))),
     // El personal también recibe los datos de hoy que su rol ve en el panel (RF-IA-05, solo lectura).
     esPersonal ? resumenDelDia(empresa, deps, ahora).catch(() => null) : null,
   ]);
 
-  const datos = contextoEnTexto({ complejo, tarifas, politicas, fichas, dias: dias.filter((dia) => dia !== null) });
+  const datos = contextoEnTexto({ complejo, tarifas, politicas, fichas, generales, dias: dias.filter((dia) => dia !== null) });
   const mensajes = mensajesParaIA(instrucciones(complejo.nombre, hoy, datos, contextoDelRol(rol, resumen)), pedido.mensajes);
 
   try {

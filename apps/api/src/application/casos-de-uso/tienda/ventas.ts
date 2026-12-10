@@ -3,9 +3,10 @@ import { ErrorDeNegocio } from "../../../domain/errores";
 import type { Dependencias } from "../../dependencias";
 import type { VentaGuardada } from "../../puertos/tienda";
 import { notificar } from "../avisos/avisos";
+import { contarActividad } from "../plataforma/panel";
 import { avisarStock, type ContextoTienda } from "./productos";
 
-type Deps = Pick<Dependencias, "tiendaDe" | "cajaDe" | "sala" | "avisosDe">;
+type Deps = Pick<Dependencias, "tiendaDe" | "cajaDe" | "sala" | "avisosDe" | "plataforma">;
 
 export function aVenta({ id, total, medio, recibido, estado, motivoAnulacion, lineas, creadaEn }: VentaGuardada): Venta {
   // En efectivo sin monto recibido se pagó exacto: vuelto cero.
@@ -30,6 +31,7 @@ export async function vender({ id, lineas, medio, recibido, operacion }: NuevaVe
   if (resultado.nueva) {
     await avisarStock(contexto, deps);
     await deps.sala.avisar(contexto.empresa.id, { tipo: "caja" });
+    await contarActividad(contexto.empresa, { ventas: resultado.venta.total }, deps);
     for (const { nombre, stock } of resultado.bajoMinimo) await notificar(contexto.empresa, { rol: "admin" }, "stock.bajo", { producto: nombre, stock }, deps);
   }
   return aVenta(resultado.venta);

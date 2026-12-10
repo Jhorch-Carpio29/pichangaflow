@@ -25,7 +25,7 @@ describe("alta de empresa", () => {
 
     expect(empresa.estado).toBe("activa");
     expect(estado.basesPreparadas).toEqual(["pf_canchas_lima"]);
-    expect(auditoria).toEqual([{ accion: "empresa.alta" }]);
+    expect(auditoria.map(({ accion }) => accion)).toEqual(["empresa.alta"]);
   });
 
   it("rechaza un plan inexistente", async () => {
@@ -71,7 +71,7 @@ describe("gestión de empresas", () => {
     const editada = await editarEmpresa(id, { nombre: "Nuevo nombre" }, ACTOR, deps);
 
     expect(editada.nombre).toBe("Nuevo nombre");
-    expect(auditoria.at(-1)).toEqual({ accion: "empresa.edicion" });
+    expect(auditoria.at(-1)?.accion).toBe("empresa.edicion");
   });
 
   it("rechaza editar con un plan inexistente", async () => {

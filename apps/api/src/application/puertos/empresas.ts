@@ -1,4 +1,4 @@
-import type { EditarEmpresa, EstadoEmpresa, PlanResumen } from "@pichangaflow/shared";
+import type { DatosPlan, EditarEmpresa, EstadoEmpresa, PlanResumen } from "@pichangaflow/shared";
 import type { Empresa } from "../../domain/empresa/empresa";
 
 export type NuevaEmpresa = {
@@ -30,6 +30,10 @@ export type CambiosMarca = {
 
 export interface RepositorioPlanes {
   listar(): Promise<PlanResumen[]>;
+  /** Lanza `ErrorDeNegocio` si el nombre ya existe. */
+  crear(datos: DatosPlan): Promise<PlanResumen>;
+  /** `null` si el plan no existe; lanza `ErrorDeNegocio` si el nombre ya existe. */
+  editar(id: string, datos: DatosPlan): Promise<PlanResumen | null>;
 }
 
 export interface AprovisionadorBases {

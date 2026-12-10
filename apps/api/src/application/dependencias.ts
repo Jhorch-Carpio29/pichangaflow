@@ -31,6 +31,7 @@ import type { RepositorioEntradas } from "./puertos/entradas";
 import type { RepositorioEventos } from "./puertos/eventos";
 import type { AprovisionadorBases, Auditoria, RepositorioEmpresas, RepositorioPlanes } from "./puertos/empresas";
 import type { CacheDisponibilidad, CandadoHorarios, RepositorioReservas, SalaEnVivo } from "./puertos/reservas";
+import type { RepositorioPlataforma } from "./puertos/plataforma";
 import type { RepositorioTienda } from "./puertos/tienda";
 
 /** Todo lo que los casos de uso necesitan del exterior. */
@@ -72,6 +73,10 @@ export type Dependencias = {
   conocimientoDe(empresa: Empresa): RepositorioConocimiento;
   /** Mensajes del chatbot por persona y por complejo cada día (base de control). */
   usoChatbot: UsoChatbot;
+  /** Preguntas frecuentes de la plataforma para el chatbot de todos los complejos (base de control). */
+  conocimientoGlobal: RepositorioConocimiento;
+  /** Actividad, auditoría y suscripciones para el Admin Global (base de control). */
+  plataforma: RepositorioPlataforma;
   /** Junta varias lecturas de la base de la empresa en una sola transacción (más rápido). Solo para leer. */
   leerJunto<Resultado>(empresa: Empresa, trabajo: () => Promise<Resultado>): Promise<Resultado>;
   candado: CandadoHorarios;

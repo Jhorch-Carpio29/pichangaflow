@@ -11,6 +11,7 @@ export type Empresa = {
   plan: string;
   /** Cuántas canchas permite su plan. */
   maxCanchas: number;
+  maxPersonal: number;
   nombreBase: string;
   colorMarca: string | null;
   /** Clave del logo en el almacén de archivos, o `null` si usa sus iniciales. */

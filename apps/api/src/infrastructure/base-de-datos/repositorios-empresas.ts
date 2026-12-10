@@ -1,4 +1,4 @@
-import type { EditarEmpresa, EstadoEmpresa, PlanResumen } from "@pichangaflow/shared";
+import type { DatosPlan, EditarEmpresa, EstadoEmpresa, PlanResumen } from "@pichangaflow/shared";
 import { asc, desc, eq, ilike, or } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { Auditoria, CambiosMarca, EventoAuditoria, NuevaEmpresa, RepositorioEmpresas, RepositorioPlanes } from "../../application/puertos/empresas";
@@ -19,6 +19,7 @@ const CAMPOS_EMPRESA = {
   planId: empresa.planId,
   plan: plan.nombre,
   maxCanchas: plan.maxCanchas,
+  maxPersonal: plan.maxPersonal,
   nombreBase: empresa.nombreBase,
   colorMarca: empresa.colorMarca,
   logoClave: empresa.logoClave,
@@ -34,6 +35,13 @@ function traducirDuplicado(error: unknown): unknown {
   return causa.constraint_name?.includes("ruc")
     ? new ErrorDeNegocio("ruc_duplicado", "Ya existe una empresa con ese RUC.")
     : new ErrorDeNegocio("subdominio_duplicado", "Ese subdominio ya está en uso. Elige otro.");
+}
+
+const CAMPOS_PLAN = { id: plan.id, nombre: plan.nombre, precioMensual: plan.precioMensual, maxCanchas: plan.maxCanchas, maxPersonal: plan.maxPersonal };
+
+function planDuplicado(error: unknown): unknown {
+  const causa = ((error as { cause?: unknown }).cause ?? error) as { code?: string };
+  return causa.code === VALOR_DUPLICADO ? new ErrorDeNegocio("plan_duplicado", "Ya existe un plan con ese nombre.") : error;
 }
 
 function escaparBusqueda(texto: string) {
@@ -107,7 +115,25 @@ export class PlanesPostgres implements RepositorioPlanes {
   constructor(private readonly db: BaseDatos) {}
 
   listar(): Promise<PlanResumen[]> {
-    return this.db.select({ id: plan.id, nombre: plan.nombre }).from(plan).orderBy(asc(plan.maxCanchas));
+    return this.db.select(CAMPOS_PLAN).from(plan).orderBy(asc(plan.precioMensual), asc(plan.nombre));
+  }
+
+  async crear(datos: DatosPlan): Promise<PlanResumen> {
+    try {
+      const [fila] = await this.db.insert(plan).values(datos).returning(CAMPOS_PLAN);
+      return fila as PlanResumen;
+    } catch (error) {
+      throw planDuplicado(error);
+    }
+  }
+
+  async editar(id: string, datos: DatosPlan): Promise<PlanResumen | null> {
+    try {
+      const [fila] = await this.db.update(plan).set(datos).where(eq(plan.id, id)).returning(CAMPOS_PLAN);
+      return fila ?? null;
+    } catch (error) {
+      throw planDuplicado(error);
+    }
   }
 }
 

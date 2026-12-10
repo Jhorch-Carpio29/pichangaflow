@@ -14,6 +14,14 @@ const NOMBRE_ROL: Record<RolPersonal, string> = {
   garitero: "Garitero",
 };
 
+/** El plan fija cuántas personas del personal pueden estar activas (RF-AG-08). */
+async function exigirCupoDePersonal(empresa: Empresa, deps: Pick<Deps, "membresias">) {
+  const activas = (await deps.membresias.listarPersonal(empresa.id)).filter((persona) => persona.activa).length;
+  if (activas >= empresa.maxPersonal) {
+    throw new ErrorDeNegocio("limite_alcanzado", `Tu plan permite ${empresa.maxPersonal} personas activas en el personal. Desactiva a alguien o pide un plan mayor.`);
+  }
+}
+
 /** Busca la cuenta del correo o crea una sin contraseña, que se completa con la invitación. */
 async function cuentaPara(datos: { nombre: string; correo: string; dni?: string }, deps: Deps): Promise<Usuario> {
   const existente = await deps.usuarios.buscarPorCorreo(datos.correo);
@@ -59,6 +67,7 @@ export function listarPersonal(empresa: Empresa, deps: Pick<Deps, "membresias">)
 }
 
 export async function invitarPersonal(datos: InvitarPersonal, empresa: Empresa, direccionDe: DireccionDe, deps: Deps): Promise<void> {
+  await exigirCupoDePersonal(empresa, deps);
   const usuario = await cuentaPara(datos, deps);
 
   if (await deps.membresias.buscar(usuario.id, empresa.id)) {
@@ -87,7 +96,8 @@ export async function desactivarPersonal(usuarioId: string, empresa: Empresa, ac
 }
 
 export async function reactivarPersonal(usuarioId: string, empresa: Empresa, deps: Deps): Promise<void> {
-  await exigirPersona(usuarioId, empresa, deps);
+  const { membresia } = await exigirPersona(usuarioId, empresa, deps);
+  if (!membresia.activa) await exigirCupoDePersonal(empresa, deps);
   await deps.membresias.cambiarActiva(usuarioId, empresa.id, true);
 }
 

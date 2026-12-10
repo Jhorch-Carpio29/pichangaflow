@@ -52,6 +52,7 @@ export const plan = pgTable("plan", {
   nombre: text("nombre").notNull(),
   maxCanchas: integer("max_canchas").notNull(),
   maxPersonal: integer("max_personal").notNull(),
+  precioMensual: integer("precio_mensual").notNull().default(0),
 });
 
 export const empresa = pgTable("empresa", {
@@ -66,6 +67,7 @@ export const empresa = pgTable("empresa", {
   nombreBase: text("nombre_base").notNull(),
   colorMarca: text("color_marca"),
   logoClave: text("logo_clave"),
+  pagadaHasta: date("pagada_hasta"),
   creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -76,6 +78,7 @@ export const auditoriaGlobal = pgTable("auditoria_global", {
   antes: jsonb("antes"),
   despues: jsonb("despues"),
   ip: text("ip"),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export const feriadoNacional = pgTable("feriado_nacional", {
@@ -105,4 +108,48 @@ export const usoChatbot = pgTable(
     mensajes: integer("mensajes").notNull().default(0),
   },
   (tabla) => [primaryKey({ columns: [tabla.empresaId, tabla.quien, tabla.fecha] })],
+);
+
+export const pagoSuscripcion = pgTable("pago_suscripcion", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  empresaId: uuid("empresa_id").notNull(),
+  monto: integer("monto").notNull(),
+  meses: integer("meses").notNull(),
+  medio: text("medio").notNull(),
+  nota: text("nota"),
+  desde: date("desde").notNull(),
+  hasta: date("hasta").notNull(),
+  registradoPor: uuid("registrado_por"),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const avisoSuscripcion = pgTable(
+  "aviso_suscripcion",
+  { empresaId: uuid("empresa_id").notNull(), vence: date("vence").notNull() },
+  (tabla) => [primaryKey({ columns: [tabla.empresaId, tabla.vence] })],
+);
+
+export const actividadDiaria = pgTable(
+  "actividad_diaria",
+  {
+    empresaId: uuid("empresa_id").notNull(),
+    fecha: date("fecha").notNull(),
+    reservas: integer("reservas").notNull().default(0),
+    ventas: integer("ventas").notNull().default(0),
+  },
+  (tabla) => [primaryKey({ columns: [tabla.empresaId, tabla.fecha] })],
+);
+
+export const conocimientoGlobal = pgTable("conocimiento_global", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  titulo: text("titulo").notNull(),
+  texto: text("texto").notNull(),
+  creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  actualizadoEn: timestamp("actualizado_en", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const usoChatbotGlobal = pgTable(
+  "uso_chatbot_global",
+  { quien: text("quien").notNull(), fecha: date("fecha").notNull(), mensajes: integer("mensajes").notNull().default(0) },
+  (tabla) => [primaryKey({ columns: [tabla.quien, tabla.fecha] })],
 );

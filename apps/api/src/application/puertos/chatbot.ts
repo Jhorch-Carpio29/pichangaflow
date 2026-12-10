@@ -22,4 +22,7 @@ export interface UsoChatbot {
   /** Suma un mensaje solo si la persona y el complejo siguen bajo su límite del día; atómico ante pedidos a la vez. */
   contar(empresaId: string, quien: string, fecha: string, limites: { porPersona: number; porEmpresa: number }): Promise<ResultadoUso>;
   usados(empresaId: string, quien: string, fecha: string): Promise<number>;
+  /** Robot del panel global: suma un mensaje si la persona sigue bajo su límite; `false` si no. */
+  contarGlobal(quien: string, fecha: string, limite: number): Promise<boolean>;
+  usadosGlobal(quien: string, fecha: string): Promise<number>;
 }

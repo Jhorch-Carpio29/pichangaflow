@@ -4,11 +4,12 @@ import { ErrorDeNegocio } from "../../../domain/errores";
 import { elegirTurnosSeguidos, rangoSeparable } from "../../../domain/reservas/reglas";
 import type { Dependencias } from "../../dependencias";
 import { avisarCambio, vistaDeReserva, type ContextoReserva } from "../reservas/comun";
+import { contarActividad } from "../plataforma/panel";
 import { turnosDeLaCancha } from "../reservas/separar";
 
 type Deps = Pick<
   Dependencias,
-  "mostradorDe" | "reservasDe" | "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "politicasDe" | "cacheDisponibilidad" | "sala"
+  "mostradorDe" | "reservasDe" | "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "politicasDe" | "cacheDisponibilidad" | "sala" | "plataforma"
 >;
 
 /** El cliente de mostrador con ese DNI, o `null` para registrarlo. */
@@ -59,6 +60,7 @@ export async function reservarEnMostrador(pedido: ReservaMostrador, contexto: Co
   if (nueva) {
     await avisarCambio(empresa.id, reserva, deps);
     await deps.sala.avisar(empresa.id, { tipo: "caja" });
+    await contarActividad(empresa, { reservas: 1 }, deps, ahora);
   }
   return vistaDeReserva(reserva, contexto, deps);
 }

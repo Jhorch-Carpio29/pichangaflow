@@ -5,11 +5,12 @@ import { elegirTurnosSeguidos, validarAnticipacion, validarLimiteSeparaciones, v
 import { registrarComplejo } from "../cuenta/cuenta";
 import type { Dependencias } from "../../dependencias";
 import { consultarTurnos } from "../complejo/horario";
+import { contarActividad } from "../plataforma/panel";
 import { avisarCambio, claveCandado, iniciosDeTurnos, vistaDeReserva, type ContextoReserva } from "./comun";
 
 type Deps = Pick<
   Dependencias,
-  "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe" | "politicasDe" | "candado" | "cacheDisponibilidad" | "sala" | "cuenta"
+  "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe" | "politicasDe" | "candado" | "cacheDisponibilidad" | "sala" | "cuenta" | "plataforma"
 >;
 
 type DepsTurnos = Pick<Deps, "horarioDe" | "canchasDe" | "calendarioDe" | "feriados" | "complejoDe" | "cachePublica" | "reservasDe">;
@@ -80,6 +81,7 @@ export async function separarTurnos(pedido: NuevaReserva, contexto: ContextoRese
 
     await avisarCambio(empresa.id, reserva, deps);
     await registrarComplejo(usuario.id, empresa, deps, ahora);
+    await contarActividad(empresa, { reservas: 1 }, deps, ahora);
     return vistaDeReserva(reserva, contexto, deps);
   } catch (error) {
     for (const tomado of tomados) await deps.candado.soltar(tomado, usuario.id);

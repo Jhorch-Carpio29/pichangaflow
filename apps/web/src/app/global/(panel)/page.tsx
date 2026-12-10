@@ -1,5 +1,5 @@
-import { ResumenGlobal } from "@/modulos/empresas/resumen-global";
+import { PanelGlobal } from "@/modulos/plataforma/panel-global";
 
 export default function PaginaPanelGlobal() {
-  return <ResumenGlobal />;
+  return <PanelGlobal />;
 }

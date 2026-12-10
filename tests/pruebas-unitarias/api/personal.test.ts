@@ -130,7 +130,7 @@ describe("Admin de empresa", () => {
     const { usuario } = await iniciarSesion({ correo: "luis@ejemplo.pe", clave: "clave-segura", ip: "1.1.1.1", subdominio: "canchas" }, deps);
 
     expect(usuario.rol).toBe("admin_empresa");
-    expect(auditoria.at(-1)).toEqual({ accion: "empresa.invitacion_admin" });
+    expect(auditoria.at(-1)?.accion).toBe("empresa.invitacion_admin");
   });
 
   it("solo en empresas activas", async () => {

@@ -32,7 +32,7 @@ export const esquemaPedidoChat = z.object({
 });
 
 /** Con quién habla el asistente: el público o un rol de la sesión en este complejo. */
-export const ROLES_CHAT = ["publico", "cliente", "admin_empresa", "cajero", "garitero"] as const;
+export const ROLES_CHAT = ["publico", "cliente", "admin_empresa", "cajero", "garitero", "admin_global"] as const;
 
 /** Lo que el chat muestra al abrirse. */
 export const esquemaInicioChat = z.object({

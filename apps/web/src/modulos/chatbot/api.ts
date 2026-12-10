@@ -8,8 +8,11 @@ import { pedirApi } from "@/lib/api";
 /** Si la IA no termina en este tiempo, el chat ofrece el WhatsApp (FR-009). */
 const ESPERA_MAXIMA_MS = 20_000;
 
-export function useInicioChat(abierto: boolean) {
-  return useQuery({ queryKey: ["chatbot-inicio"], queryFn: () => pedirApi("/api/chatbot/inicio", { esquema: esquemaInicioChat }), enabled: abierto, staleTime: 60_000 });
+/** Ruta del chat: el de cada complejo o el del panel global. */
+export type RutaChat = "/api/chatbot" | "/api/plataforma/chatbot";
+
+export function useInicioChat(abierto: boolean, ruta: RutaChat = "/api/chatbot") {
+  return useQuery({ queryKey: ["chatbot-inicio", ruta], queryFn: () => pedirApi(`${ruta}/inicio`, { esquema: esquemaInicioChat }), enabled: abierto, staleTime: 60_000 });
 }
 
 /** Error del chat; en el límite trae el WhatsApp del complejo. */
@@ -25,11 +28,11 @@ export class ErrorChat extends Error {
 const FALLA = "El asistente no pudo responder. Inténtalo de nuevo o escríbenos por WhatsApp.";
 
 /** Envía la conversación y entrega la respuesta a medida que llega. */
-export async function preguntar(mensajes: MensajeChat[], alEscribir: (texto: string) => void): Promise<string> {
+export async function preguntar(mensajes: MensajeChat[], alEscribir: (texto: string) => void, ruta: RutaChat = "/api/chatbot"): Promise<string> {
   const control = new AbortController();
   const espera = setTimeout(() => control.abort(), ESPERA_MAXIMA_MS);
   try {
-    const respuesta = await fetch("/api/chatbot", {
+    const respuesta = await fetch(ruta, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ mensajes }),
@@ -62,26 +65,26 @@ export async function preguntar(mensajes: MensajeChat[], alEscribir: (texto: str
   }
 }
 
-const FICHAS = ["conocimiento"];
+/** Fichas del complejo (RF-CFG-12) o generales de la plataforma (RF-AG-10). */
+export type RutaFichas = "/api/conocimiento" | "/api/plataforma/conocimiento";
 
-export function useFichas() {
-  return useQuery({ queryKey: FICHAS, queryFn: () => pedirApi("/api/conocimiento", { esquema: z.array(esquemaFichaGuardada) }) });
+export function useFichas(ruta: RutaFichas) {
+  return useQuery({ queryKey: [ruta], queryFn: () => pedirApi(ruta, { esquema: z.array(esquemaFichaGuardada) }) });
 }
 
-export function useGuardarFicha() {
+export function useGuardarFicha(ruta: RutaFichas) {
   const cliente = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ficha }: { id?: string; ficha: Ficha }) =>
-      pedirApi(id ? `/api/conocimiento/${id}` : "/api/conocimiento", { metodo: id ? "PUT" : "POST", cuerpo: ficha, esquema: esquemaFichaGuardada }),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: FICHAS }),
+    mutationFn: ({ id, ficha }: { id?: string; ficha: Ficha }) => pedirApi(id ? `${ruta}/${id}` : ruta, { metodo: id ? "PUT" : "POST", cuerpo: ficha, esquema: esquemaFichaGuardada }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: [ruta] }),
   });
 }
 
-export function useBorrarFicha() {
+export function useBorrarFicha(ruta: RutaFichas) {
   const cliente = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => pedirApi(`/api/conocimiento/${id}`, { metodo: "DELETE" }),
-    onSuccess: () => cliente.invalidateQueries({ queryKey: FICHAS }),
+    mutationFn: (id: string) => pedirApi(`${ruta}/${id}`, { metodo: "DELETE" }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: [ruta] }),
   });
 }
 

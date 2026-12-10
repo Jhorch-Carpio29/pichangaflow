@@ -2,6 +2,7 @@ import { cocheraEnMemoria } from "./dobles-cochera";
 import { reportesEnMemoria } from "./dobles-reportes";
 import { avisosEnMemoria, clienteEnMemoria, cuentaEnMemoria } from "./dobles-avisos";
 import { asistenteFalso, conocimientoEnMemoria, usoEnMemoria } from "./dobles-chatbot";
+import { planesEnMemoria, plataformaEnMemoria, type RegistroAuditado } from "./dobles-plataforma";
 import { eventosEnMemoria } from "./dobles-eventos";
 import { POLITICAS_POR_DEFECTO, type EstadoEmpresa, type Horario, type PerfilComplejo, type Politicas, type TarifasCancha } from "@pichangaflow/shared";
 import type { Dependencias } from "../../../apps/api/src/application/dependencias";
@@ -359,7 +360,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   const membresias = new Map<string, Membresia>();
   const enlaces = new Map<string, EnlaceGuardado>();
   const intentos: { correo: string; ip: string }[] = [];
-  const auditoria: { accion: string }[] = [];
+  const auditoria: RegistroAuditado[] = [];
   const correos: Correo[] = [];
   const estado = { falloBase, basesPreparadas: [] as string[], cerrada: false, siguienteToken: 1 };
   const complejos = new Map<string, ReturnType<typeof complejoEnMemoria>>();
@@ -426,6 +427,9 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   };
   const ia = asistenteFalso();
   const uso = usoEnMemoria();
+  const planes = planesEnMemoria(PLAN_ID);
+  const conocimientoGlobal = conocimientoEnMemoria();
+  const plataforma = plataformaEnMemoria({ empresas, planes: planes.planes, auditoria, usoFilas: uso.filas, usuarios });
   const conocimientosPorEmpresa = new Map<string, ReturnType<typeof conocimientoEnMemoria>>();
   const conocimientoDe = (empresa: Empresa) => {
     if (!conocimientosPorEmpresa.has(empresa.id)) conocimientosPorEmpresa.set(empresa.id, conocimientoEnMemoria());
@@ -559,20 +563,20 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
         if (lista.some((empresa) => empresa.ruc === datos.ruc)) {
           throw new ErrorDeNegocio("ruc_duplicado", "Ya existe una empresa con ese RUC.");
         }
-        return guardarEmpresa({ ...datos, id: crypto.randomUUID(), estado: "preparando", plan: "Básico", maxCanchas: 3, logoClave: null, creadoEn: new Date("2026-11-05T15:00:00.000Z") });
+        return guardarEmpresa({ ...datos, id: crypto.randomUUID(), estado: "preparando", plan: "Básico", maxCanchas: 3, maxPersonal: 5, logoClave: null, creadoEn: new Date("2026-11-05T15:00:00.000Z") });
       },
       actualizar: async (id, cambios) => guardarEmpresa({ ...(empresas.get(id) as Empresa), ...cambios } as Empresa),
       cambiarEstado: async (id, nuevo: EstadoEmpresa) => guardarEmpresa({ ...(empresas.get(id) as Empresa), estado: nuevo }),
       actualizarMarca: async (id, cambios) => guardarEmpresa({ ...(empresas.get(id) as Empresa), ...cambios }),
     },
-    planes: { listar: async () => [{ id: PLAN_ID, nombre: "Básico" }] },
+    planes: planes.repositorio,
     aprovisionador: {
       preparar: async (empresa) => {
         if (estado.falloBase) throw new Error("detalle-interno");
         estado.basesPreparadas.push(empresa.nombreBase);
       },
     },
-    auditoria: { registrar: async ({ accion }) => void auditoria.push({ accion }) },
+    auditoria: { registrar: async (evento) => void auditoria.push({ ...evento, id: auditoria.length + 1, creadoEn: new Date() }) },
     complejoDe: (empresa) => complejoDe(empresa).repositorio,
     canchasDe: (empresa) => canchasDe(empresa).repositorio,
     horarioDe: (empresa) => horarioDe(empresa).repositorio,
@@ -591,6 +595,8 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
     asistente: ia.asistente,
     conocimientoDe: (empresa) => conocimientoDe(empresa).repositorio,
     usoChatbot: uso.repositorio,
+    conocimientoGlobal: conocimientoGlobal.repositorio,
+    plataforma: plataforma.repositorio,
     leerJunto: (_empresa, trabajo) => trabajo(),
     candado: {
       tomar: async (clave, duenio) => {
@@ -671,7 +677,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   /** El último enlace enviado por correo, para simular que la persona lo abre. */
   const ultimoToken = () => correos.at(-1)?.enlace?.split("token=")[1] ?? "";
 
-  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, cajaDe, mostradorDe, tiendaDe, eventosDe, cocheraDe, reportesDe, avisosDe, clienteEn, cuenta, ia, uso, conocimientoDe, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
+  return { deps, usuarios, intentos, auditoria, estado, empresas, sesiones, correos, empresaActiva, ultimoToken, complejoDe, canchasDe, horarioDe, politicasDe, reservasDe, cajaDe, mostradorDe, tiendaDe, eventosDe, cocheraDe, reportesDe, avisosDe, clienteEn, cuenta, ia, uso, conocimientoDe, conocimientoGlobal, plataforma, planes, reloj, candados, disponibilidades, sala, calendario, feriadosNacionales, fuente, archivos, cachePublica };
 }
 
 export const DATOS_EMPRESA = {

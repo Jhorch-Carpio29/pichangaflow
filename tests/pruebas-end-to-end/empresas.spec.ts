@@ -5,7 +5,7 @@ const puerto = process.env.PUERTO_E2E ?? "3100";
 const ADMIN = `http://admin.localhost:${puerto}`;
 const COMPLEJO = `http://canchas.localhost:${puerto}`;
 
-const PLAN = { id: "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11", nombre: "Básico" };
+const PLAN = { id: "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11", nombre: "Básico", precioMensual: 9900, maxCanchas: 3, maxPersonal: 5 };
 
 const EMPRESA = {
   id: "2b7f1b1e-7a55-4c8e-a4b1-3e6c1b1f0a22",
@@ -80,11 +80,11 @@ test.describe("panel de empresas", () => {
     await sinErroresDeAccesibilidad(page);
   });
 
-  test("muestra Próximamente en las opciones sin pantalla", async ({ page }) => {
+  test("una dirección fuera del menú vuelve al panel global", async ({ page }) => {
     await conSesion(page);
-    await page.goto(`${ADMIN}/planes`);
+    await page.goto(`${ADMIN}/opcion-futura`);
 
-    await expect(page.getByRole("heading", { name: "Próximamente" })).toBeVisible();
+    await expect(page).toHaveURL(`${ADMIN}/`);
   });
 
   test("valida el formulario y crea una empresa", async ({ page }) => {

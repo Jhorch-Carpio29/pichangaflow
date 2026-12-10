@@ -1,8 +1,9 @@
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
-import { esquemaCrearEmpresa, esquemaEditarEmpresa, esquemaEmpresa, esquemaInvitarAdmin, esquemaPlan } from "@pichangaflow/shared";
+import { esquemaCrearEmpresa, esquemaDatosPlan, esquemaEditarEmpresa, esquemaEmpresa, esquemaInvitarAdmin, esquemaPlan } from "@pichangaflow/shared";
 import { crearEmpresa, reintentarAlta } from "../../../application/casos-de-uso/empresas/alta-empresa";
 import { obtenerEmpresa } from "../../../application/casos-de-uso/empresas/consultar-empresas";
 import { editarEmpresa, reactivarEmpresa, suspenderEmpresa } from "../../../application/casos-de-uso/empresas/gestionar-empresa";
+import { crearPlan, editarPlan } from "../../../application/casos-de-uso/plataforma/planes-y-suscripciones";
 import { invitarAdminEmpresa } from "../../../application/casos-de-uso/personal/gestionar-personal";
 import type { Empresa } from "../../../domain/empresa/empresa";
 import type { EntornoApp } from "../contexto";
@@ -64,6 +65,22 @@ const rutaAccion = (accion: string, summary: string) =>
     responses: { 200: { description: "Empresa actualizada", content: empresaJson } },
   });
 
+const rutaCrearPlan = createRoute({
+  method: "post",
+  path: "/api/planes",
+  summary: "Crea un plan con precio y límites (RF-AG-08)",
+  request: { body: { content: { "application/json": { schema: esquemaDatosPlan } } } },
+  responses: { 201: { description: "Plan creado", content: { "application/json": { schema: esquemaPlan } } } },
+});
+
+const rutaEditarPlan = createRoute({
+  method: "put",
+  path: "/api/planes/{id}",
+  summary: "Cambia el precio y los límites de un plan",
+  request: { params: parametroId, body: { content: { "application/json": { schema: esquemaDatosPlan } } } },
+  responses: { 200: { description: "Plan actualizado", content: { "application/json": { schema: esquemaPlan } } } },
+});
+
 const rutaInvitarAdmin = createRoute({
   method: "post",
   path: "/api/empresas/{id}/invitar-admin",
@@ -73,7 +90,7 @@ const rutaInvitarAdmin = createRoute({
 });
 
 export function registrarRutasEmpresas<Env extends object>(app: OpenAPIHono<EntornoApp<Env>>) {
-  for (const ruta of ["/api/empresas", "/api/empresas/*", "/api/planes"]) {
+  for (const ruta of ["/api/empresas", "/api/empresas/*", "/api/planes", "/api/planes/*"]) {
     app.use(ruta, soloDireccionAdmin<Env>(), exigirSesion<Env>(["admin_global"]));
   }
 
@@ -85,6 +102,10 @@ export function registrarRutasEmpresas<Env extends object>(app: OpenAPIHono<Ento
   });
 
   app.openapi(rutaPlanes, async (c) => c.json(await c.get("deps").planes.listar(), 200));
+
+  app.openapi(rutaCrearPlan, async (c) => c.json(await crearPlan(c.req.valid("json"), actor(c), c.get("deps")), 201));
+
+  app.openapi(rutaEditarPlan, async (c) => c.json(await editarPlan(c.req.valid("param").id, c.req.valid("json"), actor(c), c.get("deps")), 200));
 
   app.openapi(rutaCrear, async (c) => {
     const empresa = await crearEmpresa(c.req.valid("json"), actor(c), c.get("deps"));

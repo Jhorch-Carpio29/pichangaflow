@@ -14,3 +14,4 @@ export * from "./reportes";
 export * from "./avisos";
 export * from "./cuenta";
 export * from "./chatbot";
+export * from "./plataforma";

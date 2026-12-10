@@ -37,6 +37,13 @@ export function usoEnMemoria() {
       return "ok";
     },
     usados: async (empresaId, quien, fecha) => filas.get(clave(empresaId, quien, fecha)) ?? 0,
+    contarGlobal: async (quien, fecha, limite) => {
+      const usados = filas.get(clave("global", quien, fecha)) ?? 0;
+      if (usados >= limite) return false;
+      filas.set(clave("global", quien, fecha), usados + 1);
+      return true;
+    },
+    usadosGlobal: async (quien, fecha) => filas.get(clave("global", quien, fecha)) ?? 0,
   };
   return { repositorio, filas };
 }

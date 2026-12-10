@@ -2,7 +2,7 @@
 
 | Ruta | Quién | Respuesta |
 |---|---|---|
-| `GET /api/consultas/dni/{numero}` | Cualquier sesión (cliente 5 al día; personal y Admin Global 100) | `{ numero, nombres, apellidoPaterno, apellidoMaterno, nombreCompleto }` |
+| `GET /api/consultas/dni/{numero}` | Cualquier sesión (cliente 5 al día; personal y Admin Global 100) | `{ numero, nombres, apellidoPaterno, apellidoMaterno, nombreCompleto, direccion, distrito, provincia, departamento, fechaNacimiento, sexo, fuente }`. `?completo=si` (solo Admin de empresa) prueba Factiliza primero |
 | `GET /api/consultas/ruc/{numero}` | Admin Global, Admin de empresa y cajero | `{ numero, razonSocial, direccion, estado, condicion }` |
 | `GET /api/publico/clima?fecha=AAAA-MM-DD` | Público, en la dirección del complejo | `{ fecha, horas: [{ hora, temperatura, lluvia, codigo }] }` (vacío si no aplica) |
 

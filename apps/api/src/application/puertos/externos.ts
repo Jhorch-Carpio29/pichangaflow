@@ -2,7 +2,8 @@ import type { Contribuyente, HoraClima, PersonaConsultada } from "@pichangaflow/
 
 /** Consulta de DNI y RUC en APIs externas (RF-EXT-01/02). Devuelve `null` si nadie lo conoce o no respondieron a tiempo. */
 export interface ConsultaDocumentos {
-  dni(numero: string): Promise<PersonaConsultada | null>;
+  /** Con `completo`, prioriza la API que da la ficha completa (dirección, nacimiento, sexo). */
+  dni(numero: string, completo?: boolean): Promise<PersonaConsultada | null>;
   ruc(numero: string): Promise<Contribuyente | null>;
 }
 

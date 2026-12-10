@@ -17,6 +17,23 @@ export function nombreCompleto(nombres: string, apellidoPaterno: string, apellid
   return conMayusculaInicial([nombres, apellidoPaterno, apellidoMaterno].filter(Boolean).join(" "));
 }
 
+/** Fecha "AAAA-MM-DD" desde "AAAA-MM-DD" o "DD/MM/AAAA"; cualquier otra cosa, `null`. */
+export function fechaIso(texto: string | null): string | null {
+  if (!texto) return null;
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(texto);
+  const peruana = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto);
+  const [anio, mes, dia] = iso ? [iso[1], iso[2], iso[3]] : peruana ? [peruana[3], peruana[2], peruana[1]] : [];
+  if (!anio || !mes || !dia) return null;
+  const fecha = new Date(`${anio}-${mes}-${dia}T00:00:00Z`);
+  return Number.isNaN(fecha.getTime()) || fecha.toISOString().slice(0, 10) !== `${anio}-${mes}-${dia}` ? null : `${anio}-${mes}-${dia}`;
+}
+
+/** "MASCULINO", "M", "FEMENINO" o "F" → "M" o "F". */
+export function sexoDe(texto: string | null): "M" | "F" | null {
+  const inicial = texto?.trim().charAt(0).toUpperCase();
+  return inicial === "M" || inicial === "F" ? inicial : null;
+}
+
 /** Oculta el DNI en los logs (RNF-PRI-04): solo los 2 últimos dígitos. */
 export function dniOculto(numero: string): string {
   return `******${numero.slice(-2)}`;

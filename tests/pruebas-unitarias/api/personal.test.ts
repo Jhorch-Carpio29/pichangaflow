@@ -32,6 +32,20 @@ describe("invitar personal", () => {
     expect(correos.at(-1)?.textoBoton).toBe("Crear mi contraseña");
   });
 
+  it("guarda la ficha del trabajador solo con los datos llenados (013)", async () => {
+    const { deps, empresa } = await preparar();
+    const { esquemaInvitarPersonal } = await import("@pichangaflow/shared");
+    const datos = esquemaInvitarPersonal.parse({ ...CAJERO, celular: "987654321", fechaNacimiento: "1990-05-20", sexo: "F", direccion: " Jr. Lima 123 ", distrito: "", provincia: "", departamento: "Ayacucho" });
+
+    await invitarPersonal(datos, empresa, direccionDe, deps);
+    await invitarPersonal({ ...CAJERO, correo: "beto@ejemplo.pe", rol: "garitero" }, empresa, direccionDe, deps);
+
+    const [ana, beto] = await listarPersonal(empresa, deps);
+    expect(ana?.ficha).toEqual({ celular: "987654321", fechaNacimiento: "1990-05-20", sexo: "F", direccion: "Jr. Lima 123", departamento: "Ayacucho" });
+    expect(beto?.ficha).toBeNull();
+    expect(esquemaInvitarPersonal.safeParse({ ...CAJERO, celular: "123" }).success).toBe(false);
+  });
+
   it("con la invitación crea su contraseña e ingresa como cajero", async () => {
     const { deps, empresa, ultimoToken } = await preparar();
     await invitarPersonal(CAJERO, empresa, direccionDe, deps);

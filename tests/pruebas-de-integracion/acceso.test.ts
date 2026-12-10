@@ -50,12 +50,12 @@ describe("acceso con PostgreSQL real", () => {
     const usuario = await deps.usuarios.buscarPorCorreo("ana@prueba.pe");
     const usuarioId = usuario?.id ?? "";
 
-    await deps.membresias.guardar({ usuarioId, empresaId, rol: "cajero" });
+    await deps.membresias.guardar({ usuarioId, empresaId, rol: "cajero", ficha: { celular: "987654321", sexo: "F", distrito: "Ayacucho" } });
     await deps.membresias.cambiarActiva(usuarioId, empresaId, false);
     await deps.membresias.guardar({ usuarioId, empresaId, rol: "garitero" });
 
     expect(await deps.membresias.buscar(usuarioId, empresaId)).toEqual({ rol: "garitero", activa: true });
-    expect(await deps.membresias.listarPersonal(empresaId)).toMatchObject([{ correo: "ana@prueba.pe", rol: "garitero", cuentaActivada: false }]);
+    expect(await deps.membresias.listarPersonal(empresaId)).toMatchObject([{ correo: "ana@prueba.pe", rol: "garitero", cuentaActivada: false, ficha: { celular: "987654321", sexo: "F", distrito: "Ayacucho" } }]);
   });
 
   it("un enlace nuevo invalida el anterior y solo se usa una vez", async () => {

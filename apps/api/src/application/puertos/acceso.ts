@@ -1,4 +1,4 @@
-import type { Persona, RolPersonal, TipoEnlace } from "@pichangaflow/shared";
+import type { FichaPersonal, Persona, RolPersonal, TipoEnlace } from "@pichangaflow/shared";
 import type { Membresia, Usuario } from "../../domain/acceso/reglas";
 
 export type NuevoUsuario = {
@@ -34,7 +34,7 @@ export interface RepositorioMembresias {
   buscar(usuarioId: string, empresaId: string): Promise<Membresia | null>;
   listarPersonal(empresaId: string): Promise<Persona[]>;
   /** Crea la membresía o la reemplaza con el rol indicado y activa. */
-  guardar(datos: { usuarioId: string; empresaId: string; rol: RolPersonal }): Promise<void>;
+  guardar(datos: { usuarioId: string; empresaId: string; rol: RolPersonal; ficha?: FichaPersonal }): Promise<void>;
   cambiarActiva(usuarioId: string, empresaId: string, activa: boolean): Promise<void>;
 }
 

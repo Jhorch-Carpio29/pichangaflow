@@ -1,3 +1,4 @@
+import type { FichaPersonal } from "@pichangaflow/shared";
 import { bigint, boolean, date, integer, jsonb, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 
 export const usuario = pgTable("usuario", {
@@ -28,6 +29,8 @@ export const membresia = pgTable("membresia", {
   rol: text("rol", { enum: ["admin_empresa", "cajero", "garitero"] }).notNull(),
   activa: boolean("activa").notNull().default(true),
   creadoEn: timestamp("creado_en", { withTimezone: true }).notNull().defaultNow(),
+  /** Datos opcionales del trabajador en este complejo (013). */
+  ficha: jsonb("ficha").$type<FichaPersonal>(),
 });
 
 export const tokenAcceso = pgTable("token_acceso", {

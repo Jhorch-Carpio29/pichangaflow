@@ -48,7 +48,7 @@ function RegistrarCliente({ dni, alRegistrar }: { dni: string; alRegistrar: (cli
           name="nombre"
           autoComplete="off"
           defaultValue={persona.data?.nombreCompleto}
-          ayuda={persona.isFetching ? "Buscando el nombre…" : persona.error ? persona.error.message : undefined}
+          ayuda={persona.isFetching ? "Buscando en RENIEC…" : persona.data ? `Encontrado en ${persona.data.fuente}` : persona.error ? persona.error.message : undefined}
           error={errores.nombre}
         />
         <Campo etiqueta="Celular" name="celular" inputMode="numeric" maxLength={9} autoComplete="off" placeholder="9XXXXXXXX" error={errores.celular} />

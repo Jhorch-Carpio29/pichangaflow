@@ -52,7 +52,7 @@ export function EmitirComprobante({ cobro, dni = "", nombre = "", textoSeguir, a
       />
       {tipo !== "ninguno" && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {tipo === "dni" ? <CampoDni key="dni" name="numero" defaultValue={dni} rellenar="nombre" /> : <CampoRuc key="ruc" name="numero" rellenar="nombre" />}
+          {tipo === "dni" ? <CampoDni key="dni" name="numero" defaultValue={dni} rellenar={(persona) => ({ nombre: persona.nombreCompleto })} /> : <CampoRuc key="ruc" name="numero" rellenar={(empresa) => ({ nombre: empresa.razonSocial })} />}
           <Campo key={tipo} etiqueta={tipo === "dni" ? "Nombre" : "Razón social"} name="nombre" defaultValue={tipo === "dni" ? nombre : ""} />
         </div>
       )}

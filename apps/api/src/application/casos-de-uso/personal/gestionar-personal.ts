@@ -1,4 +1,4 @@
-import type { InvitarAdmin, InvitarPersonal, Persona, RolPersonal } from "@pichangaflow/shared";
+import type { FichaPersonal, InvitarAdmin, InvitarPersonal, Persona, RolPersonal } from "@pichangaflow/shared";
 import type { Usuario } from "../../../domain/acceso/reglas";
 import { marcaDe, type Empresa } from "../../../domain/empresa/empresa";
 import { ErrorDeNegocio } from "../../../domain/errores";
@@ -62,6 +62,12 @@ async function avisarRol(usuario: Usuario, rol: RolPersonal, empresa: Empresa, d
   );
 }
 
+/** Solo los datos opcionales del trabajador que se llenaron; `undefined` si ninguno. */
+function fichaDe({ celular, fechaNacimiento, sexo, direccion, distrito, provincia, departamento }: InvitarPersonal): FichaPersonal | undefined {
+  const ficha = Object.fromEntries(Object.entries({ celular, fechaNacimiento, sexo, direccion, distrito, provincia, departamento }).filter(([, valor]) => valor !== undefined));
+  return Object.keys(ficha).length > 0 ? (ficha as FichaPersonal) : undefined;
+}
+
 export function listarPersonal(empresa: Empresa, deps: Pick<Deps, "membresias">): Promise<Persona[]> {
   return deps.membresias.listarPersonal(empresa.id);
 }
@@ -74,7 +80,7 @@ export async function invitarPersonal(datos: InvitarPersonal, empresa: Empresa, 
     throw new ErrorDeNegocio("personal_duplicado", "Esa persona ya es parte del personal de este complejo.");
   }
 
-  await deps.membresias.guardar({ usuarioId: usuario.id, empresaId: empresa.id, rol: datos.rol });
+  await deps.membresias.guardar({ usuarioId: usuario.id, empresaId: empresa.id, rol: datos.rol, ficha: fichaDe(datos) });
   await avisarRol(usuario, datos.rol, empresa, direccionDe(empresa.subdominio), deps);
 }
 

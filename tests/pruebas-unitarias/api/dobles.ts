@@ -4,7 +4,7 @@ import { avisosEnMemoria, clienteEnMemoria, cuentaEnMemoria } from "./dobles-avi
 import { asistenteFalso, conocimientoEnMemoria, usoEnMemoria } from "./dobles-chatbot";
 import { planesEnMemoria, plataformaEnMemoria, type RegistroAuditado } from "./dobles-plataforma";
 import { eventosEnMemoria } from "./dobles-eventos";
-import { POLITICAS_POR_DEFECTO, type EstadoEmpresa, type Horario, type PerfilComplejo, type Politicas, type TarifasCancha } from "@pichangaflow/shared";
+import { POLITICAS_POR_DEFECTO, type EstadoEmpresa, type FichaPersonal, type Horario, type PerfilComplejo, type Politicas, type TarifasCancha } from "@pichangaflow/shared";
 import type { Dependencias } from "../../../apps/api/src/application/dependencias";
 import type { Correo, EnlaceGuardado } from "../../../apps/api/src/application/puertos/acceso";
 import type {
@@ -358,7 +358,7 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
   const usuarios = [...iniciales];
   const empresas = new Map<string, Empresa>();
   const sesiones = new Map<string, { usuarioId: string; venceEn: Date; ambito: string }>();
-  const membresias = new Map<string, Membresia>();
+  const membresias = new Map<string, Membresia & { ficha?: FichaPersonal }>();
   const enlaces = new Map<string, EnlaceGuardado>();
   const intentos: { correo: string; ip: string }[] = [];
   const auditoria: RegistroAuditado[] = [];
@@ -510,11 +510,11 @@ export function crearDobles({ usuarios: iniciales = [ADMIN], falloBase = false }
       listarPersonal: async (empresaId) =>
         [...membresias.entries()]
           .filter(([llave]) => llave.endsWith(`|${empresaId}`))
-          .map(([llave, { rol, activa }]) => {
+          .map(([llave, { rol, activa, ficha }]) => {
             const usuario = buscarUsuario(llave.split("|")[0] ?? "") as Usuario;
-            return { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo, dni: usuario.dni, rol, activa, cuentaActivada: usuario.hashClave !== null };
+            return { id: usuario.id, nombre: usuario.nombre, correo: usuario.correo, dni: usuario.dni, rol, activa, cuentaActivada: usuario.hashClave !== null, ficha: ficha ?? null };
           }),
-      guardar: async ({ usuarioId, empresaId, rol }) => void membresias.set(clave(usuarioId, empresaId), { rol, activa: true }),
+      guardar: async ({ usuarioId, empresaId, rol, ficha }) => void membresias.set(clave(usuarioId, empresaId), { rol, activa: true, ficha: ficha ?? membresias.get(clave(usuarioId, empresaId))?.ficha }),
       cambiarActiva: async (usuarioId, empresaId, activa) => {
         const membresia = membresias.get(clave(usuarioId, empresaId));
         if (membresia) membresia.activa = activa;

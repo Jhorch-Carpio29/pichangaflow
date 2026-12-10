@@ -1,4 +1,4 @@
-import type { Persona } from "@pichangaflow/shared";
+import type { FichaPersonal, Persona } from "@pichangaflow/shared";
 import { and, asc, count, eq, gt, isNull, ne, or } from "drizzle-orm";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type {
@@ -106,20 +106,20 @@ export class MembresiasPostgres implements RepositorioMembresias {
 
   async listarPersonal(empresaId: string): Promise<Persona[]> {
     const filas = await this.db
-      .select({ ...CAMPOS_USUARIO, rol: membresia.rol, activa: membresia.activa })
+      .select({ ...CAMPOS_USUARIO, rol: membresia.rol, activa: membresia.activa, ficha: membresia.ficha })
       .from(membresia)
       .innerJoin(usuario, eq(membresia.usuarioId, usuario.id))
       .where(eq(membresia.empresaId, empresaId))
       .orderBy(asc(membresia.rol), asc(usuario.nombre));
 
-    return filas.map(({ id, nombre, correo, dni, rol, activa, hashClave }) => ({ id, nombre, correo, dni, rol, activa, cuentaActivada: hashClave !== null }));
+    return filas.map(({ id, nombre, correo, dni, rol, activa, hashClave, ficha }) => ({ id, nombre, correo, dni, rol, activa, cuentaActivada: hashClave !== null, ficha: ficha ?? null }));
   }
 
-  async guardar(datos: { usuarioId: string; empresaId: string; rol: Membresia["rol"] }): Promise<void> {
+  async guardar(datos: { usuarioId: string; empresaId: string; rol: Membresia["rol"]; ficha?: FichaPersonal }): Promise<void> {
     await this.db
       .insert(membresia)
       .values({ ...datos, activa: true })
-      .onConflictDoUpdate({ target: [membresia.usuarioId, membresia.empresaId], set: { rol: datos.rol, activa: true } });
+      .onConflictDoUpdate({ target: [membresia.usuarioId, membresia.empresaId], set: { rol: datos.rol, activa: true, ...(datos.ficha ? { ficha: datos.ficha } : {}) } });
   }
 
   async cambiarActiva(usuarioId: string, empresaId: string, activa: boolean): Promise<void> {

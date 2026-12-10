@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ComponentProps } from "react";
-import { Send, UserPlus, Users } from "lucide-react";
+import { IdCard, Send, UserPlus, Users } from "lucide-react";
 import type { Persona, RolPersonal } from "@pichangaflow/shared";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
@@ -22,6 +22,48 @@ function estadoDe(persona: Persona): { nombre: string; tono: ComponentProps<type
   return { nombre: "Activa", tono: "exito" };
 }
 
+const formatoFecha = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
+/** Los datos del trabajador que se registraron al invitarlo (013). */
+function FichaPersona({ persona }: { persona: Persona }) {
+  const ficha = persona.ficha;
+  if (!ficha) return null;
+
+  const datos: [string, string | undefined][] = [
+    ["DNI", persona.dni ?? undefined],
+    ["Celular", ficha.celular],
+    ["Fecha de nacimiento", ficha.fechaNacimiento && formatoFecha.format(new Date(`${ficha.fechaNacimiento}T00:00:00Z`))],
+    ["Sexo", ficha.sexo && (ficha.sexo === "M" ? "Masculino" : "Femenino")],
+    ["Dirección", ficha.direccion],
+    ["Distrito", ficha.distrito],
+    ["Provincia", ficha.provincia],
+    ["Departamento", ficha.departamento],
+  ];
+
+  return (
+    <Dialogo
+      titulo={persona.nombre}
+      descripcion="Datos del trabajador en este complejo."
+      disparador={
+        <Boton variante="fantasma" tamano="icono" aria-label={`Ver la ficha de ${persona.nombre}`}>
+          <IdCard />
+        </Boton>
+      }
+    >
+      <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+        {datos
+          .filter(([, valor]) => valor)
+          .map(([nombre, valor]) => (
+            <div key={nombre}>
+              <dt className="text-xs text-texto-suave">{nombre}</dt>
+              <dd className="font-medium text-texto">{valor}</dd>
+            </div>
+          ))}
+      </dl>
+    </Dialogo>
+  );
+}
+
 function AccionesPersona({ persona }: { persona: Persona }) {
   const accion = useAccionPersonal(persona.id);
 
@@ -29,6 +71,7 @@ function AccionesPersona({ persona }: { persona: Persona }) {
 
   return (
     <div className="flex items-center justify-end gap-1">
+      <FichaPersona persona={persona} />
       {!persona.cuentaActivada && persona.activa && (
         <Boton variante="fantasma" tamano="sm" cargando={accion.isPending} onClick={() => accion.mutate("reenviar")}>
           {!accion.isPending && <Send />}
@@ -77,6 +120,7 @@ export function ListaPersonal() {
         <p className="text-texto-suave">Invita a tu cajero y a tu garitero. Cada uno verá solo lo que necesita.</p>
         <Dialogo
           key={invitando}
+          ancho="lg"
           titulo="Invitar personal"
           descripcion="Le enviaremos un enlace para crear su contraseña. Vence en 7 días."
           disparador={

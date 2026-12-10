@@ -8,7 +8,7 @@ const COMPLEJO = `http://canchas.localhost:${puerto}`;
 const UNO = "4f4c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11";
 const CARLA = "5b0c9f3e-2d4e-4a1a-9c47-0b8a1f3c2d11";
 const cancha = { id: UNO, nombre: "Cancha Uno", deporte: "futbol", superficie: "grass_sintetico", techada: false, capacidad: 14, estado: "activa", plano: { x: 20, y: 30, giro: 0 }, fotos: [] };
-const persona = { id: CARLA, nombre: "Carla Ruiz", correo: "carla@ejemplo.pe", dni: null, rol: "cajero", activa: true, cuentaActivada: true };
+const persona = { id: CARLA, nombre: "Carla Ruiz", correo: "carla@ejemplo.pe", dni: null, rol: "cajero", activa: true, cuentaActivada: true, ficha: null };
 
 const ingresos = (reservas: number, tienda: number) => ({ reservas, tienda, eventos: 0, cochera: 0, devoluciones: 0, total: reservas + tienda });
 const resumen = (tienda: number) => ({

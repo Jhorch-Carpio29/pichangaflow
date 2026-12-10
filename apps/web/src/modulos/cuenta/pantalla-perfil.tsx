@@ -37,7 +37,7 @@ function TarjetaDatos({ perfil }: { perfil: Perfil }) {
           {guardar.isSuccess && <Aviso tono="exito" titulo="Datos guardados" />}
           <Campo etiqueta="Nombre completo" name="nombre" defaultValue={perfil.nombre} maxLength={80} autoComplete="name" error={errores.nombre} />
           <div className="grid gap-4 sm:grid-cols-2">
-            <CampoDni etiqueta="DNI (opcional)" name="dni" defaultValue={perfil.dni ?? ""} rellenar="nombre" error={errores.dni} />
+            <CampoDni etiqueta="DNI (opcional)" name="dni" defaultValue={perfil.dni ?? ""} rellenar={(persona) => ({ nombre: persona.nombreCompleto })} error={errores.dni} />
             <Campo etiqueta="Celular (opcional)" name="celular" type="tel" defaultValue={perfil.celular ?? ""} inputMode="numeric" maxLength={9} autoComplete="tel-national" ayuda="Para que el complejo te avise si algo cambia." error={errores.celular} />
           </div>
           <div className="flex justify-end">

@@ -81,6 +81,8 @@ El cliente que elige un turno en una cancha no techada ve el pronóstico de esa 
 - **FR-008**: El sistema DEBE mostrar el clima por hora del turno elegido en canchas al aire libre, para fechas de hoy a 15 días después, si el complejo tiene ubicación.
 - **FR-009**: El pronóstico se guarda en caché 1 hora por complejo y día.
 - **FR-010**: Ninguna falla de un servicio externo detiene un formulario ni la reserva (RNF-DIS-04).
+- **FR-011**: Al registrar personal, el Admin de empresa consulta primero Factiliza y el formulario se llena con nombre, dirección, distrito, provincia, departamento, fecha de nacimiento y sexo; todo opcional salvo el nombre, y se guarda como ficha del trabajador en ese complejo. A los clientes solo se les piden nombres y apellidos.
+- **FR-012**: Se muestra de qué API vino el dato ("encontrado en Factiliza"). Con otro DNI, los campos llenados por la consulta anterior se actualizan; lo escrito a mano nunca se pisa.
 
 ### Key Entities
 

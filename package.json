@@ -15,7 +15,8 @@
     "test:integracion": "vitest run --project integracion",
     "test:e2e": "playwright test",
     "migrar": "npm run migrar -w @pichangaflow/api",
-    "crear-admin": "npm run crear-admin -w @pichangaflow/api"
+    "crear-admin": "npm run crear-admin -w @pichangaflow/api",
+    "preparar-carga": "npm run preparar-carga -w @pichangaflow/api"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

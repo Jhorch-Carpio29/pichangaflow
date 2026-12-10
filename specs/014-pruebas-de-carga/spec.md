@@ -49,7 +49,7 @@ Muchos usuarios miran el complejo y la disponibilidad y algunos separan y cancel
 
 ## Requirements *(mandatory)*
 
-- **FR-001**: Un comando crea las cuentas de cliente de prueba (`carga-NNN@pfprueba.pe`), con contraseña tomada del entorno y nunca escrita en el repositorio.
+- **FR-001**: Un comando crea el complejo de prueba `carga` (base `pfprueba_carga`, 2 canchas, horario, tarifas y Yape) y las cuentas de cliente de prueba (`carga-NNN@pfprueba.pe`), con contraseña tomada del entorno y nunca escrita en el repositorio.
 - **FR-002**: Escenario "misma hora" con umbrales que fallan si no hay exactamente 1 reserva creada.
 - **FR-003**: Escenario "mezcla" con 3 perfiles: humo (20 usuarios, 1 min), carga (2,000 usuarios, 15 min) y sostenida (500 usuarios, 1 h).
 - **FR-004**: Umbrales de k6 con las metas de RNF-REN-01 y 02 y errores < 1 %.

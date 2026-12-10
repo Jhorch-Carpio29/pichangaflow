@@ -4,7 +4,7 @@
 
 ## Summary
 
-1. **Preparación**: script `apps/api/scripts/preparar-carga.ts` que crea N clientes de prueba en la base de control (idempotente, `on conflict do nothing`) con la contraseña de `CLAVE_CARGA`.
+1. **Preparación**: script `apps/api/scripts/preparar-carga.ts` que crea N clientes de prueba en la base de control y el complejo de prueba `carga` (idempotente, `on conflict do nothing`) con la contraseña de `CLAVE_CARGA`.
 2. **k6**: `tests/pruebas-de-carga/comun.js` (dirección, host del complejo, ingreso, turnos libres), `misma-hora.js` y `mezcla.js`. El host del complejo viaja en `X-Forwarded-Host`, que el back acepta en local (`CONFIAR_HOST_REENVIADO`).
 3. **Limpieza**: el `teardown` de cada escenario cancela las separaciones que quedaron, así se puede repetir.
 

@@ -1,14 +1,19 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { ImagePlus, Package } from "lucide-react";
+import { Beer, Candy, CupSoda, ImagePlus, Package, Popcorn, type LucideIcon } from "lucide-react";
 import { CATEGORIAS_PRODUCTO, esquemaDatosProducto, esquemaNuevoProducto, leerSoles, type CategoriaProducto, type Producto } from "@pichangaflow/shared";
+import { PASTILLA, type Color } from "@/components/graficos/paleta";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { Selector } from "@/components/ui/selector";
 import { BotonImagen } from "@/modulos/complejo/boton-imagen";
 import { useCrearProducto, useEditarProducto, useSubirFotoProducto } from "./api";
+
+/** Color e ícono de cada categoría: los mismos en tienda, productos e inventario. */
+export const COLOR_CATEGORIA: Record<CategoriaProducto, Color> = { bebidas: "cian", snacks: "ambar", golosinas: "coral", cervezas: "violeta", otros: "verde" };
+export const ICONO_CATEGORIA: Record<CategoriaProducto, LucideIcon> = { bebidas: CupSoda, snacks: Popcorn, golosinas: Candy, cervezas: Beer, otros: Package };
 
 export const OPCIONES_CATEGORIA = Object.entries(CATEGORIAS_PRODUCTO).map(([valor, nombre]) => ({ valor, nombre }));
 
@@ -118,7 +123,7 @@ function FotoDeProducto({ producto }: { producto: Producto }) {
     <section className="space-y-3 border-t border-borde pt-5" aria-labelledby={`foto-${producto.id}`}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <FotoProducto url={url} nombre={producto.nombre} className="size-14" />
+          <FotoProducto url={url} nombre={producto.nombre} categoria={producto.categoria} className="size-14" />
           <div>
             <h3 id={`foto-${producto.id}`} className="text-sm font-semibold text-texto">
               Foto del producto
@@ -137,11 +142,13 @@ function FotoDeProducto({ producto }: { producto: Producto }) {
 }
 
 /** La foto del producto, o un ícono si no tiene. */
-export function FotoProducto({ url, nombre, className }: { url: string | null; nombre: string; className?: string }) {
+/** Foto del producto o, si no tiene, el ícono de su categoría sobre su color. */
+export function FotoProducto({ url, nombre, categoria = "otros", className }: { url: string | null; nombre: string; categoria?: CategoriaProducto; className?: string }) {
+  const Icono = ICONO_CATEGORIA[categoria];
   return (
-    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-control border border-borde bg-superficie-suave text-texto-suave ${className ?? "size-10"}`}>
+    <span className={`grid shrink-0 place-items-center overflow-hidden rounded-control ${url ? "border border-borde bg-superficie-suave" : PASTILLA[COLOR_CATEGORIA[categoria]]} ${className ?? "size-10"}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {url ? <img src={url} alt={`Foto de ${nombre}`} loading="lazy" className="size-full object-cover" /> : <Package className="size-1/2" aria-hidden="true" />}
+      {url ? <img src={url} alt={`Foto de ${nombre}`} loading="lazy" className="size-full object-cover" /> : <Icono className="size-1/2" aria-hidden="true" />}
     </span>
   );
 }

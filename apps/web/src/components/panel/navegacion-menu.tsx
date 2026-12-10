@@ -3,6 +3,9 @@ import Link from "next/link";
 import type { MenuRol, OpcionMenu } from "@/config/menus";
 import { cn } from "@/lib/cn";
 
+/** Color del ícono de cada grupo del menú: ayuda a ubicar las secciones de un vistazo. */
+const COLOR_GRUPO = ["text-violeta", "text-azul", "text-cian", "text-verde", "text-ambar", "text-coral"];
+
 type NavegacionMenuProps = {
   menu: MenuRol;
   rutaActual: string;
@@ -14,7 +17,7 @@ type NavegacionMenuProps = {
 export function NavegacionMenu({ menu, rutaActual, contraido = false, alElegir }: NavegacionMenuProps) {
   return (
     <nav aria-label={`Menú de ${menu.nombreRol}`} className="barra-fina flex-1 space-y-5 overflow-y-auto px-3.5 py-4">
-      {menu.grupos.map((grupo) => (
+      {menu.grupos.map((grupo, indice) => (
         <div key={grupo.titulo}>
           {contraido ? (
             <p className="sr-only">{grupo.titulo}</p>
@@ -42,7 +45,7 @@ export function NavegacionMenu({ menu, rutaActual, contraido = false, alElegir }
                       activa ? "degradado-marca text-white shadow-marca" : "text-texto hover:bg-fondo hover:text-marca-fuerte",
                     )}
                   >
-                    <Icono className={cn("size-[1.15rem] shrink-0", !activa && "text-texto-suave transition-colors group-hover:text-marca")} aria-hidden="true" />
+                    <Icono className={cn("size-[1.15rem] shrink-0", !activa && COLOR_GRUPO[indice % COLOR_GRUPO.length])} aria-hidden="true" />
                     <span className={cn("truncate", contraido && "sr-only")}>{opcion.nombre}</span>
                   </Link>
                 </li>

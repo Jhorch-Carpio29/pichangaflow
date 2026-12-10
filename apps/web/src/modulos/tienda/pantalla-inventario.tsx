@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Boxes, History, PackagePlus, SlidersHorizontal } from "lucide-react";
+import { Boxes, History, PackagePlus, PackageX, SlidersHorizontal, TriangleAlert } from "lucide-react";
 import { esquemaNuevoMovimientoInventario, formatearSoles, TIPOS_MOVIMIENTO_INVENTARIO, type Inventario, type Producto } from "@pichangaflow/shared";
+import { Indicador } from "@/components/ui/indicador";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -161,21 +162,12 @@ function Historial({ producto }: { producto: Producto }) {
 }
 
 function Resumen({ inventario }: { inventario: Inventario }) {
-  const datos = [
-    { nombre: "Valor del inventario", valor: formatearSoles(inventario.valorTotal), detalle: "Stock × costo", tono: "text-texto" },
-    { nombre: "Agotados", valor: String(inventario.agotados), detalle: "Sin unidades", tono: inventario.agotados > 0 ? "text-error" : "text-texto" },
-    { nombre: "Stock bajo", valor: String(inventario.stockBajo), detalle: "En su mínimo o menos", tono: inventario.stockBajo > 0 ? "text-aviso" : "text-texto" },
-  ];
   return (
-    <dl className="grid gap-4 sm:grid-cols-3">
-      {datos.map(({ nombre, valor, detalle, tono }) => (
-        <div key={nombre} className="rounded-tarjeta border border-borde bg-superficie p-5 shadow-tarjeta">
-          <dt className="text-sm text-texto-suave">{nombre}</dt>
-          <dd className={cn("mt-1 text-2xl font-semibold tabular-nums", tono)}>{valor}</dd>
-          <dd className="text-xs text-texto-suave">{detalle}</dd>
-        </div>
-      ))}
-    </dl>
+    <section aria-label="Resumen del inventario" className="grid gap-4 sm:grid-cols-3">
+      <Indicador variante="destacado" color="violeta" icono={<Boxes />} titulo="Valor del inventario" valor={formatearSoles(inventario.valorTotal)} detalle="Stock × costo" />
+      <Indicador variante="destacado" color={inventario.agotados > 0 ? "coral" : "verde"} icono={<PackageX />} titulo="Agotados" valor={String(inventario.agotados)} detalle="Sin unidades" />
+      <Indicador variante="destacado" color="ambar" icono={<TriangleAlert />} titulo="Stock bajo" valor={String(inventario.stockBajo)} detalle="En su mínimo o menos" />
+    </section>
   );
 }
 
@@ -218,7 +210,7 @@ export function PantallaInventario() {
                 <Fila key={producto.id}>
                   <Celda>
                     <div className="flex items-center gap-3">
-                      <FotoProducto url={producto.fotoUrl} nombre={producto.nombre} />
+                      <FotoProducto url={producto.fotoUrl} nombre={producto.nombre} categoria={producto.categoria} />
                       <div>
                         <p className="font-medium">{producto.nombre}</p>
                         {!producto.activo && <p className="text-xs text-texto-suave">Desactivado</p>}

@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Clock, Lock, LockOpen, Wallet } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Banknote, Clock, Lock, LockOpen, Smartphone, Wallet } from "lucide-react";
 import {
   esquemaAperturaTurno,
   esquemaCierreTurno,
@@ -14,6 +14,8 @@ import {
   type MedioCaja,
   type TurnoCaja,
 } from "@pichangaflow/shared";
+import { Dona } from "@/components/graficos/dona";
+import { BORDE, PASTILLA } from "@/components/graficos/paleta";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -21,13 +23,14 @@ import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Etiqueta } from "@/components/ui/etiqueta";
+import { Indicador } from "@/components/ui/indicador";
 import { Segmentado } from "@/components/ui/segmentado";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { cn } from "@/lib/cn";
 import { useAbrirTurno, useCerrarTurno, useMovimientosDelTurno, useRegistrarMovimiento, useTurnoActual } from "./api";
 import { useSesion } from "@/modulos/acceso/api";
 import { DevolucionesPendientes } from "./devoluciones";
-import { fechaYHora, MontoConSigno, textoDiferencia, total } from "./montos";
+import { COLOR_MEDIO, fechaYHora, MontoConSigno, textoDiferencia, total } from "./montos";
 
 const MEDIOS = Object.keys(MEDIOS_CAJA) as MedioCaja[];
 const MONTO_INVALIDO = "Escribe un monto válido, por ejemplo 25 o 25.50.";
@@ -180,24 +183,45 @@ function CerrarTurno({ turno, alCerrar }: { turno: TurnoCaja; alCerrar: (cerrado
   );
 }
 
+const ICONO_MEDIO: Record<MedioCaja, typeof Banknote> = { efectivo: Banknote, yape: Smartphone, plin: Smartphone };
+
 function ResumenPorMedio({ turno }: { turno: TurnoCaja }) {
   return (
-    <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {MEDIOS.map((medio) => (
-        <div key={medio} className="rounded-tarjeta border border-borde bg-superficie p-4">
-          <dt className="text-sm text-texto-suave">{medio === "efectivo" ? "Efectivo en caja" : `Recibido por ${MEDIOS_CAJA[medio]}`}</dt>
-          <dd className="mt-1 text-2xl font-semibold text-texto tabular-nums">{formatearSoles(turno.esperado[medio])}</dd>
-          {medio === "efectivo" && <dd className="mt-0.5 text-xs text-texto-suave">Inicial {formatearSoles(turno.inicial)}</dd>}
-        </div>
-      ))}
-      <div className="rounded-tarjeta border border-marca/30 bg-marca-suave p-4">
-        <dt className="text-sm text-marca-fuerte">Total esperado</dt>
-        <dd className="mt-1 text-2xl font-semibold text-marca-fuerte tabular-nums">{formatearSoles(total(turno.esperado))}</dd>
-        <dd className="mt-0.5 text-xs text-marca-fuerte">
-          {turno.movimientos} {turno.movimientos === 1 ? "movimiento" : "movimientos"}
-        </dd>
+    <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
+      <section aria-label="Caja por medio de pago" className="grid gap-4 sm:grid-cols-3 xl:grid-cols-2">
+        {MEDIOS.map((medio) => {
+          const Icono = ICONO_MEDIO[medio];
+          return (
+            <Indicador
+              key={medio}
+              variante="destacado"
+              color={COLOR_MEDIO[medio]}
+              icono={<Icono />}
+              titulo={medio === "efectivo" ? "Efectivo en caja" : `Recibido por ${MEDIOS_CAJA[medio]}`}
+              valor={formatearSoles(turno.esperado[medio])}
+              detalle={medio === "efectivo" ? `Inicial ${formatearSoles(turno.inicial)}` : "Se cuadra al cerrar"}
+            />
+          );
+        })}
+        <Indicador
+          variante="destacado"
+          color="azul"
+          icono={<Wallet />}
+          titulo="Total esperado"
+          valor={formatearSoles(total(turno.esperado))}
+          detalle={`${turno.movimientos} ${turno.movimientos === 1 ? "movimiento" : "movimientos"}`}
+        />
+      </section>
+      <div className="rounded-tarjeta border border-borde/70 bg-superficie p-5">
+        <p className="mb-4 font-titulo font-semibold">Cómo se reparte</p>
+        <Dona
+          titulo="Caja del turno por medio de pago"
+          porciones={MEDIOS.map((medio) => ({ nombre: MEDIOS_CAJA[medio], valor: turno.esperado[medio], color: COLOR_MEDIO[medio] }))}
+          formatear={formatearSoles}
+          className="sm:flex-col"
+        />
       </div>
-    </dl>
+    </div>
   );
 }
 
@@ -222,8 +246,14 @@ function UltimosMovimientos() {
         {ultimos && ultimos.length > 0 && (
           <ul className="divide-y divide-borde">
             {ultimos.map((movimiento) => (
-              <li key={movimiento.id} className="flex items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
+              <li key={movimiento.id} className="flex items-center gap-3 py-3">
+                <span
+                  className={cn("grid size-10 shrink-0 place-items-center rounded-xl", PASTILLA[movimiento.tipo === "egreso" ? "coral" : COLOR_MEDIO[movimiento.medio]])}
+                  aria-hidden="true"
+                >
+                  {movimiento.tipo === "egreso" ? <ArrowUpRight className="size-5" /> : <ArrowDownLeft className="size-5" />}
+                </span>
+                <div className="min-w-0 flex-1">
                   <p className="font-medium text-texto">
                     {TIPOS_MOVIMIENTO[movimiento.tipo]} · {MEDIOS_CAJA[movimiento.medio]}
                   </p>
@@ -253,8 +283,8 @@ function ResultadoCierre({ turno, alSeguir }: { turno: TurnoCaja; alSeguir: () =
         </Aviso>
         <dl className="grid gap-3 sm:grid-cols-3">
           {MEDIOS.map((medio) => (
-            <div key={medio} className="rounded-tarjeta border border-borde p-4">
-              <dt className="text-sm font-medium text-texto">{MEDIOS_CAJA[medio]}</dt>
+            <div key={medio} className={cn("rounded-tarjeta border border-l-4 border-borde p-4", BORDE[COLOR_MEDIO[medio]])}>
+              <dt className="text-sm font-semibold text-texto">{MEDIOS_CAJA[medio]}</dt>
               <dd className="mt-2 space-y-0.5 text-sm text-texto-suave tabular-nums">
                 <p>Esperado {formatearSoles(turno.esperado[medio])}</p>
                 <p>Contado {formatearSoles(turno.contado?.[medio] ?? 0)}</p>

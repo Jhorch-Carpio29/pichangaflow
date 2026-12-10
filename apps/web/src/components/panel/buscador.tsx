@@ -79,7 +79,7 @@ export function Buscador({ menu, alElegir }: BuscadorProps) {
         </button>
       </Dialog.Trigger>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-40 bg-texto/40 backdrop-blur-[2px]" />
+        <Dialog.Overlay className="fixed inset-0 z-40 bg-velo/50 backdrop-blur-[2px]" />
         <Dialog.Content
           onKeyDown={moverCon}
           className="fixed top-[12vh] left-1/2 z-50 w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 overflow-hidden rounded-tarjeta border border-borde bg-superficie shadow-elevada"

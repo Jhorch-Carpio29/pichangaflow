@@ -3,6 +3,7 @@
 import { useDeferredValue, useState } from "react";
 import { CalendarDays, MessageCircle, Search, UserX, X } from "lucide-react";
 import { ESTADOS_RESERVA, formatearSoles, type CanchaPublica, type EstadoReserva, type Reserva } from "@pichangaflow/shared";
+import { BORDE, PASTILLA, type Color } from "@/components/graficos/paleta";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -10,8 +11,12 @@ import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Etiqueta } from "@/components/ui/etiqueta";
+import { BarraApilada, FiltroChips } from "@/components/ui/filtro-chips";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
+import { cn } from "@/lib/cn";
+import { inicialesDe } from "@/lib/iniciales";
 import { useSesion } from "@/modulos/acceso/api";
+import { colorDeCancha, formatoHora } from "@/modulos/inicio/comun";
 import { hoyEnLima, rangoEnLima } from "@/modulos/complejo/calendario/fechas";
 import { useComplejoPublico } from "@/modulos/complejo/pagina-complejo";
 import { useDisponibilidad } from "../disponibilidad/api";
@@ -28,6 +33,15 @@ const TONO: Record<EstadoReserva, "exito" | "aviso" | "info" | "neutro" | "error
   cancelada: "error",
   no_se_presento: "neutro",
 };
+
+/** Filtros por estado, con su color en las pastillas y en la barra del día. */
+const FILTROS: { valor: string; nombre: string; estados: readonly EstadoReserva[]; color?: Color }[] = [
+  { valor: "todas", nombre: "Todas", estados: [] },
+  { valor: "pagada", nombre: "Pagadas", estados: ["pagada"], color: "verde" },
+  { valor: "por_verificar", nombre: "Por verificar", estados: ["por_verificar"], color: "azul" },
+  { valor: "separada", nombre: "Separadas", estados: ["separada"], color: "ambar" },
+  { valor: "otras", nombre: "Otras", estados: ["vencida", "cancelada", "no_se_presento"], color: "coral" },
+];
 
 /** Un mensaje ya escrito al WhatsApp del cliente sobre su reserva (RF-NOT-05). */
 function enlaceWhatsAppCliente(reserva: Reserva, complejo: string): string | null {
@@ -147,6 +161,10 @@ export function PantallaAgenda() {
   const { data: complejo } = useComplejoPublico();
   const { data: sesion } = useSesion();
   const esPuerta = sesion?.rol === "garitero";
+  const [filtro, setFiltro] = useState("todas");
+  const estados = FILTROS.find((opcion) => opcion.valor === filtro)?.estados ?? [];
+  const visibles = (agenda?.reservas ?? []).filter((reserva) => filtro === "todas" || estados.includes(reserva.estado));
+  const colorCancha = colorDeCancha(agenda?.reservas ?? []);
 
   return (
     <div className="space-y-5">
@@ -162,7 +180,7 @@ export function PantallaAgenda() {
         <EncabezadoTarjeta
           titulo="Reservas del día"
           descripcion={esPuerta ? "En orden de hora, al día en vivo." : "En orden de hora. Cancela, reprograma o marca la inasistencia según la política."}
-          acciones={agenda && agenda.reservas.length > 0 && <Etiqueta tono="info">{agenda.reservas.length} reservas</Etiqueta>}
+          acciones={agenda && agenda.reservas.length > 0 && <Etiqueta tono="marca">{agenda.reservas.length} reservas</Etiqueta>}
         />
         <CuerpoTarjeta className="space-y-3">
           <div className="relative">
@@ -178,30 +196,59 @@ export function PantallaAgenda() {
               <EstadoVacio icono={CalendarDays} titulo="Sin reservas este día" descripcion="Las reservas nuevas aparecerán aquí al instante." />
             ))}
           {agenda && agenda.reservas.length > 0 && (
-            <ul className="divide-y divide-borde">
-              {agenda.reservas.map((reserva) => (
-                <li key={reserva.id} className="space-y-2 py-3">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="font-medium text-texto capitalize">
-                        {rangoEnLima(reserva.inicio, reserva.fin).split(" · ")[1]} · {reserva.canchaNombre}
-                      </p>
-                      <p className="truncate text-sm text-texto-suave">
-                        {reserva.cliente?.nombre}
-                        {reserva.cliente?.celular && ` · ${reserva.cliente.celular}`}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      {!esPuerta && <span className="text-sm font-semibold tabular-nums">{formatearSoles(reserva.monto)}</span>}
-                      {reserva.reprogramada && <Etiqueta tono="neutro">Reprogramada</Etiqueta>}
-                      <Etiqueta tono={TONO[reserva.estado]}>{ESTADOS_RESERVA[reserva.estado]}</Etiqueta>
-                    </div>
-                  </div>
-                  {reserva.diferenciaPorCobrar > 0 && <p className="text-sm font-medium text-aviso">Falta cobrar {formatearSoles(reserva.diferenciaPorCobrar)} de diferencia.</p>}
-                  {!esPuerta && <AccionesDeReserva reserva={reserva} canchas={complejo?.canchas ?? []} complejo={complejo?.nombre ?? "el complejo"} />}
-                </li>
-              ))}
-            </ul>
+            <>
+              <BarraApilada
+                etiqueta="Reservas del día por estado"
+                partes={FILTROS.slice(1).map((filtro) => ({ nombre: filtro.nombre, valor: agenda.reservas.filter((reserva) => filtro.estados.includes(reserva.estado)).length, color: filtro.color ?? "coral" }))}
+              />
+              <FiltroChips
+                etiqueta="Filtrar por estado"
+                valor={filtro}
+                alCambiar={setFiltro}
+                chips={FILTROS.map((opcion) => ({
+                  valor: opcion.valor,
+                  nombre: opcion.nombre,
+                  color: opcion.color,
+                  cantidad: opcion.valor === "todas" ? agenda.reservas.length : agenda.reservas.filter((reserva) => opcion.estados.includes(reserva.estado)).length,
+                }))}
+              />
+              {visibles.length === 0 ? (
+                <p className="py-6 text-center text-sm text-texto-suave">No hay reservas con ese estado.</p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {visibles.map((reserva) => {
+                    const color = colorCancha(reserva.canchaId);
+                    return (
+                      <li key={reserva.id} className={cn("space-y-3 rounded-xl border border-l-4 border-borde/70 bg-superficie p-3.5 transition-shadow hover:shadow-tarjeta", BORDE[color])}>
+                        <div className="flex flex-wrap items-center gap-4">
+                          <div className="w-16 shrink-0 text-center">
+                            <p className="font-titulo text-lg leading-none font-bold tabular-nums">{formatoHora.format(new Date(reserva.inicio))}</p>
+                            <p className="mt-1 text-xs text-texto-suave tabular-nums">a {formatoHora.format(new Date(reserva.fin))}</p>
+                          </div>
+                          <span className={cn("grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold", PASTILLA[color])} aria-hidden="true">
+                            {inicialesDe(reserva.cliente?.nombre ?? "?")}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate font-semibold text-texto">{reserva.cliente?.nombre}</p>
+                            <p className="truncate text-sm text-texto-suave">
+                              {reserva.canchaNombre}
+                              {reserva.cliente?.celular && ` · ${reserva.cliente.celular}`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            {!esPuerta && <span className="font-titulo font-bold tabular-nums">{formatearSoles(reserva.monto)}</span>}
+                            {reserva.reprogramada && <Etiqueta tono="neutro">Reprogramada</Etiqueta>}
+                            <Etiqueta tono={TONO[reserva.estado]}>{ESTADOS_RESERVA[reserva.estado]}</Etiqueta>
+                          </div>
+                        </div>
+                        {reserva.diferenciaPorCobrar > 0 && <p className="text-sm font-medium text-aviso">Falta cobrar {formatearSoles(reserva.diferenciaPorCobrar)} de diferencia.</p>}
+                        {!esPuerta && <AccionesDeReserva reserva={reserva} canchas={complejo?.canchas ?? []} complejo={complejo?.nombre ?? "el complejo"} />}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
           )}
         </CuerpoTarjeta>
       </Tarjeta>

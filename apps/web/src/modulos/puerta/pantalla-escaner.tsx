@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { CheckCircle2, ScanLine, XCircle } from "lucide-react";
 import { RESULTADOS_INGRESO, type ResultadoDeIngreso } from "@pichangaflow/shared";
+import { Anillo } from "@/components/graficos/anillo";
+import { colorNumero, FONDO, PASTILLA, type Color } from "@/components/graficos/paleta";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -39,16 +41,27 @@ function Resultado({ resultado, alSeguir }: { resultado: ResultadoDeIngreso; alS
   );
 }
 
+const PASOS: { texto: string; color: Color }[] = [
+  { texto: "El administrador genera las entradas del concierto; cada una tiene un QR con su código.", color: "violeta" },
+  { texto: "El día del concierto, escanea el QR con la cámara o digita el código si no se lee.", color: "azul" },
+  { texto: "Verde: puede entrar (la entrada queda usada). Rojo: no entra, con el motivo. Cada entrada sirve una sola vez.", color: "verde" },
+];
+
 /** Lo que hace el garitero en la puerta, en tres pasos. */
 function ComoFunciona() {
   return (
     <Tarjeta>
       <EncabezadoTarjeta titulo="Cómo funciona" />
       <CuerpoTarjeta>
-        <ol className="list-decimal space-y-1 pl-5 text-sm text-texto-suave">
-          <li>El administrador genera las entradas del concierto; cada una tiene un QR con su código.</li>
-          <li>El día del concierto, escanea el QR con la cámara o digita el código si no se lee.</li>
-          <li>Verde: puede entrar (la entrada queda usada). Rojo: no entra, con el motivo. Cada entrada sirve una sola vez.</li>
+        <ol className="space-y-3 text-sm text-texto-suave">
+          {PASOS.map(({ texto, color }, i) => (
+            <li key={i} className="flex gap-3">
+              <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold", PASTILLA[color])} aria-hidden="true">
+                {i + 1}
+              </span>
+              <span className="pt-1">{texto}</span>
+            </li>
+          ))}
         </ol>
       </CuerpoTarjeta>
     </Tarjeta>
@@ -96,16 +109,41 @@ export function PantallaEscaner() {
       <Tarjeta>
         <EncabezadoTarjeta titulo={puerta.concierto.nombre} descripcion={aforo ? `Entraron ${aforo.total.usadas} de ${aforo.total.generadas - aforo.total.anuladas} entradas válidas.` : undefined} />
         <CuerpoTarjeta className="space-y-4">
+          {aforo && (
+            <div className="flex items-center gap-4 rounded-xl p-4 text-white degradado-violeta">
+              <Anillo
+                porcentaje={aforo.total.generadas - aforo.total.anuladas > 0 ? Math.round((aforo.total.usadas / (aforo.total.generadas - aforo.total.anuladas)) * 100) : 0}
+                color="blanco"
+                etiqueta="Aforo del concierto"
+                tamano={64}
+              />
+              <div>
+                <p className="text-sm text-white/85">Aforo</p>
+                <p className="font-titulo text-2xl font-bold tabular-nums">
+                  {aforo.total.usadas} / {aforo.total.generadas - aforo.total.anuladas}
+                </p>
+              </div>
+            </div>
+          )}
           {aforo && aforo.tipos.length > 0 && (
             <ul className="grid grid-cols-2 gap-2 text-sm">
-              {aforo.tipos.map((tipo) => (
-                <li key={tipo.nombre} className="rounded-control border border-borde px-3 py-2">
-                  <p className="font-semibold">{tipo.nombre}</p>
-                  <p className="text-texto-suave tabular-nums">
-                    {tipo.usadas} adentro · {tipo.disponibles} por entrar
-                  </p>
-                </li>
-              ))}
+              {aforo.tipos.map((tipo, i) => {
+                const total = tipo.usadas + tipo.disponibles;
+                return (
+                  <li key={tipo.nombre} className="space-y-2 rounded-xl border border-borde/70 px-3 py-2.5">
+                    <p className="flex items-center gap-2 font-semibold">
+                      <span className={cn("size-2.5 rounded-full", FONDO[colorNumero(i)])} aria-hidden="true" />
+                      {tipo.nombre}
+                    </p>
+                    <p className="text-texto-suave tabular-nums">
+                      {tipo.usadas} adentro · {tipo.disponibles} por entrar
+                    </p>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-fondo" aria-hidden="true">
+                      <div className={cn("h-full rounded-full", FONDO[colorNumero(i)])} style={{ width: `${total > 0 ? (tipo.usadas / total) * 100 : 0}%` }} />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
           {camara ? (

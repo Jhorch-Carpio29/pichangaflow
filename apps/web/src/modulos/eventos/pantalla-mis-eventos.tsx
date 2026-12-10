@@ -3,22 +3,29 @@
 import Link from "next/link";
 import { PartyPopper, Ticket } from "lucide-react";
 import { ESTADOS_EVENTO, formatearSoles, TIPOS_EVENTO, type Evento } from "@pichangaflow/shared";
+import { BORDE, DEGRADADO, FONDO } from "@/components/graficos/paleta";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
+import { cn } from "@/lib/cn";
 import { useMisEventos } from "./api";
-import { fechasDelEvento, TONO_EVENTO } from "./lista-eventos";
+import { ESTILO_EVENTO, fechasDelEvento, TONO_EVENTO } from "./lista-eventos";
 
 const formatoPlazo = new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
 
 function MiEvento({ evento }: { evento: Evento }) {
+  const { color, icono: Icono } = ESTILO_EVENTO[evento.tipo];
+  const avance = evento.total > 0 ? Math.min(100, Math.round((evento.pagado / evento.total) * 100)) : 0;
   return (
-    <li className="space-y-3 rounded-tarjeta border border-borde bg-superficie p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+    <li className={cn("space-y-3 rounded-tarjeta border border-l-4 border-borde bg-superficie p-4", BORDE[color])}>
+      <div className="flex flex-wrap items-start gap-3">
+        <span className={cn("grid size-12 shrink-0 place-items-center rounded-xl text-white shadow-tarjeta", DEGRADADO[color])} aria-hidden="true">
+          <Icono className="size-6" />
+        </span>
+        <div className="min-w-0 flex-1">
           <p className="font-semibold text-texto capitalize">{fechasDelEvento(evento)}</p>
           <p className="text-sm text-texto-suave">
             {TIPOS_EVENTO[evento.tipo]} · {evento.complejoCompleto ? "Todo el complejo" : evento.canchas.map(({ nombre }) => nombre).join(", ")}
@@ -26,6 +33,11 @@ function MiEvento({ evento }: { evento: Evento }) {
         </div>
         <Etiqueta tono={TONO_EVENTO[evento.estado]}>{ESTADOS_EVENTO[evento.estado]}</Etiqueta>
       </div>
+      {evento.total > 0 && (
+        <div className="h-2 overflow-hidden rounded-full bg-fondo" role="progressbar" aria-label="Pagado del total" aria-valuemin={0} aria-valuemax={100} aria-valuenow={avance}>
+          <div className={cn("h-full rounded-full", FONDO[color])} style={{ width: `${avance}%` }} />
+        </div>
+      )}
       <dl className="grid grid-cols-3 gap-2 text-sm">
         <div>
           <dt className="text-texto-suave">Total</dt>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Download, ScrollText } from "lucide-react";
 import { CATEGORIAS_AUDITORIA, type CategoriaAuditoria, type RegistroAuditoria } from "@pichangaflow/shared";
+import { Avatar } from "@/components/ui/avatar";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -99,7 +100,9 @@ export function PantallaAuditoria() {
                   <time dateTime={registro.creadoEn} className="text-texto-suave tabular-nums">
                     {formatoFechaHora.format(new Date(registro.creadoEn))}
                   </time>
-                  <div className="min-w-0">
+                  <div className="flex min-w-0 gap-3">
+                    <Avatar nombre={registro.usuarioNombre} className="size-8" />
+                    <div className="min-w-0">
                     <p>
                       <span className="font-medium">{registro.usuarioNombre}</span> · {registro.texto}
                     </p>
@@ -113,6 +116,7 @@ export function PantallaAuditoria() {
                         </ul>
                       </details>
                     )}
+                    </div>
                   </div>
                 </li>
               );

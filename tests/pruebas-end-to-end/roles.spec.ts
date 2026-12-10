@@ -23,9 +23,9 @@ const PERSONAL = [
 test.describe("cada rol ve su propio panel", () => {
   const CASOS: [Rol, string, string, string][] = [
     ["admin_empresa", "/panel", "Personal", "Mis reservas"],
-    ["cajero", "/panel/agenda", "Turno de caja", "Productos"],
-    ["garitero", "/panel/reservas-de-hoy", "Cochera", "Tienda"],
-    ["cliente", "/cuenta/reservas", "Mis reservas", "Personal"],
+    ["cajero", "/panel", "Turno de caja", "Productos"],
+    ["garitero", "/panel", "Cochera", "Tienda"],
+    ["cliente", "/cuenta", "Mis reservas", "Personal"],
   ];
 
   for (const [rol, inicio, ve, noVe] of CASOS) {
@@ -64,14 +64,14 @@ test.describe("cada rol ve su propio panel", () => {
     await conRol(page, "cajero");
     await page.goto(`${COMPLEJO}/panel/personal`);
 
-    await expect(page).toHaveURL(`${COMPLEJO}/panel/agenda`);
+    await expect(page).toHaveURL(`${COMPLEJO}/panel`);
   });
 
   test("un cliente que abre el panel del personal vuelve a su cuenta", async ({ page }) => {
     await conRol(page, "cliente", false);
     await page.goto(`${COMPLEJO}/panel`);
 
-    await expect(page).toHaveURL(`${COMPLEJO}/cuenta/reservas`);
+    await expect(page).toHaveURL(`${COMPLEJO}/cuenta`);
     await expect(page.getByText("Confirma tu correo")).toBeVisible();
   });
 

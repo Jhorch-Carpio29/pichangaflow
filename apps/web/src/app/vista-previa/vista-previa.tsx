@@ -7,7 +7,7 @@ import { Pestanas } from "@/components/ui/pestanas";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { MENUS, ROLES, type Rol } from "@/config/menus";
 import { GaleriaComponentes } from "./galeria-componentes";
-import { ResumenEjemplo } from "./resumen-ejemplo";
+import { EjemploPorRol } from "./ejemplos-por-rol";
 
 const opcionesDeRol = ROLES.map((rol) => ({ valor: rol, nombre: MENUS[rol].nombreRol }));
 
@@ -54,7 +54,7 @@ export function VistaPrevia() {
       <Pestanas
         etiqueta="Secciones de la vista previa"
         pestanas={[
-          { valor: "resumen", nombre: "Pantalla de ejemplo", contenido: <ResumenEjemplo /> },
+          { valor: "resumen", nombre: "Dashboard de ejemplo", contenido: <EjemploPorRol rol={rol} /> },
           { valor: "componentes", nombre: "Componentes", contenido: <GaleriaComponentes /> },
         ]}
       />

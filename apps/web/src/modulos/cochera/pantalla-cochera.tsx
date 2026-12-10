@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Car, LogOut, Settings } from "lucide-react";
+import { Bike, Car, Clock, Gift, LogOut, ParkingSquare, Settings, Truck } from "lucide-react";
 import { esquemaConfiguracionCochera, esquemaNuevoIngreso, formatearSoles, leerSoles, TIPOS_VEHICULO, type Cochera, type Estadia, type TipoVehiculo } from "@pichangaflow/shared";
+import { Anillo } from "@/components/graficos/anillo";
+import { BORDE, PASTILLA, type Color } from "@/components/graficos/paleta";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -11,9 +13,11 @@ import { Dialogo } from "@/components/ui/dialogo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Etiqueta } from "@/components/ui/etiqueta";
+import { Indicador } from "@/components/ui/indicador";
 import { Segmentado } from "@/components/ui/segmentado";
 import { Selector } from "@/components/ui/selector";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
+import { cn } from "@/lib/cn";
 import { useSesion } from "@/modulos/acceso/api";
 import { CamposCobro, useCobro } from "@/modulos/caja/cobro";
 import { ExigeTurno } from "@/modulos/caja/exige-turno";
@@ -23,6 +27,12 @@ import { useCochera, useConfigurarCochera, useCuentaDeSalida, useDarSalida, useI
 
 const TIPOS = (Object.keys(TIPOS_VEHICULO) as TipoVehiculo[]).map((valor) => ({ valor, nombre: TIPOS_VEHICULO[valor] }));
 const SIN_RESERVA = "ninguna";
+/** Cada tipo de vehículo con su color e ícono, igual que en el inicio del garitero. */
+const ESTILO_VEHICULO: Record<TipoVehiculo, { color: Color; icono: typeof Car }> = {
+  auto: { color: "azul", icono: Car },
+  moto: { color: "ambar", icono: Bike },
+  otro: { color: "violeta", icono: Truck },
+};
 const formatoHora = new Intl.DateTimeFormat("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
 
 export const duracion = (minutos: number) => (minutos < 60 ? `${minutos} min` : `${Math.floor(minutos / 60)} h ${minutos % 60} min`);
@@ -254,10 +264,15 @@ function Adentro({ cochera }: { cochera: Cochera }) {
         {cochera.adentro.length === 0 ? (
           <EstadoVacio icono={Car} titulo="No hay vehículos adentro" descripcion="Los que registres aparecen aquí con el tiempo que llevan." />
         ) : (
-          <ul className="divide-y divide-borde">
-            {lista.map((estadia) => (
-              <li key={estadia.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <div className="min-w-0">
+          <ul className="space-y-2.5">
+            {lista.map((estadia) => {
+              const { color, icono: Icono } = ESTILO_VEHICULO[estadia.tipo];
+              return (
+              <li key={estadia.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border border-l-4 border-borde/70 p-3", BORDE[color])}>
+                <span className={cn("grid size-11 shrink-0 place-items-center rounded-xl", PASTILLA[color])} aria-hidden="true">
+                  <Icono className="size-5" />
+                </span>
+                <div className="min-w-0 flex-1">
                   <p className="font-mono text-lg font-semibold tracking-wider">{placaVisible(estadia.placa)}</p>
                   <p className="text-sm text-texto-suave">
                     {TIPOS_VEHICULO[estadia.tipo]} · entró {formatoHora.format(new Date(estadia.ingreso))} · {duracion(Math.max(0, Math.floor((ahora - new Date(estadia.ingreso).getTime()) / 60_000)))}
@@ -269,7 +284,8 @@ function Adentro({ cochera }: { cochera: Cochera }) {
                   Dar salida
                 </Boton>
               </li>
-            ))}
+              );
+            })}
           </ul>
         )}
         {saliendo && <Salida key={saliendo.id} estadia={saliendo} alCerrar={() => setSaliendo(null)} />}
@@ -290,24 +306,25 @@ export function PantallaCochera() {
 
   return (
     <div className="space-y-5">
-      <section aria-label="Resumen de la cochera" className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-tarjeta border border-borde bg-superficie p-4">
-          <p className="text-sm text-texto-suave">Espacios libres</p>
-          <p className={`text-4xl font-bold tabular-nums ${cochera.libres === 0 ? "text-error" : "text-exito"}`} aria-live="polite">
-            {cochera.libres}
-          </p>
-          <p className="text-sm text-texto-suave">de {configuracion.espacios}</p>
-        </div>
-        <div className="rounded-tarjeta border border-borde bg-superficie p-4">
-          <p className="text-sm text-texto-suave">Tarifa</p>
-          <p className="text-2xl font-semibold tabular-nums">{formatearSoles(configuracion.tarifaHora)} por hora</p>
-          <p className="text-sm text-texto-suave">Cada hora iniciada se cobra completa.</p>
-        </div>
-        <div className="rounded-tarjeta border border-borde bg-superficie p-4">
-          <p className="text-sm text-texto-suave">Con reserva pagada hoy</p>
-          <p className="text-2xl font-semibold tabular-nums">{configuracion.horasGratis} h gratis</p>
-          <p className="text-sm text-texto-suave">Los cobros entran a tu turno de caja.</p>
-        </div>
+      <section aria-label="Resumen de la cochera" className="grid gap-4 sm:grid-cols-3">
+        <Indicador
+          variante="destacado"
+          color={cochera.libres === 0 ? "coral" : "verde"}
+          icono={<ParkingSquare />}
+          titulo="Espacios libres"
+          valor={<span aria-live="polite">{cochera.libres}</span>}
+          detalle={`de ${configuracion.espacios} · ${cochera.ocupados} ocupados`}
+          grafico={
+            <Anillo
+              porcentaje={configuracion.espacios > 0 ? Math.round((cochera.ocupados / configuracion.espacios) * 100) : 0}
+              color="blanco"
+              etiqueta="Ocupación de la cochera"
+              tamano={56}
+            />
+          }
+        />
+        <Indicador variante="destacado" color="azul" icono={<Clock />} titulo="Tarifa por hora" valor={formatearSoles(configuracion.tarifaHora)} detalle="Cada hora iniciada se cobra completa." />
+        <Indicador variante="destacado" color="violeta" icono={<Gift />} titulo="Con reserva pagada hoy" valor={`${configuracion.horasGratis} h gratis`} detalle="Los cobros entran a tu turno de caja." />
       </section>
 
       {!configuracion.activa && (

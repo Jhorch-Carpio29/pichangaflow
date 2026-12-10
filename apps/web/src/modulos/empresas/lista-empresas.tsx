@@ -4,6 +4,8 @@ import { useDeferredValue, useState } from "react";
 import Link from "next/link";
 import { Building2, Plus, Search } from "lucide-react";
 import { formatearFecha, type EmpresaResumen } from "@pichangaflow/shared";
+import { PASTILLA } from "@/components/graficos/paleta";
+import { Avatar, colorDeNombre } from "@/components/ui/avatar";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Esqueleto } from "@/components/ui/esqueleto";
@@ -31,11 +33,18 @@ function TablaEmpresas({ empresas }: { empresas: readonly EmpresaResumen[] }) {
         {empresas.map((empresa) => (
           <Fila key={empresa.id}>
             <Celda>
-              <p className="font-medium">{empresa.nombre}</p>
-              <p className="text-xs text-texto-suave">RUC {empresa.ruc}</p>
+              <div className="flex items-center gap-3">
+                <Avatar nombre={empresa.nombre} className="size-10 rounded-xl" />
+                <div className="min-w-0">
+                  <p className="font-medium">{empresa.nombre}</p>
+                  <p className="text-xs text-texto-suave">RUC {empresa.ruc}</p>
+                </div>
+              </div>
             </Celda>
-            <Celda>{empresa.subdominio}</Celda>
-            <Celda>{empresa.plan}</Celda>
+            <Celda className="text-texto-suave">{empresa.subdominio}</Celda>
+            <Celda>
+              <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${PASTILLA[colorDeNombre(empresa.plan)]}`}>{empresa.plan}</span>
+            </Celda>
             <Celda>
               <EstadoEmpresaEtiqueta estado={empresa.estado} />
             </Celda>

@@ -1,22 +1,23 @@
 "use client";
 
 import { useDeferredValue, useState, type FormEvent } from "react";
-import { CircleCheck, Minus, Package, Plus, ShoppingCart, Trash2 } from "lucide-react";
-import { formatearSoles, type Producto, type Venta } from "@pichangaflow/shared";
+import { CircleCheck, LayoutGrid, Minus, Package, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { CATEGORIAS_PRODUCTO, formatearSoles, type CategoriaProducto, type Producto, type Venta } from "@pichangaflow/shared";
+import { DEGRADADO, PASTILLA } from "@/components/graficos/paleta";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
-import { Selector } from "@/components/ui/selector";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
 import { CamposCobro, useCobro } from "@/modulos/caja/cobro";
 import { EmitirComprobante } from "@/modulos/caja/comprobante/emitir-comprobante";
 import { ExigeTurno } from "@/modulos/caja/exige-turno";
 import { productoPorCodigo, useProductos, useVender } from "./api";
 import { LectorDeCodigo } from "./escaner";
-import { FotoProducto } from "./formulario-producto";
-import { categoriaDe, EstadoStock, FILTRO_CATEGORIA } from "./pantalla-productos";
+import { COLOR_CATEGORIA, FotoProducto, ICONO_CATEGORIA } from "./formulario-producto";
+import { categoriaDe, EstadoStock } from "./pantalla-productos";
+import { cn } from "@/lib/cn";
 
 type Linea = { producto: Producto; cantidad: number };
 
@@ -31,15 +32,36 @@ function Catalogo({ alAgregar }: { alAgregar: (producto: Producto) => void }) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_14rem]">
-        <Campo etiqueta="Buscar por nombre" type="search" placeholder="Por ejemplo: agua" value={buscar} onChange={(evento) => setBuscar(evento.target.value)} />
-        <Selector etiqueta="Categoría" valor={categoria} alCambiar={setCategoria} opciones={FILTRO_CATEGORIA} />
+      <Campo etiqueta="Buscar por nombre" type="search" placeholder="Por ejemplo: agua" value={buscar} onChange={(evento) => setBuscar(evento.target.value)} />
+      <div role="group" aria-label="Categoría" className="flex flex-wrap gap-2">
+        {[{ valor: "todas", nombre: "Todas" }, ...Object.entries(CATEGORIAS_PRODUCTO).map(([valor, nombre]) => ({ valor, nombre }))].map(({ valor, nombre }) => {
+          const Icono = valor === "todas" ? LayoutGrid : ICONO_CATEGORIA[valor as CategoriaProducto];
+          const elegida = categoria === valor;
+          const color = valor === "todas" ? null : COLOR_CATEGORIA[valor as CategoriaProducto];
+          return (
+            <button
+              key={valor}
+              type="button"
+              aria-pressed={elegida}
+              onClick={() => setCategoria(valor)}
+              className={cn(
+                "inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-sm font-semibold transition-all",
+                elegida ? cn(color ? DEGRADADO[color] : "degradado-marca", "text-white shadow-flotante") : cn("border border-borde bg-superficie text-texto hover:border-borde-fuerte"),
+              )}
+            >
+              <span className={cn("grid size-5 place-items-center rounded-full", elegida ? "bg-white/20" : color ? PASTILLA[color] : "bg-marca-suave text-marca-fuerte")}>
+                <Icono className="size-3" aria-hidden="true" />
+              </span>
+              {nombre}
+            </button>
+          );
+        })}
       </div>
       {error && <Aviso tono="error" titulo={error.message} />}
       {!productos && !error && <Esqueleto className="h-48" />}
       {productos?.length === 0 && <EstadoVacio icono={Package} titulo="No hay productos a la venta" descripcion="Prueba con otro nombre o categoría." />}
       {productos && productos.length > 0 && (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4" aria-label="Productos a la venta">
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4" aria-label="Productos a la venta">
           {productos.map((producto) => (
             <li key={producto.id}>
               <button
@@ -47,15 +69,21 @@ function Catalogo({ alAgregar }: { alAgregar: (producto: Producto) => void }) {
                 onClick={() => alAgregar(producto)}
                 disabled={producto.stock === 0}
                 aria-label={`Agregar ${producto.nombre}`}
-                className="flex h-full w-full flex-col gap-2 rounded-control border border-borde bg-superficie p-3 text-left transition-colors hover:border-marca hover:bg-marca-suave focus-visible:ring-2 focus-visible:ring-marca disabled:cursor-not-allowed disabled:opacity-60"
+                className="group relative flex h-full w-full flex-col gap-2.5 rounded-tarjeta border border-borde/70 bg-superficie p-3 text-left shadow-tarjeta transition-all hover:-translate-y-0.5 hover:shadow-flotante focus-visible:ring-2 focus-visible:ring-marca disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0"
               >
-                <FotoProducto url={producto.fotoUrl} nombre={producto.nombre} className="aspect-square w-full" />
-                <span className="line-clamp-2 text-sm font-medium text-texto">{producto.nombre}</span>
-                <span className="mt-auto flex flex-wrap items-center justify-between gap-1">
-                  <span className="font-semibold text-texto tabular-nums">{formatearSoles(producto.precio)}</span>
+                <FotoProducto url={producto.fotoUrl} nombre={producto.nombre} categoria={producto.categoria} className="aspect-[4/3] w-full rounded-xl [&_svg]:size-10" />
+                <span className={cn("absolute top-5 left-5 rounded-full px-2 py-0.5 text-[0.6875rem] font-semibold shadow-tarjeta", "bg-superficie text-texto")}>{CATEGORIAS_PRODUCTO[producto.categoria]}</span>
+                <span className="line-clamp-2 text-sm font-semibold text-texto">{producto.nombre}</span>
+                <span className="flex flex-wrap items-center gap-1.5 text-xs text-texto-suave tabular-nums">
+                  Stock: {producto.stock}
                   <EstadoStock producto={producto} />
                 </span>
-                <span className="text-xs text-texto-suave tabular-nums">Stock: {producto.stock}</span>
+                <span className="mt-auto flex items-center justify-between gap-2">
+                  <span className="font-titulo text-lg font-bold text-texto tabular-nums">{formatearSoles(producto.precio)}</span>
+                  <span className={cn("grid size-8 place-items-center rounded-full text-white shadow-flotante transition-transform group-hover:scale-110", DEGRADADO[COLOR_CATEGORIA[producto.categoria]])} aria-hidden="true">
+                    <Plus className="size-4" />
+                  </span>
+                </span>
               </button>
             </li>
           ))}
@@ -69,9 +97,10 @@ function LineaCarrito({ linea, alCambiar, alQuitar }: { linea: Linea; alCambiar:
   const { producto, cantidad } = linea;
   return (
     <li className="space-y-2 py-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-texto">{producto.nombre}</p>
+      <div className="flex items-start gap-3">
+        <FotoProducto url={producto.fotoUrl} nombre={producto.nombre} categoria={producto.categoria} className="size-10" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-texto">{producto.nombre}</p>
           <p className="text-xs text-texto-suave tabular-nums">
             {formatearSoles(producto.precio)} c/u · quedan {producto.stock}
           </p>
@@ -132,9 +161,11 @@ function Carrito({ lineas, alCambiar, alQuitar, alCobrar }: { lineas: Linea[]; a
           <LineaCarrito key={linea.producto.id} linea={linea} alCambiar={(cantidad) => alCambiar(linea.producto.id, cantidad)} alQuitar={() => alQuitar(linea.producto.id)} />
         ))}
       </ul>
-      <div className="flex items-baseline justify-between gap-3 border-t border-borde pt-3">
-        <span className="font-medium text-texto">Total</span>
-        <span className="text-2xl font-semibold text-texto tabular-nums">{formatearSoles(cobro.total)}</span>
+      <div className="degradado-violeta flex items-center justify-between gap-3 rounded-xl px-4 py-3.5 text-white shadow-flotante">
+        <span className="text-sm font-medium text-white/85">
+          Total · {lineas.reduce((suma, { cantidad }) => suma + cantidad, 0)} productos
+        </span>
+        <span className="font-titulo text-2xl font-bold tabular-nums">{formatearSoles(cobro.total)}</span>
       </div>
       <CamposCobro cobro={cobro} />
       {(error ?? vender.error?.message) && <Aviso tono="error" titulo={error ?? vender.error?.message ?? ""} />}
@@ -226,7 +257,14 @@ function Tienda() {
         </CuerpoTarjeta>
       </Tarjeta>
       <Tarjeta className="lg:sticky lg:top-6">
-        <EncabezadoTarjeta titulo="Carrito" />
+        <EncabezadoTarjeta
+          titulo="Carrito"
+          acciones={
+            <span className={cn("grid size-9 place-items-center rounded-xl", PASTILLA.violeta)} aria-hidden="true">
+              <ShoppingCart className="size-4" />
+            </span>
+          }
+        />
         <CuerpoTarjeta>
           <Carrito
             key={intento}

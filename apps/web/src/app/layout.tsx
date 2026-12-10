@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Sora } from "next/font/google";
+import { SCRIPT_TEMA } from "@/lib/script-tema";
 import "./globals.css";
 
 const fuenteTexto = Inter({ variable: "--fuente-texto", subsets: ["latin"] });
@@ -12,7 +13,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-PE" className={`${fuenteTexto.variable} ${fuenteTitulo.variable} h-full antialiased`}>
+    <html lang="es-PE" className={`${fuenteTexto.variable} ${fuenteTitulo.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        {/* Aplica el tema guardado antes de pintar, para que no parpadee en blanco. */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_TEMA }} />
+      </head>
       <body className="min-h-full">{children}</body>
     </html>
   );

@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* El modo oscuro se activa con la clase "oscuro" en <html> (botón de la barra superior). */
+@custom-variant dark (&:where(.oscuro, .oscuro *));
+
 /* Definición única del diseño. Las pantallas usan estos nombres, nunca colores sueltos. */
 :root {
   --fondo: #f4f5fa;
@@ -33,6 +36,70 @@
   --info-suave: #e6effa;
   --evento: #6b21a8;
   --evento-suave: #f3e8ff;
+
+  /*
+   * Paleta de acentos para gráficos, indicadores y categorías. Son 6 tonos de la misma
+   * saturación para que combinen entre sí y con el color de marca de cada complejo.
+   * Los "-suave" se mezclan con la superficie, así sirven en modo claro y oscuro.
+   */
+  --violeta: #7367f0;
+  --azul: #2f80ed;
+  --cian: #00b8d9;
+  --verde: #22b07d;
+  --ambar: #f5a524;
+  --coral: #f2546b;
+  --violeta-suave: color-mix(in oklab, var(--violeta) 14%, var(--superficie));
+  --azul-suave: color-mix(in oklab, var(--azul) 14%, var(--superficie));
+  --cian-suave: color-mix(in oklab, var(--cian) 14%, var(--superficie));
+  --verde-suave: color-mix(in oklab, var(--verde) 14%, var(--superficie));
+  --ambar-suave: color-mix(in oklab, var(--ambar) 16%, var(--superficie));
+  --coral-suave: color-mix(in oklab, var(--coral) 14%, var(--superficie));
+  /* Texto sobre los "-suave": más oscuro en claro y más claro en oscuro, para el contraste AA. */
+  --violeta-texto: color-mix(in oklab, var(--violeta) 78%, black);
+  --azul-texto: color-mix(in oklab, var(--azul) 76%, black);
+  --cian-texto: color-mix(in oklab, var(--cian) 58%, black);
+  --verde-texto: color-mix(in oklab, var(--verde) 62%, black);
+  --ambar-texto: color-mix(in oklab, var(--ambar) 52%, black);
+  --coral-texto: color-mix(in oklab, var(--coral) 74%, black);
+}
+
+/* Modo oscuro: azul noche, tarjetas un poco más claras que el fondo y los mismos acentos. */
+.oscuro {
+  color-scheme: dark;
+  --fondo: #111522;
+  --superficie: #1a2032;
+  --superficie-suave: #20273b;
+  --borde: #2a3248;
+  --borde-fuerte: #3a4460;
+  --texto: #e8ebf4;
+  --texto-suave: #a3abc2;
+
+  --marca-suave: color-mix(in oklab, var(--marca) 22%, var(--superficie));
+  --marca-fuerte: color-mix(in oklab, var(--marca) 55%, white);
+
+  --exito: #4ade9c;
+  --exito-suave: #173a2f;
+  --aviso: #fbbf4d;
+  --aviso-suave: #3d3018;
+  --error: #ff8a8a;
+  --error-suave: #42222a;
+  --info: #7cb4ff;
+  --info-suave: #1d2e4a;
+  --evento: #c9a2ff;
+  --evento-suave: #33264a;
+
+  --violeta-suave: color-mix(in oklab, var(--violeta) 24%, var(--superficie));
+  --azul-suave: color-mix(in oklab, var(--azul) 24%, var(--superficie));
+  --cian-suave: color-mix(in oklab, var(--cian) 22%, var(--superficie));
+  --verde-suave: color-mix(in oklab, var(--verde) 22%, var(--superficie));
+  --ambar-suave: color-mix(in oklab, var(--ambar) 22%, var(--superficie));
+  --coral-suave: color-mix(in oklab, var(--coral) 22%, var(--superficie));
+  --violeta-texto: color-mix(in oklab, var(--violeta) 55%, white);
+  --azul-texto: color-mix(in oklab, var(--azul) 55%, white);
+  --cian-texto: color-mix(in oklab, var(--cian) 60%, white);
+  --verde-texto: color-mix(in oklab, var(--verde) 60%, white);
+  --ambar-texto: color-mix(in oklab, var(--ambar) 70%, white);
+  --coral-texto: color-mix(in oklab, var(--coral) 60%, white);
 }
 
 @theme inline {
@@ -61,6 +128,25 @@
   --color-info-suave: var(--info-suave);
   --color-evento: var(--evento);
   --color-evento-suave: var(--evento-suave);
+  --color-velo: #0b0f1a;
+  --color-violeta: var(--violeta);
+  --color-azul: var(--azul);
+  --color-cian: var(--cian);
+  --color-verde: var(--verde);
+  --color-ambar: var(--ambar);
+  --color-coral: var(--coral);
+  --color-violeta-suave: var(--violeta-suave);
+  --color-azul-suave: var(--azul-suave);
+  --color-cian-suave: var(--cian-suave);
+  --color-verde-suave: var(--verde-suave);
+  --color-ambar-suave: var(--ambar-suave);
+  --color-coral-suave: var(--coral-suave);
+  --color-violeta-texto: var(--violeta-texto);
+  --color-azul-texto: var(--azul-texto);
+  --color-cian-texto: var(--cian-texto);
+  --color-verde-texto: var(--verde-texto);
+  --color-ambar-texto: var(--ambar-texto);
+  --color-coral-texto: var(--coral-texto);
 
   --font-sans: var(--fuente-texto);
   --font-titulo: var(--fuente-titulo);
@@ -105,6 +191,36 @@
 /* Superficie con el color de marca: opción activa del menú y destacados. El texto va en blanco. */
 .degradado-marca {
   background: linear-gradient(72deg, var(--marca), var(--marca-degradado));
+}
+
+/*
+ * Degradados de los indicadores destacados (texto en blanco). Dos tonos vecinos de la paleta,
+ * como en Valex y Argon, oscurecidos lo justo para el contraste AA del texto blanco.
+ */
+.degradado-violeta {
+  background: linear-gradient(135deg, #5b4fd6, #7c5cf0 55%, #9b6ef3);
+}
+.degradado-azul {
+  background: linear-gradient(135deg, #1d5fc4, #2f7be6 60%, #3f97f0);
+}
+.degradado-cian {
+  background: linear-gradient(135deg, #0a6f86, #0d8aa6 55%, #139fb6);
+}
+.degradado-verde {
+  background: linear-gradient(135deg, #0d6e4d, #138a5f 55%, #1d9c6b);
+}
+.degradado-ambar {
+  background: linear-gradient(135deg, #a14a06, #c0620c 55%, #d37a12);
+}
+.degradado-coral {
+  background: linear-gradient(135deg, #b42d48, #d23d5c 55%, #e0516a);
+}
+/* Bienvenida del dashboard: tres tonos de la paleta mezclados con la marca. */
+.degradado-bienvenida {
+  background:
+    radial-gradient(circle at 92% 10%, rgb(255 255 255 / 0.22), transparent 32%),
+    radial-gradient(circle at 70% 120%, color-mix(in srgb, var(--cian) 55%, transparent), transparent 45%),
+    linear-gradient(120deg, color-mix(in oklab, var(--marca) 85%, black), #4f46c8 62%, #6d4fd8);
 }
 
 /* Barra de desplazamiento discreta para el menú lateral. */

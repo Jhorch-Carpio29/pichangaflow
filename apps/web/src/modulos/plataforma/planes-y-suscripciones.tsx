@@ -12,6 +12,8 @@ import {
   type PlanResumen,
   type Suscripcion,
 } from "@pichangaflow/shared";
+import { FONDO, PASTILLA } from "@/components/graficos/paleta";
+import { Avatar, colorDeNombre } from "@/components/ui/avatar";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -130,7 +132,12 @@ function Planes() {
             <tbody>
               {planes.data.map((plan) => (
                 <Fila key={plan.id}>
-                  <Celda className="font-medium text-texto">{plan.nombre}</Celda>
+                  <Celda className="font-medium text-texto">
+                    <span className="flex items-center gap-2">
+                      <span className={`size-2.5 rounded-full ${FONDO[colorDeNombre(plan.nombre)]}`} aria-hidden="true" />
+                      {plan.nombre}
+                    </span>
+                  </Celda>
                   <Celda className="text-right tabular-nums">{formatearSoles(plan.precioMensual)}</Celda>
                   <Celda className="text-right tabular-nums">{plan.maxCanchas}</Celda>
                   <Celda className="text-right tabular-nums">{plan.maxPersonal}</Celda>
@@ -254,9 +261,15 @@ function Suscripciones() {
             <tbody>
               {suscripciones.data.map((suscripcion) => (
                 <Fila key={suscripcion.empresaId}>
-                  <Celda className="font-medium text-texto">{suscripcion.nombre}</Celda>
+                  <Celda className="font-medium text-texto">
+                    <span className="flex items-center gap-3">
+                      <Avatar nombre={suscripcion.nombre} className="rounded-xl" />
+                      {suscripcion.nombre}
+                    </span>
+                  </Celda>
                   <Celda>
-                    {suscripcion.plan} · {formatearSoles(suscripcion.precioMensual)}
+                    <span className={`mr-1 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${PASTILLA[colorDeNombre(suscripcion.plan)]}`}>{suscripcion.plan}</span>
+                    {formatearSoles(suscripcion.precioMensual)}
                   </Celda>
                   <Celda className="tabular-nums">{suscripcion.pagadaHasta ? fecha(suscripcion.pagadaHasta) : "—"}</Celda>
                   <Celda>

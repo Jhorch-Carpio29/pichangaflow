@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, CalendarPlus, MapPin, MessageCircle, Wallet, X } from "lucide-react";
 import { ESTADOS_RESERVA, formatearSoles, type ComplejoPublico, type EstadoReserva, type Reserva } from "@pichangaflow/shared";
+import { BORDE, DEGRADADO, type Color } from "@/components/graficos/paleta";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Dialogo } from "@/components/ui/dialogo";
@@ -11,7 +12,9 @@ import { Esqueleto } from "@/components/ui/esqueleto";
 import { EstadoVacio } from "@/components/ui/estado-vacio";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { CuerpoTarjeta, EncabezadoTarjeta, Tarjeta } from "@/components/ui/tarjeta";
+import { cn } from "@/lib/cn";
 import { rangoEnLima } from "@/modulos/complejo/calendario/fechas";
+import { colorDeCancha } from "@/modulos/inicio/comun";
 import { enlaceComoLlegar, useComplejoPublico } from "@/modulos/complejo/pagina-complejo";
 import { useCancelarReserva, useMisReservas } from "./api";
 import { enlaceCalendario, enlaceWhatsApp } from "./enlaces";
@@ -25,6 +28,9 @@ const TONO: Record<EstadoReserva, "exito" | "aviso" | "info" | "neutro" | "error
   cancelada: "error",
   no_se_presento: "neutro",
 };
+
+const formatoMes = new Intl.DateTimeFormat("es-PE", { month: "short", timeZone: "America/Lima" });
+const formatoNumeroDia = new Intl.DateTimeFormat("es-PE", { day: "numeric", timeZone: "America/Lima" });
 
 const formatoPlazo = new Intl.DateTimeFormat("es-PE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
 
@@ -65,14 +71,18 @@ function Cancelar({ reserva }: { reserva: Reserva }) {
   );
 }
 
-function TarjetaReserva({ reserva, complejo, proxima }: { reserva: Reserva; complejo?: ComplejoPublico; proxima: boolean }) {
+function TarjetaReserva({ reserva, complejo, proxima, color }: { reserva: Reserva; complejo?: ComplejoPublico; proxima: boolean; color: Color }) {
   const whatsapp = complejo ? enlaceWhatsApp(reserva, complejo) : null;
   const comoLlegar = complejo ? enlaceComoLlegar(complejo) : null;
 
   return (
-    <li className="space-y-3 rounded-tarjeta border border-borde bg-superficie p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
+    <li className={cn("space-y-3 rounded-tarjeta border border-l-4 border-borde bg-superficie p-4 transition-shadow hover:shadow-tarjeta", BORDE[color], !proxima && "opacity-90")}>
+      <div className="flex flex-wrap items-start gap-3">
+        <span className={cn("grid w-14 shrink-0 place-items-center rounded-xl py-1.5 text-white shadow-tarjeta", proxima ? DEGRADADO[color] : "bg-texto-suave")} aria-hidden="true">
+          <span className="text-[0.6875rem] font-semibold uppercase">{formatoMes.format(new Date(reserva.inicio)).replace(".", "")}</span>
+          <span className="font-titulo text-xl leading-none font-bold">{formatoNumeroDia.format(new Date(reserva.inicio))}</span>
+        </span>
+        <div className="min-w-0 flex-1">
           <p className="font-semibold text-texto capitalize">{rangoEnLima(reserva.inicio, reserva.fin)}</p>
           <p className="text-sm text-texto-suave">
             {reserva.canchaNombre} · <span className="tabular-nums">{formatearSoles(reserva.monto)}</span>
@@ -142,6 +152,7 @@ export function PantallaMisReservas() {
   const [ahora] = useState(() => Date.now());
   const proximas = reservas?.filter((reserva) => new Date(reserva.fin).getTime() > ahora && reserva.estado !== "vencida" && reserva.estado !== "cancelada") ?? [];
   const historial = reservas?.filter((reserva) => !proximas.includes(reserva)) ?? [];
+  const colorCancha = colorDeCancha(reservas ?? []);
 
   return (
     <div className="space-y-5">
@@ -173,7 +184,7 @@ export function PantallaMisReservas() {
           {proximas.length > 0 && (
             <ul className="space-y-3">
               {proximas.map((reserva) => (
-                <TarjetaReserva key={reserva.id} reserva={reserva} complejo={complejo} proxima />
+                <TarjetaReserva key={reserva.id} reserva={reserva} complejo={complejo} proxima color={colorCancha(reserva.canchaId)} />
               ))}
             </ul>
           )}
@@ -186,7 +197,7 @@ export function PantallaMisReservas() {
           <CuerpoTarjeta>
             <ul className="space-y-3">
               {historial.map((reserva) => (
-                <TarjetaReserva key={reserva.id} reserva={reserva} complejo={complejo} proxima={false} />
+                <TarjetaReserva key={reserva.id} reserva={reserva} complejo={complejo} proxima={false} color={colorCancha(reserva.canchaId)} />
               ))}
             </ul>
           </CuerpoTarjeta>

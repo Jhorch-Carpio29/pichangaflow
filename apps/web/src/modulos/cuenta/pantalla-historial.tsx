@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Heart, History } from "lucide-react";
 import { ESTADOS_RESERVA, formatearSoles, type ComplejoCliente, type EstadoReserva } from "@pichangaflow/shared";
+import { FONDO, PASTILLA, type Color } from "@/components/graficos/paleta";
+import { Avatar, colorDeNombre } from "@/components/ui/avatar";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Esqueleto } from "@/components/ui/esqueleto";
@@ -23,6 +25,7 @@ const TONO: Record<EstadoReserva, "exito" | "aviso" | "info" | "neutro" | "error
   no_se_presento: "neutro",
 };
 const MEDIO = { yape: "Yape", plin: "Plin", efectivo: "Efectivo", culqi: "Tarjeta" } as const;
+const COLOR_MEDIO: Record<keyof typeof MEDIO, Color> = { yape: "violeta", plin: "cian", efectivo: "verde", culqi: "azul" };
 const fecha = new Intl.DateTimeFormat("es-PE", { day: "numeric", month: "short", year: "numeric", timeZone: "America/Lima" });
 const hora = new Intl.DateTimeFormat("es-PE", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "America/Lima" });
 const ANIO_ACTUAL = new Date().getFullYear();
@@ -62,14 +65,12 @@ function MisComplejos({ complejos }: { complejos: ComplejoCliente[] }) {
       <CuerpoTarjeta>
         <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {complejos.map((complejo) => (
-            <li key={complejo.id} className="flex items-center gap-3 rounded-control border border-borde p-3">
+            <li key={complejo.id} className="flex items-center gap-3 rounded-xl border border-borde/70 p-3 transition-shadow hover:shadow-tarjeta">
               {complejo.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={complejo.logoUrl} alt="" className="size-10 rounded-md object-cover" />
               ) : (
-                <span className="grid size-10 place-items-center rounded-md bg-marca-suave text-sm font-semibold text-marca-fuerte" aria-hidden="true">
-                  {complejo.nombre.slice(0, 2).toUpperCase()}
-                </span>
+                <Avatar nombre={complejo.nombre} className="size-10 rounded-xl" />
               )}
               <div className="min-w-0 flex-1">
                 {complejo.disponible ? (
@@ -153,10 +154,15 @@ export function PantallaHistorial() {
                         {hora.format(new Date(fila.inicio))} – {hora.format(new Date(fila.fin))}
                       </span>
                     </Celda>
-                    <Celda>{fila.empresa.nombre}</Celda>
+                    <Celda>
+                      <span className="flex items-center gap-2">
+                        <span className={cn("size-2.5 shrink-0 rounded-full", FONDO[colorDeNombre(fila.empresa.nombre)])} aria-hidden="true" />
+                        {fila.empresa.nombre}
+                      </span>
+                    </Celda>
                     <Celda>{fila.cancha}</Celda>
                     <Celda className="text-right tabular-nums">{formatearSoles(fila.monto)}</Celda>
-                    <Celda>{fila.medio ? MEDIO[fila.medio] : "—"}</Celda>
+                    <Celda>{fila.medio ? <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-semibold", PASTILLA[COLOR_MEDIO[fila.medio]])}>{MEDIO[fila.medio]}</span> : "—"}</Celda>
                     <Celda>
                       <Etiqueta tono={TONO[fila.estado]}>{ESTADOS_RESERVA[fila.estado]}</Etiqueta>
                     </Celda>

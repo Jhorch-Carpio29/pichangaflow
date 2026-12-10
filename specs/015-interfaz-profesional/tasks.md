@@ -28,4 +28,4 @@
 - [x] T012 Pantallas del cajero (agenda con filtros y color por cancha, pagos, turno, movimientos y eventos)
 - [x] T013 Pantallas del garitero (cochera con anillo y color por vehículo, escáner con aforo por tipo)
 - [x] T014 Pantallas del Admin de empresa (reportes por origen y medio, rankings con barras, mapa de calor, personal, clientes, inventario, productos y cierres con color)
-- [ ] T015 Pantallas del Admin global y del cliente
+- [x] T015 Pantallas del Admin global y del cliente (empresas, planes y auditorías con avatares; mis reservas, mis eventos e historial con color)

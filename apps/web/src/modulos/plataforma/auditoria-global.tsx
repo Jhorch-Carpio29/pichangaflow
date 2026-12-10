@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ScrollText } from "lucide-react";
 import { ACCIONES_AUDITORIA_GLOBAL, type GrupoAuditoriaGlobal, type RegistroGlobal } from "@pichangaflow/shared";
+import { Avatar } from "@/components/ui/avatar";
 import { Aviso } from "@/components/ui/aviso";
 import { Boton } from "@/components/ui/boton";
 import { Campo } from "@/components/ui/campo";
@@ -98,7 +99,9 @@ export function AuditoriaGlobal() {
                   <time dateTime={registro.creadoEn} className="text-texto-suave tabular-nums">
                     {formatoFechaHora.format(new Date(registro.creadoEn))}
                   </time>
-                  <div className="min-w-0">
+                  <div className="flex min-w-0 gap-3">
+                    <Avatar nombre={registro.usuario ?? "Sistema"} className="size-8" />
+                    <div className="min-w-0">
                     <p>
                       <span className="font-medium">{registro.usuario ?? "Sistema"}</span> {ACCIONES[registro.accion] ?? registro.accion}
                       {registro.ip && <span className="text-texto-suave"> · IP {registro.ip}</span>}
@@ -113,6 +116,7 @@ export function AuditoriaGlobal() {
                         </ul>
                       </details>
                     )}
+                    </div>
                   </div>
                 </li>
               );

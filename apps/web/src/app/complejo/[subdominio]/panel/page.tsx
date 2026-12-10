@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { PantallaDashboard } from "@/modulos/reportes/pantalla-dashboard";
+import { InicioDelPanel } from "@/modulos/inicio/inicio-del-panel";
 
-export const metadata: Metadata = { title: "Dashboard" };
+export const metadata: Metadata = { title: "Inicio" };
 
-export default function PaginaDashboard() {
-  return <PantallaDashboard />;
+export default function PaginaInicio() {
+  return <InicioDelPanel />;
 }

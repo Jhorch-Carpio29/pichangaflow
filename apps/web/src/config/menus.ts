@@ -127,6 +127,7 @@ export const MENUS: Record<Rol, MenuRol> = {
       {
         titulo: "Atención",
         opciones: [
+          { nombre: "Inicio", icono: LayoutDashboard, destino: "/panel" },
           { nombre: "Agenda del día", icono: CalendarDays, destino: "/panel/agenda" },
           { nombre: "Pagos por verificar", icono: BadgeCheck, destino: "/panel/pagos" },
           { nombre: "Nueva reserva", icono: CalendarPlus, destino: "/panel/reservas/nueva" },
@@ -149,6 +150,7 @@ export const MENUS: Record<Rol, MenuRol> = {
       {
         titulo: "Puerta",
         opciones: [
+          { nombre: "Inicio", icono: LayoutDashboard, destino: "/panel" },
           { nombre: "Reservas de hoy", icono: ClipboardList, destino: "/panel/reservas-de-hoy" },
           { nombre: "Cochera", icono: Car, destino: "/panel/cochera" },
           { nombre: "Escáner de entradas", icono: ScanLine, destino: "/panel/escaner" },
@@ -166,6 +168,7 @@ export const MENUS: Record<Rol, MenuRol> = {
       {
         titulo: "Reservar",
         opciones: [
+          { nombre: "Mi resumen", icono: LayoutDashboard, destino: "/cuenta" },
           { nombre: "Inicio del complejo", icono: MapPin, destino: "/" },
           { nombre: "Mis reservas", icono: CalendarCheck, destino: "/cuenta/reservas" },
         ],
@@ -190,8 +193,11 @@ export const MENUS: Record<Rol, MenuRol> = {
 };
 
 /** Devuelve la opción que corresponde a una ruta: la más específica entre las que coinciden. */
+/** Inicios de cada panel: solo cuentan en su ruta exacta, no como prefijo de las demás. */
+const RAICES = new Set(["/", "/panel", "/cuenta"]);
+
 export function destinoActivo(menu: MenuRol, ruta: string): OpcionMenu | undefined {
-  const coincide = ({ destino }: OpcionMenu) => ruta === destino || (destino !== "/" && ruta.startsWith(`${destino}/`));
+  const coincide = ({ destino }: OpcionMenu) => ruta === destino || (!RAICES.has(destino) && ruta.startsWith(`${destino}/`));
 
   return menu.grupos
     .flatMap((grupo) => grupo.opciones)
@@ -214,7 +220,7 @@ export const MENU_DE_ROL: Record<RolSesion, Rol> = {
 export const INICIO_DE_ROL: Record<RolSesion, string> = {
   admin_global: "/",
   admin_empresa: "/panel",
-  cajero: "/panel/agenda",
-  garitero: "/panel/reservas-de-hoy",
-  cliente: "/cuenta/reservas",
+  cajero: "/panel",
+  garitero: "/panel",
+  cliente: "/cuenta",
 };

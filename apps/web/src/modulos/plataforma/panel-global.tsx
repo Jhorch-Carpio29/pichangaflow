@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Bot, Building2, CalendarCheck, Plus, ShoppingCart, TriangleAlert } from "lucide-react";
+import { Bot, Building2, CalendarCheck, CreditCard, Plus, ShoppingCart, TriangleAlert } from "lucide-react";
 import { formatearSoles, type PanelGlobal } from "@pichangaflow/shared";
+import { Anillo } from "@/components/graficos/anillo";
+import { Barras } from "@/components/graficos/barras";
+import { Dona } from "@/components/graficos/dona";
+import { Bienvenida } from "@/components/panel/bienvenida";
 import { Aviso } from "@/components/ui/aviso";
-import { Boton } from "@/components/ui/boton";
+import { Indicador } from "@/components/ui/indicador";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { Etiqueta } from "@/components/ui/etiqueta";
 import { Celda, Fila, FilaTitulos, Tabla, Titulo } from "@/components/ui/tabla";
@@ -22,21 +25,6 @@ const ESTADO: Record<string, { texto: string; tono: "exito" | "aviso" | "error" 
   con_error: { texto: "Con error", tono: "error" },
   preparando: { texto: "Preparando", tono: "neutro" },
 };
-
-function Indicador({ titulo, valor, detalle, icono }: { titulo: string; valor: ReactNode; detalle: string; icono: ReactNode }) {
-  return (
-    <div className="rounded-tarjeta border border-borde bg-superficie p-4 shadow-tarjeta">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-texto-suave">{titulo}</p>
-        <span className="grid size-8 place-items-center rounded-full bg-marca-suave text-marca [&_svg]:size-4" aria-hidden="true">
-          {icono}
-        </span>
-      </div>
-      <p className="mt-1 text-3xl font-bold tabular-nums text-texto">{valor}</p>
-      <p className="mt-0.5 text-sm text-texto-suave">{detalle}</p>
-    </div>
-  );
-}
 
 function PorEmpresa({ panel }: { panel: PanelGlobal }) {
   return (
@@ -83,45 +71,47 @@ function PorEmpresa({ panel }: { panel: PanelGlobal }) {
   );
 }
 
-/** El panel global (RF-AG-06): cómo va la plataforma hoy y en el mes. */
-export function PanelGlobal() {
-  const { data: panel, error } = usePanelGlobal();
-
-  if (error) return <Aviso tono="error" titulo={error.message} />;
+/** El panel ya con datos; la vista previa lo usa con datos de ejemplo. */
+export function VistaGlobal({ panel }: { panel: PanelGlobal }) {
+  const { activas, suspendidas, conError, preparando } = panel.empresas;
+  const total = activas + suspendidas + conError + preparando;
+  const masActivas = [...panel.porEmpresa].sort((a, b) => b.mes.reservas - a.mes.reservas).slice(0, 10);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-texto-suave first-letter:uppercase">{panel ? `${formatoDia.format(new Date(`${panel.hoy}T00:00:00Z`))} · así va tu plataforma.` : "Así va tu plataforma hoy."}</p>
-        <Boton comoHijo>
-          <Link href="/empresas/nueva">
-            <Plus />
-            Nueva empresa
-          </Link>
-        </Boton>
-      </div>
+    <div className="space-y-5">
+      <Bienvenida
+        etiqueta="Resumen de la plataforma"
+        antetitulo={formatoDia.format(new Date(`${panel.hoy}T00:00:00Z`))}
+        titulo="Así va tu plataforma"
+        descripcion="Empresas, reservas, ventas y uso del chatbot de todos los complejos."
+        accesos={[
+          { href: "/empresas/nueva", nombre: "Nueva empresa", icono: Plus },
+          { href: "/empresas", nombre: "Empresas", icono: Building2 },
+          { href: "/planes", nombre: "Planes", icono: CreditCard },
+        ]}
+        datos={[
+          { nombre: "Empresas", valor: total },
+          { nombre: "Reservas del mes", valor: numero(panel.totalMes.reservas) },
+          { nombre: "Chatbot del mes", valor: numero(panel.totalMes.mensajes) },
+        ]}
+      />
 
-      {panel ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <Indicador
-            titulo="Empresas activas"
-            valor={panel.empresas.activas}
-            detalle={`${panel.empresas.suspendidas} suspendidas · ${panel.empresas.conError} con error`}
-            icono={<Building2 />}
-          />
-          <Indicador titulo="Reservas hoy" valor={numero(panel.totalHoy.reservas)} detalle={`${numero(panel.totalMes.reservas)} en el mes`} icono={<CalendarCheck />} />
-          <Indicador titulo="Ventas de tienda hoy" valor={formatearSoles(panel.totalHoy.ventas)} detalle={`${formatearSoles(panel.totalMes.ventas)} en el mes`} icono={<ShoppingCart />} />
-          <Indicador titulo="Mensajes del chatbot hoy" valor={numero(panel.totalHoy.mensajes)} detalle={`${numero(panel.totalMes.mensajes)} en el mes`} icono={<Bot />} />
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-busy="true">
-          {[0, 1, 2, 3].map((indice) => (
-            <Esqueleto key={indice} className="h-28" />
-          ))}
-        </div>
-      )}
+      <section aria-label="Indicadores de la plataforma" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Indicador
+          titulo="Empresas activas"
+          valor={activas}
+          detalle={`${suspendidas} suspendidas · ${conError} con error`}
+          icono={<Building2 />}
+          color="violeta"
+          variante="destacado"
+          grafico={<Anillo porcentaje={total ? (activas / total) * 100 : 0} color="blanco" etiqueta="Empresas activas del total" tamano={52} grosor={10} />}
+        />
+        <Indicador titulo="Reservas hoy" valor={numero(panel.totalHoy.reservas)} detalle={`${numero(panel.totalMes.reservas)} en el mes`} icono={<CalendarCheck />} color="azul" variante="destacado" />
+        <Indicador titulo="Ventas de tienda hoy" valor={formatearSoles(panel.totalHoy.ventas)} detalle={`${formatearSoles(panel.totalMes.ventas)} en el mes`} icono={<ShoppingCart />} color="verde" variante="destacado" />
+        <Indicador titulo="Mensajes del chatbot hoy" valor={numero(panel.totalHoy.mensajes)} detalle={`${numero(panel.totalMes.mensajes)} en el mes`} icono={<Bot />} color="cian" variante="destacado" />
+      </section>
 
-      {panel && panel.errores.length > 0 && (
+      {panel.errores.length > 0 && (
         <Aviso tono="error" titulo={`Errores recientes: ${panel.errores.length} ${panel.errores.length === 1 ? "alta falló" : "altas fallaron"} en los últimos 7 días`}>
           <ul className="mt-1 space-y-0.5">
             {panel.errores.map(({ id, empresa, creadoEn }) => (
@@ -137,7 +127,58 @@ export function PanelGlobal() {
         </Aviso>
       )}
 
-      {panel ? <PorEmpresa panel={panel} /> : <Esqueleto className="h-64" />}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Tarjeta className="lg:col-span-2">
+          <EncabezadoTarjeta titulo="Reservas del mes por empresa" descripcion="Las 10 empresas con más reservas." />
+          <CuerpoTarjeta>
+            {masActivas.length === 0 ? (
+              <p className="py-10 text-center text-sm text-texto-suave">Aún no hay empresas.</p>
+            ) : (
+              <Barras titulo="Reservas del mes por empresa" barras={masActivas.map((empresa) => ({ etiqueta: empresa.subdominio, valor: empresa.mes.reservas, detalle: empresa.nombre }))} formatear={(valor) => numero(Math.round(valor))} color="varios" enteros />
+            )}
+          </CuerpoTarjeta>
+        </Tarjeta>
+        <Tarjeta>
+          <EncabezadoTarjeta titulo="Empresas por estado" />
+          <CuerpoTarjeta>
+            <Dona
+              titulo="Empresas por estado"
+              porciones={[
+                { nombre: "Activas", valor: activas, color: "verde" },
+                { nombre: "Suspendidas", valor: suspendidas, color: "ambar" },
+                { nombre: "Con error", valor: conError, color: "coral" },
+                { nombre: "Preparando", valor: preparando, color: "azul" },
+              ]}
+              formatear={(valor) => `${valor}`}
+              detalleCentro="Empresas"
+              className="sm:flex-col"
+            />
+          </CuerpoTarjeta>
+        </Tarjeta>
+      </div>
+
+      <PorEmpresa panel={panel} />
     </div>
   );
+}
+
+/** El panel global (RF-AG-06): cómo va la plataforma hoy y en el mes. */
+export function PanelGlobal() {
+  const { data: panel, error } = usePanelGlobal();
+
+  if (error) return <Aviso tono="error" titulo={error.message} />;
+  if (!panel)
+    return (
+      <div className="space-y-5" aria-busy="true">
+        <Esqueleto className="h-44" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((indice) => (
+            <Esqueleto key={indice} className="h-32" />
+          ))}
+        </div>
+        <Esqueleto className="h-64" />
+      </div>
+    );
+
+  return <VistaGlobal panel={panel} />;
 }

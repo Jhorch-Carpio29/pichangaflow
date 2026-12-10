@@ -19,9 +19,9 @@
 
 - [x] T007 Componente de indicador (ícono, valor, tendencia y gráfico) en apps/web/src/components/ui/indicador.tsx
 - [x] T008 Dashboard del Admin de empresa con bienvenida, indicadores, tendencia de 14 días y dona de medios
-- [ ] T009 Dashboard nuevo del cajero
-- [ ] T010 Dashboard nuevo del garitero
-- [ ] T011 Dashboards del Admin global y del cliente
+- [x] T009 Dashboard nuevo del cajero
+- [x] T010 Dashboard nuevo del garitero
+- [x] T011 Dashboards del Admin global y del cliente (inicio por rol en /panel y /cuenta, apps/web/src/modulos/inicio/)
 
 ## Parte 3: Pantallas por rol
 

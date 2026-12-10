@@ -40,4 +40,12 @@ describe("opción activa", () => {
   it("no marca nada si la ruta no está en el menú", () => {
     expect(destinoActivo(MENUS["admin-global"], "/otra")).toBeUndefined();
   });
+
+  it("el inicio de cada panel solo cuenta en su ruta exacta: no abre pantallas de otro rol", () => {
+    expect(destinoActivo(MENUS.cajero, "/panel")?.nombre).toBe("Inicio");
+    expect(destinoActivo(MENUS.cajero, "/panel/personal")).toBeUndefined();
+    expect(destinoActivo(MENUS.garitero, "/panel/tienda")).toBeUndefined();
+    expect(destinoActivo(MENUS.cliente, "/cuenta")?.nombre).toBe("Mi resumen");
+    expect(destinoActivo(MENUS.cliente, "/cuenta/reservas/123")?.nombre).toBe("Mis reservas");
+  });
 });

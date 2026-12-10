@@ -9,6 +9,7 @@ import { Area, Leyenda } from "@/components/graficos/area";
 import { Dona } from "@/components/graficos/dona";
 import { MiniLinea } from "@/components/graficos/mini-linea";
 import { colorNumero, FONDO, PASTILLA, type Color } from "@/components/graficos/paleta";
+import { Bienvenida } from "@/components/panel/bienvenida";
 import { Aviso } from "@/components/ui/aviso";
 import { Esqueleto } from "@/components/ui/esqueleto";
 import { Etiqueta } from "@/components/ui/etiqueta";
@@ -31,47 +32,25 @@ const COLOR_ORIGEN: Record<OrigenIngreso, Color> = { reservas: "violeta", tienda
 const COLOR_MEDIO: Record<MedioReporte, Color> = { efectivo: "verde", yape: "violeta", plin: "cian", culqi: "azul" };
 const DIAS_TENDENCIA = 14;
 
-function Bienvenida({ resumen }: { resumen: ResumenDia }) {
+function BienvenidaAdmin({ resumen }: { resumen: ResumenDia }) {
   const abiertas = resumen.canchas.filter((cancha) => !cancha.cerrada);
   const reservadas = abiertas.reduce((suma, cancha) => suma + cancha.horasReservadas, 0);
-  const datos = [
-    { nombre: "Horas reservadas", valor: horas(reservadas) },
-    { nombre: "Canchas abiertas", valor: `${abiertas.length} de ${resumen.canchas.length}` },
-    { nombre: "Cajas abiertas", valor: resumen.turnosAbiertos.length },
-  ];
-  const accesos = [
-    { href: "/panel/reservas/nueva", nombre: "Nueva reserva", icono: CalendarPlus },
-    { href: "/panel/agenda", nombre: "Agenda", icono: ClipboardList },
-    { href: "/panel/tienda", nombre: "Tienda", icono: Store },
-  ];
-
   return (
-    <section aria-label="Resumen del día" className="degradado-bienvenida relative overflow-hidden rounded-tarjeta p-6 text-white shadow-flotante sm:p-7">
-      <span className="pointer-events-none absolute -right-16 -bottom-24 size-64 rounded-full border-[28px] border-white/10" aria-hidden="true" />
-      <div className="relative flex flex-wrap items-end justify-between gap-6">
-        <div>
-          <p className="text-sm font-medium text-white/80 first-letter:uppercase">{formatoDia.format(dia(resumen.fecha))}</p>
-          <p className="mt-1 font-titulo text-2xl font-semibold sm:text-[1.75rem]">Así va tu complejo hoy</p>
-          <p className="mt-1 text-sm text-white/80">Todo se actualiza solo cuando el personal cobra, reserva o vende.</p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            {accesos.map(({ href, nombre, icono: Icono }) => (
-              <Link key={href} href={href} className="inline-flex h-9 items-center gap-2 rounded-control bg-white/15 px-3.5 text-sm font-semibold backdrop-blur transition-colors hover:bg-white hover:text-[#4f46c8] focus-visible:outline-white">
-                <Icono className="size-4" aria-hidden="true" />
-                {nombre}
-              </Link>
-            ))}
-          </div>
-        </div>
-        <dl className="grid grid-cols-3 gap-2 sm:gap-3">
-          {datos.map((dato) => (
-            <div key={dato.nombre} className="rounded-xl bg-white/12 px-3 py-2.5 backdrop-blur sm:px-4">
-              <dt className="text-xs text-white/80">{dato.nombre}</dt>
-              <dd className="mt-0.5 font-titulo text-lg font-semibold tabular-nums">{dato.valor}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-    </section>
+    <Bienvenida
+      antetitulo={formatoDia.format(dia(resumen.fecha))}
+      titulo="Así va tu complejo hoy"
+      descripcion="Todo se actualiza solo cuando el personal cobra, reserva o vende."
+      accesos={[
+        { href: "/panel/reservas/nueva", nombre: "Nueva reserva", icono: CalendarPlus },
+        { href: "/panel/agenda", nombre: "Agenda", icono: ClipboardList },
+        { href: "/panel/tienda", nombre: "Tienda", icono: Store },
+      ]}
+      datos={[
+        { nombre: "Horas reservadas", valor: horas(reservadas) },
+        { nombre: "Canchas abiertas", valor: `${abiertas.length} de ${resumen.canchas.length}` },
+        { nombre: "Cajas abiertas", valor: resumen.turnosAbiertos.length },
+      ]}
+    />
   );
 }
 
@@ -243,7 +222,7 @@ export function VistaDashboard({ resumen, tendencia }: { resumen: ResumenDia; te
 
   return (
     <div className="space-y-5">
-      <Bienvenida resumen={resumen} />
+      <BienvenidaAdmin resumen={resumen} />
 
       <section aria-label="Indicadores de hoy" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <IndicadorIngresos resumen={resumen} tendencia={tendencia} />

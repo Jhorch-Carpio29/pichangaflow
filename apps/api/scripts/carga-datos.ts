@@ -66,16 +66,18 @@ export async function revisarCarga(control: ConexionSql, cadena: string, subdomi
 export async function limpiarCarga(control: ConexionSql, cadena: string, subdominio: string) {
   const empresa = await empresaDePrueba(control, subdominio);
   const usuarios = (await control<{ id: string }[]>`select id from usuario where correo like ${`%@${DOMINIO_PRUEBA}`}`).map(({ id }) => id);
+  // Arreglo en el formato de texto de Postgres ("{id1,id2}"): las conexiones no cargan los tipos de arreglo.
+  const ids = `{${usuarios.join(",")}}`;
 
   const base = abrirConexion(cadenaParaBase(cadena, empresa.nombre_base));
   try {
     const reservas = await base.begin(async (tx) => {
-      await tx`delete from reserva_historial where reserva_id in (select id from reserva where usuario_id = any(${usuarios}::uuid[]))`;
-      return (await tx`delete from reserva where usuario_id = any(${usuarios}::uuid[])`).count;
+      await tx`delete from reserva_historial where reserva_id in (select id from reserva where usuario_id = any(${ids}::uuid[]))`;
+      return (await tx`delete from reserva where usuario_id = any(${ids}::uuid[])`).count;
     });
     await control.begin(async (tx) => {
-      await tx`delete from sesion where usuario_id = any(${usuarios}::uuid[])`;
-      await tx`delete from usuario where id = any(${usuarios}::uuid[])`;
+      await tx`delete from sesion where usuario_id = any(${ids}::uuid[])`;
+      await tx`delete from usuario where id = any(${ids}::uuid[])`;
     });
     return { reservas, usuarios: usuarios.length };
   } finally {

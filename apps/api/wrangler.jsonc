@@ -40,6 +40,11 @@
       "triggers": { "crons": ["0 11 * * *", "* * * * *"] },
       "durable_objects": { "bindings": [{ "name": "SALA_EMPRESA", "class_name": "SalaEmpresa" }] },
       "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SalaEmpresa"] }],
+      // Cola de correos (infra/README.md, paso 17): el back responde sin esperar a Resend.
+      "queues": {
+        "producers": [{ "binding": "CORREOS", "queue": "pichangaflow-correos" }],
+        "consumers": [{ "queue": "pichangaflow-correos", "max_batch_size": 10, "max_batch_timeout": 5, "max_retries": 5 }]
+      },
       // Workers AI del chatbot: solo aquí, porque en local siempre usaría la IA remota y su cuota.
       "ai": { "binding": "AI" },
       "vars": {

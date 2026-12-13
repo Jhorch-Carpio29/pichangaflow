@@ -15,6 +15,7 @@ Pasos manuales para publicar PichangaFlow en `pichangaflow.online`. Se hacen una
 | 9 | Cloudflare Zero Trust | Segunda puerta del panel global |
 | 10 | UptimeRobot y Web Analytics | Monitoreo |
 | 16 | Cloudflare › zona | Borde: seguridad, velocidad y caché (feature 016) |
+| 17 | Cloudflare, GitHub y Gmail | Cola de correos, respaldo diario y DMARC (feature 017) |
 
 ## 1 · Registros DNS
 
@@ -228,6 +229,45 @@ curl -sI https://canchas.pichangaflow.online/wp-login.php | head -1
 ```
 
 La última debe responder `403`. En **Security › Events** aparece el bloqueo de la regla `Rutas de ataque`.
+
+## 17 · Cola de correos, respaldo y DMARC (feature 017)
+
+Todo es gratis. **Los pasos A y B van antes de unir el PR de la 017**: sin la cola, la publicación del back falla.
+
+**A · Cola de correos.** Cloudflare (la cuenta, no el dominio) › **Almacenamiento y bases de datos › Queues › Crear cola** › nombre `pichangaflow-correos` (lo demás por defecto). O desde la terminal, tras `npx wrangler login`:
+
+```bash
+npx wrangler queues create pichangaflow-correos
+```
+
+El back deja cada correo en la cola y responde al instante; el mismo Worker lo envía con Resend y, si falla, lo reintenta hasta 5 veces, un minuto entre intentos. El plan gratis da 10 000 operaciones al día (unos 3 300 correos); Resend gratis permite 100 al día.
+
+**B · Bucket de respaldos.** **R2 › Crear bucket** › `pichangaflow-respaldos`, ubicación Automatic, clase Standard, **sin** acceso público. Dentro del bucket › **Configuración › Reglas de ciclo de vida › Agregar regla**: nombre `Borrar a los 30 días`, se aplica a todo el bucket, **Eliminar objetos** después de **30 días**.
+
+**C · Probar el respaldo.** Con el PR unido: GitHub › **Actions › Respaldo › Run workflow**. Tarda unos minutos y:
+
+1. Copia la base de control y la de cada empresa (solo lee Neon).
+2. Restaura cada copia en una base `pfprueba_…` de un Postgres temporal de GitHub y compara tablas y filas. Si no coinciden, falla y GitHub te avisa por correo.
+3. Sube las copias a `pichangaflow-respaldos/AAAA-MM-DD/`.
+
+Después corre solo todos los días a las 03:00 de Lima. Si falla con un error de permisos de R2, edita el token `CLOUDFLARE_API_TOKEN` en Cloudflare (**Perfil › Tokens de API**) y agrégale **Workers R2 Storage: Edit**.
+
+**D · Restaurar una copia a mano** (solo si se pierde una base). Descarga el archivo desde R2 y, con Postgres 17:
+
+```bash
+createdb pfprueba_restaurada
+pg_restore --no-owner --no-acl --dbname postgres://…/pfprueba_restaurada pf_canchaslima.dump
+```
+
+Revisa los datos en `pfprueba_restaurada` antes de reemplazar nada en producción.
+
+**E · DMARC y prueba de correo real.**
+
+1. **Resend › Domains**: `pichangaflow.online` debe decir **Verified** (paso 5).
+2. Cloudflare › **DNS › Registros › Agregar registro**: tipo `TXT`, nombre `_dmarc`, contenido `v=DMARC1; p=none; adkim=r; aspf=r` (DNS only). `p=none` solo observa; cuando el paso 4 salga bien, cámbialo a `p=quarantine`.
+3. En `pichangaflow.online`, pide **Olvidé mi contraseña** con tu Gmail.
+4. En Gmail, abre el correo › **⋮ › Mostrar original**: **SPF**, **DKIM** y **DMARC** deben decir **PASS**, y el correo debe estar en Principal, no en Spam.
+5. **Cloudflare › Queues › pichangaflow-correos** muestra los mensajes procesados.
 
 ## Publicar
 

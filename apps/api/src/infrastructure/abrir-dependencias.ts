@@ -30,6 +30,7 @@ import { CacheEnMemoria, CacheKV } from "./cache/cache-kv";
 import { abrirRedis, CacheDisponibilidadRedis, CandadoRedis, SinCacheDisponibilidad, SinCandado } from "./redis/redis-upstash";
 import type { Configuracion } from "./config/entorno";
 import { CorreoConsola } from "./correo/correo-consola";
+import { CorreoEnCola } from "./correo/cola-correos";
 import { CorreoResend } from "./correo/correo-resend";
 import { SalaDurable, SalaEnMemoria } from "./en-vivo/sala-empresa";
 import { FeriadosNagerDate } from "./feriados/nager-date";
@@ -40,11 +41,16 @@ import { HashPbkdf2 } from "./seguridad/hash-pbkdf2";
 import { TokensSeguros } from "./seguridad/tokens";
 import { TurnstileCloudflare, VerificacionDesactivada } from "./seguridad/turnstile";
 
+/** Envía sin cola: Resend si hay clave; si no, la consola. También lo usa el consumidor de la cola. */
+export function enviadorDirecto({ resend }: Pick<Configuracion, "resend">) {
+  return resend ? new CorreoResend(resend.clave, resend.remitente) : new CorreoConsola();
+}
+
 /** Une los adaptadores reales según la configuración. Las pruebas unitarias usan dobles en su lugar. */
 export function abrirDependencias(configuracion: Configuracion): Dependencias {
   const sql = abrirConexion(configuracion.cadenaControl);
   const db = drizzle(sql);
-  const { resend, secretoTurnstile, cubeta, espacioKV, salas } = configuracion;
+  const { colaCorreos, secretoTurnstile, cubeta, espacioKV, salas } = configuracion;
   const redis = configuracion.redis ? abrirRedis(configuracion.redis.url, configuracion.redis.token) : null;
   const basesDeEmpresa = new ConexionesDeEmpresa(configuracion.cadenaDirecta);
 
@@ -56,7 +62,7 @@ export function abrirDependencias(configuracion: Configuracion): Dependencias {
     intentos: new IntentosPostgres(db),
     hash: new HashPbkdf2(),
     tokens: new TokensSeguros(),
-    correo: resend ? new CorreoResend(resend.clave, resend.remitente) : new CorreoConsola(),
+    correo: colaCorreos ? new CorreoEnCola(colaCorreos) : enviadorDirecto(configuracion),
     humano: secretoTurnstile ? new TurnstileCloudflare(secretoTurnstile) : new VerificacionDesactivada(),
     empresas: new EmpresasConMemoria(new EmpresasPostgres(db)),
     planes: new PlanesPostgres(db),

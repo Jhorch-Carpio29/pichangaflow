@@ -13,7 +13,7 @@ Cómo funciona PichangaFlow por dentro. Todo corre en Cloudflare, salvo la base 
 3. **El back busca primero en caché**: memoria del Worker, luego KV y luego Redis.
 4. **Si el dato no está en caché, va a Neon.** La base de control se consulta por Hyperdrive. Las escrituras van al primario y los reportes a la réplica.
 5. **El back publica el cambio** en el Durable Object de la empresa, que lo envía por WebSocket a todos los navegadores conectados.
-6. **Lo lento va a una cola** (correo, avisos) y se hace en segundo plano, sin hacer esperar al usuario.
+6. **Lo lento va a una cola.** Los correos pasan por la cola `pichangaflow-correos` (Cloudflare Queues): el mismo Worker los envía con Resend y reintenta si falla. Los avisos de la campana no la necesitan: son una escritura rápida en la base.
 
 ## 2 · Front y back
 
@@ -124,7 +124,7 @@ apps/api/src/
 | Producción | Cloudflare Free + Neon Free + Upstash Free | Nada |
 | Demo y prueba de carga | Lo mismo + Workers Paid, Load Balancer, réplica de Neon, Upstash por uso y Culqi | ≈ US$ 22–35 el mes de la demo ([tecnologias.md](tecnologias.md)) |
 
-**Despliegue.** GitHub Actions corre las pruebas y despliega cada Worker con Wrangler al integrar en `main`. Cada día guarda una copia de las bases en R2.
+**Despliegue.** GitHub Actions corre las pruebas y despliega cada Worker con Wrangler al integrar en `main`. Cada día, a las 03:00 de Lima, otro workflow copia la base de control y la de cada empresa, restaura cada copia en una base `pfprueba_` temporal para comprobarla y la guarda en el bucket privado `pichangaflow-respaldos` de R2, que borra las de más de 30 días.
 
 **Tareas manuales del equipo.** Configurar Cloudflare, Neon, Upstash y el dominio, y activar o apagar lo que se paga.
 

@@ -124,6 +124,11 @@ describe("ruta de disponibilidad", () => {
     const respuesta = await app.request(`/api/publico/disponibilidad?fecha=${FECHA}`, { headers: { host: "canchas.localhost" } });
     expect(respuesta.status).toBe(200);
     expect(respuesta.headers.get("cache-control")).toBe("no-store");
+    // 018: la primera sale de la base y la segunda de Redis; se ve en la respuesta.
+    expect(respuesta.headers.get("x-cache-redis")).toBe("MISS");
+    expect(respuesta.headers.get("server-timing")).toMatch(/^back;dur=\d+$/);
+    const segunda = await app.request(`/api/publico/disponibilidad?fecha=${FECHA}`, { headers: { host: "canchas.localhost" } });
+    expect(segunda.headers.get("x-cache-redis")).toBe("HIT");
     expect((await app.request("/api/publico/disponibilidad?fecha=7-1-2030", { headers: { host: "canchas.localhost" } })).status).toBe(422);
   });
 

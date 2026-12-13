@@ -13,10 +13,21 @@ type Deps = Pick<
  * La disponibilidad de un día tal como la ve cualquiera (RF-RES-02, RF-RES-03, RF-RES-12): turnos con
  * precio y estado, si se vende en línea y desde y hasta cuándo se puede separar. Se guarda 2 segundos
  * en caché; cada cambio de reserva la borra. Las canchas desactivadas nunca aparecen.
+ * `medir` recibe de dónde salió (caché o base), para mostrarlo en la respuesta y en la prueba de carga.
  */
-export async function consultarDisponibilidad(fecha: string, empresa: Empresa, deps: Deps, ahora = new Date()): Promise<Disponibilidad> {
+export async function consultarDisponibilidad(
+  fecha: string,
+  empresa: Empresa,
+  deps: Deps,
+  ahora = new Date(),
+  medir: (origen: "cache" | "base") => void = () => {},
+): Promise<Disponibilidad> {
   const guardada = esquemaDisponibilidad.safeParse(await deps.cacheDisponibilidad.leer(empresa.id, fecha));
-  if (guardada.success) return guardada.data;
+  if (guardada.success) {
+    medir("cache");
+    return guardada.data;
+  }
+  medir("base");
 
   // Todas las lecturas en una sola transacción: en producción, de ~5 s a menos de 1 s.
   const [dia, politicas, medios, perfil] = await deps.leerJunto(empresa, () =>

@@ -38,9 +38,17 @@ export function registrarRutaPublico<Env extends object>(app: OpenAPIHono<Entorn
   });
 
   // La disponibilidad cambia en segundos: nunca se guarda en el navegador; se avisa en vivo.
+  // `x-cache-redis` dice si salió de Redis (HIT) o de la base (MISS), y `server-timing` cuánto tardó el back.
   app.openapi(rutaDisponibilidad, async (c) => {
+    const inicio = Date.now();
     const empresa = await obtenerEmpresaActual(c.get("subdominio"), c.get("deps"));
+    let origen = "MISS";
+    const disponibilidad = await consultarDisponibilidad(c.req.valid("query").fecha, empresa, c.get("deps"), new Date(), (de) => {
+      origen = de === "cache" ? "HIT" : "MISS";
+    });
     c.header("cache-control", "no-store");
-    return c.json(await consultarDisponibilidad(c.req.valid("query").fecha, empresa, c.get("deps")), 200);
+    c.header("x-cache-redis", origen);
+    c.header("server-timing", `back;dur=${Date.now() - inicio}`);
+    return c.json(disponibilidad, 200);
   });
 }

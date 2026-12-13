@@ -21,6 +21,8 @@ const sinTurnosLibres = new Counter("sin_turnos_libres");
 const otroRechazo = new Counter("otro_rechazo");
 const erroresDelServidor = new Rate("errores_del_servidor");
 const tiempoDeReserva = new Trend("tiempo_de_reserva", true);
+// Cuántas consultas de disponibilidad salieron de Redis (cabecera x-cache-redis).
+const cacheRedis = new Rate("cache_redis_hit");
 
 export const options = {
   scenarios: {
@@ -65,6 +67,7 @@ export default function cliente() {
 
   const disponibilidad = http.get(`${BASE}/api/publico/disponibilidad?fecha=${fecha}`, { headers: cabeceras, tags: { accion: "disponibilidad" } });
   registrarServidor(disponibilidad);
+  if (disponibilidad.status === 200) cacheRedis.add(disponibilidad.headers["X-Cache-Redis"] === "HIT");
   check(disponibilidad, { "disponibilidad responde 200": (r) => r.status === 200 });
 
   const libre = disponibilidad.status === 200 ? disponibilidad.json("turnos").find((turno) => turno.estado === "disponible") : null;

@@ -1,8 +1,8 @@
 # Prueba de carga en vivo (feature 018)
 
-Hasta **500 clientes** miran la disponibilidad y separan el primer turno libre **a la vez**, en el complejo de prueba `carga`. Gana uno por turno; los demás reciben "turno ocupado" (409) y prueban otro. Todo con los planes gratis.
+Hasta **150 clientes** miran la disponibilidad y separan el primer turno libre **a la vez**, en el complejo de prueba `carga`. Gana uno por turno; los demás reciben "turno ocupado" (409) y prueban otro. Todo con los planes gratis.
 
-**Cuándo:** cerca de las **18:00 de Lima**. La prueba gasta unas 60 000 de las 100 000 peticiones diarias de Workers, y la cuenta se reinicia a las 19:00. Una sola prueba grande por día.
+**Cuándo:** cerca de las **18:00 de Lima**. La prueba gasta unas 20 000 de las 100 000 peticiones diarias de Workers, y la cuenta se reinicia a las 19:00. Una sola prueba completa por día.
 
 ## 1 · Preparar (una sola vez)
 
@@ -24,10 +24,10 @@ Hasta **500 clientes** miran la disponibilidad y separan el primer turno libre *
 1. **Clientes de prueba con sesión** (no tienen contraseña; el ingreso exige Turnstile):
 
    ```powershell
-   npm run carga -- preparar carga 500
+   npm run carga -- preparar carga 150
    ```
 
-   Crea `cliente-1…500@carga.pichangaflow.test` y guarda sus sesiones en `tests/pruebas-de-carga/sesiones.json` (no se sube a git; vencen en 1 día). Usa la `DATABASE_URL` de `apps/api/.dev.vars`.
+   Crea `cliente-1…150@carga.pichangaflow.test` y guarda sus sesiones en `tests/pruebas-de-carga/sesiones.json` (no se sube a git; vencen en 1 día). Usa la `DATABASE_URL` de `apps/api/.dev.vars`.
 
 2. **Apagar el límite por IP**: Cloudflare › `pichangaflow.online` › **Seguridad › Reglas de seguridad** › `Límite de la API` › **Deshabilitado**. k6 sale de una sola IP y la regla lo bloquearía.
 
@@ -49,10 +49,10 @@ Primero un ensayo corto con 10 usuarios (unas 1 000 peticiones):
 $env:USUARIOS="10"; k6 run tests/pruebas-de-carga/reservas.js
 ```
 
-Si sale bien, la prueba completa (6 minutos: 50 → 200 → 500 usuarios) con panel e informe:
+Si sale bien, la prueba completa (6 minutos: 25 → 75 → 150 usuarios) con panel e informe:
 
 ```powershell
-$env:USUARIOS="500"; $env:K6_WEB_DASHBOARD="true"; $env:K6_WEB_DASHBOARD_EXPORT="tests/pruebas-de-carga/resultados/informe.html"; k6 run tests/pruebas-de-carga/reservas.js
+$env:USUARIOS="150"; $env:K6_WEB_DASHBOARD="true"; $env:K6_WEB_DASHBOARD_EXPORT="tests/pruebas-de-carga/resultados/informe.html"; k6 run tests/pruebas-de-carga/reservas.js
 ```
 
 Si los errores del servidor pasan del 10 %, k6 se detiene solo.

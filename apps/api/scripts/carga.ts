@@ -7,7 +7,7 @@ import { cargarEntornoLocal } from "./entorno-local";
 /**
  * Prepara, revisa y limpia la prueba de carga (feature 018). Guía: tests/pruebas-de-carga/README.md.
  *
- *   npm run carga -- preparar carga 500
+ *   npm run carga -- preparar carga 150
  *   npm run carga -- revisar carga
  *   npm run carga -- limpiar carga
  */
@@ -19,7 +19,7 @@ async function principal() {
   cargarEntornoLocal();
   const cadena = process.env.DATABASE_URL;
   if (!cadena) throw new Error("Falta DATABASE_URL en apps/api/.dev.vars o en el entorno");
-  const [accion, subdominio = "carga", cantidad = "500"] = process.argv.slice(2);
+  const [accion, subdominio = "carga", cantidad = "150"] = process.argv.slice(2);
 
   const control = abrirConexion(cadena);
   try {
@@ -35,7 +35,7 @@ async function principal() {
       guardarSesiones(subdominio, []);
       console.log(`Borrados: ${usuarios} clientes de prueba con sus sesiones y ${reservas} reservas.`);
     }
-    else throw new Error("Usa: npm run carga -- preparar carga 500 | revisar carga | limpiar carga");
+    else throw new Error("Usa: npm run carga -- preparar carga 150 | revisar carga | limpiar carga");
   } finally {
     await control.end({ timeout: 5 });
   }

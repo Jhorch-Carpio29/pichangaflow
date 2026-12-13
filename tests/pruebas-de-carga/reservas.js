@@ -1,4 +1,4 @@
-// Prueba de carga en vivo (feature 018): hasta 500 clientes miran la disponibilidad y
+// Prueba de carga en vivo (feature 018): hasta 150 clientes miran la disponibilidad y
 // separan el primer turno libre a la vez. Guía completa en tests/pruebas-de-carga/README.md.
 //
 //   $env:K6_WEB_DASHBOARD="true"; $env:K6_WEB_DASHBOARD_EXPORT="tests/pruebas-de-carga/resultados/informe.html"
@@ -10,7 +10,7 @@ import exec from "k6/execution";
 
 const { subdominio, sesiones } = JSON.parse(open("./sesiones.json"));
 const BASE = __ENV.BASE ?? `https://${subdominio}.pichangaflow.online`;
-const MAXIMO = Number(__ENV.USUARIOS ?? 500);
+const MAXIMO = Number(__ENV.USUARIOS ?? 150);
 const DIAS = 7;
 
 // Métricas propias: se ven en el panel de k6 y en el informe.
@@ -28,8 +28,8 @@ export const options = {
       executor: "ramping-vus",
       startVUs: 0,
       stages: [
-        { duration: "1m", target: Math.min(50, MAXIMO) },
-        { duration: "1m", target: Math.min(200, MAXIMO) },
+        { duration: "1m", target: Math.min(25, MAXIMO) },
+        { duration: "1m", target: Math.min(75, MAXIMO) },
         { duration: "1m", target: MAXIMO },
         { duration: "2m", target: MAXIMO },
         { duration: "1m", target: 0 },

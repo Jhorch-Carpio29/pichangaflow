@@ -10,7 +10,7 @@ Script de preparación y limpieza (Node, en `apps/api/scripts`), escenario de k6
 
 - **k6** con `K6_WEB_DASHBOARD=true`: panel en `localhost:5665` y exportación a HTML.
 - **Sesiones**: el ingreso exige Turnstile, así que el script crea la sesión directamente (misma huella SHA-256 que usa el back) y guarda los tokens en `tests/pruebas-de-carga/sesiones.json` (ignorado por git).
-- **Presupuesto** (planes gratis): 1 min → 50, 1 min → 200, 1 min → 500, 2 min en 500, 1 min → 0, con 2–4 s de pausa entre acciones: unas 60 000 peticiones.
+- **Presupuesto** (planes gratis): 1 min → 25, 1 min → 75, 1 min → 150, 2 min en 150, 1 min → 0, con 2–4 s de pausa entre acciones: unas 20 000 peticiones.
 
 ## Diseño
 

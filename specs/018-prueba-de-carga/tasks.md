@@ -9,7 +9,7 @@
 
 ## Fase 2 · Escenario (US1)
 
-- [x] T003 [US1] `tests/pruebas-de-carga/reservas.js`: etapas hasta 500, métricas y umbrales
+- [x] T003 [US1] `tests/pruebas-de-carga/reservas.js`: etapas hasta 150, métricas y umbrales
 
 ## Fase 3 · En vivo (US2)
 

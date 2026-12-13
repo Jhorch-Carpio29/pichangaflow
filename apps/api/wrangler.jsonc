@@ -5,7 +5,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
-  "placement": { "mode": "smart" },
+  // La API corre junto a Neon y Upstash (São Paulo): "smart" la llevaba a Frankfurt y cada consulta tardaba ~6 s.
+  "placement": { "region": "aws:sa-east-1" },
   "observability": { "enabled": true },
 
   // Imágenes (logos, fotos y QR) y la copia pública de cada complejo. En local, `wrangler dev` los simula.

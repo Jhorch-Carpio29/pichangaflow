@@ -63,7 +63,7 @@ $env:USUARIOS="10"; k6 run tests/pruebas-de-carga/reservas.js
 Si sale bien, la prueba completa (6 minutos: 25 → 75 → 150 usuarios) con panel e informe:
 
 ```powershell
-$env:USUARIOS="150"; $env:K6_WEB_DASHBOARD="true"; $env:K6_WEB_DASHBOARD_EXPORT="tests/pruebas-de-carga/resultados/informe.html"; k6 run tests/pruebas-de-carga/reservas.js
+New-Item -ItemType Directory -Force tests/pruebas-de-carga/resultados | Out-Null; $env:USUARIOS="150"; $env:K6_WEB_DASHBOARD="true"; $env:K6_WEB_DASHBOARD_EXPORT="tests/pruebas-de-carga/resultados/informe.html"; k6 run tests/pruebas-de-carga/reservas.js
 ```
 
 Si los errores del servidor pasan del 10 %, k6 se detiene solo.

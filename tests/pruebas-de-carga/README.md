@@ -25,8 +25,10 @@ Hasta **150 clientes** miran la disponibilidad y separan el primer turno libre *
 1. **Conectar la terminal a la base de producción.** `apps/api/.dev.vars` apunta a la base de desarrollo, donde no existe `carga`. En Neon › proyecto de producción › **Connect** › base `pf_control`, **sin** *Connection pooling*, copia la cadena y pégala solo en esta terminal (no se guarda en ningún archivo y se borra al cerrarla):
 
    ```powershell
-   $env:DATABASE_URL = Read-Host "Cadena de pf_control (producción)"
+   $oculta = Read-Host -AsSecureString "Cadena de pf_control (producción)"; $env:DATABASE_URL = [System.Net.NetworkCredential]::new("", $oculta).Password
    ```
+
+   Lo que pegas no se ve en pantalla (lleva la contraseña de la base). Para comprobar que se cargó sin mostrarla: `$env:DATABASE_URL.Length` debe dar más de 50. Nunca la pegues en un chat ni en una captura.
 
    La variable de la terminal tiene prioridad sobre `.dev.vars`. Usa esta misma terminal para todos los comandos `npm run carga`.
 

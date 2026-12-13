@@ -19,3 +19,8 @@
 
 - [x] T005 Verificar, pruebas unitarias y e2e, commit y push
 - [ ] T006 [MANUAL] Crear el complejo `carga`, correr la prueba 1 en vivo y guardar el informe
+
+## Fase 5 · Hallazgos del ensayo (10 usuarios)
+
+- [x] T007 Medir si la disponibilidad sale de Redis (`x-cache-redis`, `server-timing`) y registrar los errores de Redis. Causa: el Worker tenía el token de solo lectura de Upstash
+- [x] T008 Ejecutar la API junto a Neon y Upstash (`placement.region = aws:sa-east-1`). Causa: Smart Placement la llevaba a Frankfurt y cada consulta tardaba ~6 s

@@ -93,6 +93,7 @@ Si los errores del servidor pasan del 10 %, k6 se detiene solo.
 | `sin_turnos_libres` | Ese día ya no tenía turnos libres |
 | `errores_del_servidor` | 5xx o sin respuesta: aquí se ve el punto de quiebre |
 | `http_req_duration{accion:disponibilidad}` | Tiempo de la consulta pública (Redis 2 s) |
+| `cache_redis_hit` | Porcentaje de consultas de disponibilidad que salieron de Redis sin tocar la base |
 | `tiempo_de_reserva` | Tiempo de separar (candado de Redis + base) |
 
 Anota con cuántos usuarios empezaron los errores o la lentitud: ese es el dato del informe. Lo esperado con los planes gratis es que la lectura aguante y que las reservas se pongan lentas o fallen cuando Neon llegue a su límite de conexiones directas; la mejora (pooler de Neon) se mide en una segunda prueba, otro día.

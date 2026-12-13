@@ -42,6 +42,9 @@ export class CandadoRedis implements CandadoHorarios {
   }
 }
 
+/** Solo el mensaje del error: nunca la URL ni el token de Upstash. */
+const motivo = (error: unknown) => (error instanceof Error ? error.message.slice(0, 200) : "error desconocido");
+
 const claveDe = (empresaId: string, fecha: string) => `disponibilidad:${empresaId}:${fecha}`;
 
 export class CacheDisponibilidadRedis implements CacheDisponibilidad {
@@ -50,7 +53,8 @@ export class CacheDisponibilidadRedis implements CacheDisponibilidad {
   async leer(empresaId: string, fecha: string): Promise<unknown> {
     try {
       return await this.redis.get(claveDe(empresaId, fecha));
-    } catch {
+    } catch (error) {
+      console.error("Redis no respondió al leer la disponibilidad", motivo(error));
       return null;
     }
   }
@@ -58,7 +62,8 @@ export class CacheDisponibilidadRedis implements CacheDisponibilidad {
   async guardar(empresaId: string, fecha: string, valor: unknown): Promise<void> {
     try {
       await this.redis.set(claveDe(empresaId, fecha), valor, { ex: SEGUNDOS_DISPONIBILIDAD });
-    } catch {
+    } catch (error) {
+      console.error("Redis no respondió al guardar la disponibilidad", motivo(error));
       // Sin caché, la siguiente visita lee de la base.
     }
   }
@@ -67,7 +72,8 @@ export class CacheDisponibilidadRedis implements CacheDisponibilidad {
     if (fechas.length === 0) return;
     try {
       await this.redis.del(...fechas.map((fecha) => claveDe(empresaId, fecha)));
-    } catch {
+    } catch (error) {
+      console.error("Redis no respondió al borrar la disponibilidad", motivo(error));
       // La caché vence sola en 2 segundos.
     }
   }

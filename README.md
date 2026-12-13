@@ -10,7 +10,7 @@ apps/api     Back (Cloudflare Workers, arquitectura limpia)
 packages/    Código compartido
 db/          Migraciones y datos de ejemplo
 tests/       Las 4 pruebas: unitarias, de integración, end-to-end y de carga
-infra/       Configuración de Cloudflare, Neon y Redis
+infra/       Configuración de Cloudflare, Neon y Redis, y el script de respaldo
 specs/       Especificación, plan y tareas de cada funcionalidad
 ```
 
@@ -44,3 +44,17 @@ Necesitas Node.js 24 o superior.
 | `npm run build` | Compila el front |
 | `npm run migrar` | Aplica las migraciones pendientes en todas las bases |
 | `npm run crear-admin` | Crea un Admin Global |
+| `npm run carga -- preparar carga 150` | Crea 150 clientes de prueba con sesión en el complejo `carga` |
+| `npm run carga -- revisar carga` | Comprueba que ninguna reserva activa se cruce con otra |
+| `npm run carga -- limpiar carga` | Borra los clientes de prueba, sus sesiones y sus reservas |
+| `k6 run tests/pruebas-de-carga/reservas.js` | Prueba de carga: hasta 150 clientes reservando a la vez |
+
+## Prueba de carga
+
+Hasta 150 clientes separan turnos a la vez en el complejo de prueba `carga`, y se mira en vivo en el panel de k6, el mapa de turnos y los paneles de Cloudflare, Upstash y Neon. Usa los planes gratis (unas 20 000 peticiones). Pasos en [tests/pruebas-de-carga/README.md](tests/pruebas-de-carga/README.md).
+
+## Publicación y respaldo
+
+- Al unir un PR a `main`, GitHub Actions corre las pruebas y publica el back y el front en Cloudflare.
+- Cada día a las 03:00 de Lima, el workflow **Respaldo** copia todas las bases a R2 y prueba que cada copia se restaura.
+- La configuración de los paneles (Cloudflare, Neon, Upstash, Resend) está en [infra/README.md](infra/README.md).

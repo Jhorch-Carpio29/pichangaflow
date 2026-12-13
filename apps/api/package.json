@@ -8,6 +8,7 @@
     "desplegar": "wrangler deploy --env production",
     "tipos": "tsc --noEmit",
     "migrar": "tsx scripts/migrar.ts",
+    "carga": "tsx scripts/carga.ts",
     "crear-admin": "tsx scripts/crear-admin.ts"
   },
   "dependencies": {

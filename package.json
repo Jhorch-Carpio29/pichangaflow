@@ -15,6 +15,7 @@
     "test:integracion": "vitest run --project integracion",
     "test:e2e": "playwright test",
     "migrar": "npm run migrar -w @pichangaflow/api",
+    "carga": "npm run carga -w @pichangaflow/api",
     "crear-admin": "npm run crear-admin -w @pichangaflow/api"
   },
   "devDependencies": {

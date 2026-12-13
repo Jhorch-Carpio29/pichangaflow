@@ -1,0 +1,87 @@
+# Prueba de carga en vivo (feature 018)
+
+Hasta **500 clientes** miran la disponibilidad y separan el primer turno libre **a la vez**, en el complejo de prueba `carga`. Gana uno por turno; los demás reciben "turno ocupado" (409) y prueban otro. Todo con los planes gratis.
+
+**Cuándo:** cerca de las **18:00 de Lima**. La prueba gasta unas 60 000 de las 100 000 peticiones diarias de Workers, y la cuenta se reinicia a las 19:00. Una sola prueba grande por día.
+
+## 1 · Preparar (una sola vez)
+
+1. **Instalar k6** en PowerShell y abrir una terminal nueva:
+
+   ```powershell
+   winget install k6 --source winget
+   ```
+
+2. **Crear el complejo de prueba** en `admin.pichangaflow.online` › Empresas › Nueva:
+   - Nombre `Complejo de Carga`, subdominio **`carga`**, el plan más grande, y tu correo como admin.
+3. En **`carga.pichangaflow.online`** (como admin de ese complejo):
+   - **Canchas**: crea 3 canchas.
+   - **Horario y tarifas**: todos los días de 08:00 a 23:00 con precio.
+   - **Pagos**: activa **Yape** con cualquier QR. Sin un medio de pago activo no se puede separar en línea.
+
+## 2 · Antes de cada prueba
+
+1. **Clientes de prueba con sesión** (no tienen contraseña; el ingreso exige Turnstile):
+
+   ```powershell
+   npm run carga -- preparar carga 500
+   ```
+
+   Crea `cliente-1…500@carga.pichangaflow.test` y guarda sus sesiones en `tests/pruebas-de-carga/sesiones.json` (no se sube a git; vencen en 1 día). Usa la `DATABASE_URL` de `apps/api/.dev.vars`.
+
+2. **Apagar el límite por IP**: Cloudflare › `pichangaflow.online` › **Seguridad › Reglas de seguridad** › `Límite de la API` › **Deshabilitado**. k6 sale de una sola IP y la regla lo bloquearía.
+
+3. **Abrir las vistas en vivo** (una pestaña cada una):
+
+   | Qué | Dónde | Qué vas a ver |
+   |---|---|---|
+   | Panel de k6 | `http://localhost:5665` (se abre al correr) | Usuarios, peticiones por segundo, tiempos y errores |
+   | Mapa de turnos | `carga.pichangaflow.online` › Inicio o Reservas, día de mañana | Los turnos se llenan solos, sin recargar |
+   | Worker | Cloudflare › Workers › `pichangaflow-api` › **Métricas** | Peticiones, errores y tiempo de CPU |
+   | Redis | console.upstash.com › `pichangaflow` › **Usage** | Comandos por segundo (candados y caché) |
+   | Base | console.neon.tech › **Monitoring** | Conexiones y CPU de Neon |
+
+## 3 · Correr
+
+Primero un ensayo corto con 10 usuarios (unas 1 000 peticiones):
+
+```powershell
+$env:USUARIOS="10"; k6 run tests/pruebas-de-carga/reservas.js
+```
+
+Si sale bien, la prueba completa (6 minutos: 50 → 200 → 500 usuarios) con panel e informe:
+
+```powershell
+$env:USUARIOS="500"; $env:K6_WEB_DASHBOARD="true"; $env:K6_WEB_DASHBOARD_EXPORT="tests/pruebas-de-carga/resultados/informe.html"; k6 run tests/pruebas-de-carga/reservas.js
+```
+
+Si los errores del servidor pasan del 10 %, k6 se detiene solo.
+
+## 4 · Después
+
+1. **Volver a prender** `Límite de la API` en Cloudflare.
+2. **Revisar** que nunca hubo dos reservas del mismo turno:
+
+   ```powershell
+   npm run carga -- revisar carga
+   ```
+
+3. **Limpiar** clientes, sesiones y reservas de prueba:
+
+   ```powershell
+   npm run carga -- limpiar carga
+   ```
+
+## Cómo leer el resultado
+
+| Métrica | Qué significa |
+|---|---|
+| `reservas_logradas` | Separaciones que ganaron su turno |
+| `turno_ocupado` | Llegó tarde: otro ganó ese turno (es lo esperado, demuestra el candado) |
+| `limite_del_cliente` | El cliente ya tenía 2 separaciones por pagar |
+| `sin_turnos_libres` | Ese día ya no tenía turnos libres |
+| `errores_del_servidor` | 5xx o sin respuesta: aquí se ve el punto de quiebre |
+| `http_req_duration{accion:disponibilidad}` | Tiempo de la consulta pública (Redis 2 s) |
+| `tiempo_de_reserva` | Tiempo de separar (candado de Redis + base) |
+
+Anota con cuántos usuarios empezaron los errores o la lentitud: ese es el dato del informe. Lo esperado con los planes gratis es que la lectura aguante y que las reservas se pongan lentas o fallen cuando Neon llegue a su límite de conexiones directas; la mejora (pooler de Neon) se mide en una segunda prueba, otro día.

@@ -49,3 +49,7 @@ next-env.d.ts
 playwright-report/
 test-results/
 !.env.example
+
+# prueba de carga: tokens de sesiones de prueba e informes
+tests/pruebas-de-carga/sesiones.json
+tests/pruebas-de-carga/resultados/

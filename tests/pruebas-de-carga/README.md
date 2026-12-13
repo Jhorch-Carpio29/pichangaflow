@@ -14,24 +14,33 @@ Hasta **150 clientes** miran la disponibilidad y separan el primer turno libre *
 
 2. **Crear el complejo de prueba** en `admin.pichangaflow.online` › Empresas › Nueva:
    - Nombre `Complejo de Carga`, subdominio **`carga`**, el plan más grande, y tu correo como admin.
-3. En **`carga.pichangaflow.online`** (como admin de ese complejo):
+3. **Admin del complejo**: en la lista de empresas, invita como admin a tu Gmail con `+carga` antes de la `@` (por ejemplo `tucorreo+carga@gmail.com`). Llega a tu misma bandeja, pero es una cuenta nueva solo para este complejo. Crea la contraseña con el enlace del correo.
+4. En **`carga.pichangaflow.online`**, ingresando con esa cuenta (como admin de ese complejo):
    - **Canchas**: crea 3 canchas.
    - **Horario y tarifas**: todos los días de 08:00 a 23:00 con precio.
    - **Pagos**: activa **Yape** con cualquier QR. Sin un medio de pago activo no se puede separar en línea.
 
 ## 2 · Antes de cada prueba
 
-1. **Clientes de prueba con sesión** (no tienen contraseña; el ingreso exige Turnstile):
+1. **Conectar la terminal a la base de producción.** `apps/api/.dev.vars` apunta a la base de desarrollo, donde no existe `carga`. En Neon › proyecto de producción › **Connect** › base `pf_control`, **sin** *Connection pooling*, copia la cadena y pégala solo en esta terminal (no se guarda en ningún archivo y se borra al cerrarla):
+
+   ```powershell
+   $env:DATABASE_URL = Read-Host "Cadena de pf_control (producción)"
+   ```
+
+   La variable de la terminal tiene prioridad sobre `.dev.vars`. Usa esta misma terminal para todos los comandos `npm run carga`.
+
+2. **Clientes de prueba con sesión** (no tienen contraseña; el ingreso exige Turnstile):
 
    ```powershell
    npm run carga -- preparar carga 150
    ```
 
-   Crea `cliente-1…150@carga.pichangaflow.test` y guarda sus sesiones en `tests/pruebas-de-carga/sesiones.json` (no se sube a git; vencen en 1 día). Usa la `DATABASE_URL` de `apps/api/.dev.vars`.
+   Crea `cliente-1…150@carga.pichangaflow.test` y guarda sus sesiones en `tests/pruebas-de-carga/sesiones.json` (no se sube a git; vencen en 1 día). Si dice "No existe el complejo", la terminal no está conectada a producción.
 
-2. **Apagar el límite por IP**: Cloudflare › `pichangaflow.online` › **Seguridad › Reglas de seguridad** › `Límite de la API` › **Deshabilitado**. k6 sale de una sola IP y la regla lo bloquearía.
+3. **Apagar el límite por IP**: Cloudflare › `pichangaflow.online` › **Seguridad › Reglas de seguridad** › `Límite de la API` › **Deshabilitado**. k6 sale de una sola IP y la regla lo bloquearía.
 
-3. **Abrir las vistas en vivo** (una pestaña cada una):
+4. **Abrir las vistas en vivo** (una pestaña cada una):
 
    | Qué | Dónde | Qué vas a ver |
    |---|---|---|
@@ -60,7 +69,7 @@ Si los errores del servidor pasan del 10 %, k6 se detiene solo.
 ## 4 · Después
 
 1. **Volver a prender** `Límite de la API` en Cloudflare.
-2. **Revisar** que nunca hubo dos reservas del mismo turno:
+2. **Revisar** (en la misma terminal conectada a producción) que nunca hubo dos reservas del mismo turno:
 
    ```powershell
    npm run carga -- revisar carga

@@ -14,7 +14,7 @@ async function empresaDePrueba(control: ConexionSql, subdominio: string) {
   const [empresa] = await control<{ id: string; nombre_base: string; estado: string }[]>`
     select id, nombre_base, estado from empresa where subdominio = ${subdominio}
   `;
-  if (!empresa) throw new Error(`No existe el complejo "${subdominio}". Créalo primero desde el panel global.`);
+  if (!empresa) throw new Error(`No existe el complejo "${subdominio}" en esta base. ¿La terminal tiene la DATABASE_URL de producción? Si es la correcta, créalo primero desde el panel global.`);
   if (empresa.estado !== "activa") throw new Error(`El complejo "${subdominio}" no está activo.`);
   return empresa;
 }
